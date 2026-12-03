@@ -32,5 +32,6 @@ RSpec/DescribeClass:
     - "spec/models/incident_spec.rb"
     - "spec/models/validations_spec.rb"
     - "spec/dashboard/charts/charts_spec.rb"
+    - "spec/intent/rules_accuracy_spec.rb"
 RSpec/MultipleMemoizedHelpers:
   Max: 6

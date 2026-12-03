@@ -1,15 +1,20 @@
-# POST /morph: an IntentSpec and a viewport class in, a LayoutPlan out.
+# POST /morph: a goal and a viewport class in, a LayoutPlan out.
 #
-#   { "intent": { "task_type": "investigate", ... } or null,
+#   { "goal": "why are UPI payments failing at Kaveri Bank",   <- typed text, or
+#     "intent": { "task_type": "investigate", ... },           <- an edited IntentSpec, or neither
 #     "viewport": "desktop" | "tablet" | "phone",
 #     "profile": "default" (optional),
 #     "pinned": ["widget_id"], "dismissed": ["widget_id"] (optional) }
 #
+# A typed goal goes through the intent engine; the answer's "engine" key
+# says which tier understood it. If the goal was not understood at all the
+# answer has only "engine" (tier "none" and a message) and no plan.
+# An explicit intent is what the browser sends after the user edits a
+# token. Neither goal nor intent returns the full-dashboard plan.
+# Invalid input gets a 422 with every problem listed under "errors".
+#
 # pinned and dismissed apply to the intent's task type. The browser holds
 # them in memory for now; the feedback task stores them per visitor.
-#
-# A null intent returns the full-dashboard plan. Invalid input gets a 422
-# with every problem listed under "errors".
 class MorphController < ApplicationController
   # Planning only reads: it changes nothing on the server, so the endpoint
   # does not need a CSRF token and can be called with curl.
@@ -24,22 +29,51 @@ class MorphController < ApplicationController
     errors = []
     viewport = choice(body["viewport"], LayoutPlanner::VIEWPORTS.keys, "viewport", errors)
     profile = choice(body.fetch("profile", "default"), LayoutPlanner::PROFILES, "profile", errors)
-    intent = parse_intent(body["intent"], errors)
     pinned = widget_ids(body["pinned"], "pinned", errors)
     dismissed = widget_ids(body["dismissed"], "dismissed", errors)
-    lookup = intent ? EntityLabels.lookup(intent.entities) : nil
-    errors.concat(lookup.errors) if lookup
+    errors << "goal must be text" unless body["goal"].nil? || body["goal"].is_a?(String)
     return render_errors(errors) if errors.any?
 
+    intent, labels, engine = understand(body, errors)
+    return render_errors(errors) if errors.any?
+    return render(json: { engine: engine }) if engine && engine[:tier] == :none
+
     task = intent&.task_type
-    render json: LayoutPlanner.plan(
+    plan = LayoutPlanner.plan(
       intent: intent, registry: Widgets.registry, viewport: viewport, profile: profile,
       pinned: task ? { task => pinned } : {}, dismissed: task ? { task => dismissed } : {},
-      entity_labels: lookup ? lookup.labels : {}
+      entity_labels: labels
     )
+    render json: plan.as_json.merge("engine" => engine, "context_key" => DashboardContext.key_for(intent))
   end
 
   private
+
+  # Returns [intent, entity labels, engine description].
+  def understand(body, errors)
+    if body["intent"]
+      explicit_intent(body["intent"], errors)
+    elsif body["goal"].present?
+      engine = IntentEngine.new(visitor: visitor_id)
+      resolution = engine.resolve(body["goal"])
+      [ resolution.intent, resolution.labels, engine_json(resolution, engine.provider) ]
+    else
+      [ nil, {}, nil ]
+    end
+  end
+
+  # An IntentSpec sent as JSON: validated strictly, unknown codes are errors.
+  def explicit_intent(raw, errors)
+    intent = IntentSpec.from_h(raw)
+    lookup = EntityLabels.lookup(intent.entities)
+    errors.concat(lookup.errors)
+    edited = { tier: :edited, label: IntentEngine::TIER_LABELS[:edited], cached: false,
+               confidence: intent.confidence, message: nil, unrecognised: [] }
+    [ intent, lookup.labels, edited ]
+  rescue IntentSpec::Invalid => e
+    errors.concat(e.errors.map { |message| "intent: #{message}" })
+    [ nil, {}, nil ]
+  end
 
   def choice(value, allowed, field, errors)
     return value.to_sym if value.is_a?(String) && allowed.include?(value.to_sym)
@@ -54,13 +88,6 @@ class MorphController < ApplicationController
 
     errors << "#{field} must be a list of widget ids"
     []
-  end
-
-  def parse_intent(raw, errors)
-    raw.nil? ? nil : IntentSpec.from_h(raw)
-  rescue IntentSpec::Invalid => e
-    errors.concat(e.errors.map { |message| "intent: #{message}" })
-    nil
   end
 
   def render_errors(errors)

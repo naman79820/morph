@@ -29,6 +29,56 @@ RSpec.describe "POST /morph", type: :request do
     expect(plan["placements"].size + plan["parked"].size).to eq(20)
   end
 
+  describe "with a typed goal" do
+    it "runs the intent engine and says which tier answered" do
+      plan = morph(goal: "Why are Kaveri Bank UPI payments failing?", viewport: "desktop")
+
+      expect(response).to have_http_status(:ok)
+      expect(plan["engine"]).to include("tier" => "rules", "label" => "Rules", "confidence" => 0.8, "cached" => false)
+      expect(plan["intent"]).to include("task_type" => "investigate", "source" => "rules")
+      expect(plan["intent"]["entities"]).to include("banks" => [ "kaveri" ], "payment_methods" => [ "upi" ])
+      expect(plan["steps"].pluck("title")).to eq([ "Failed transactions", "Root cause", "Related events", "Resolution" ])
+    end
+
+    it "marks a best guess as low confidence, with a message and no error" do
+      plan = morph(goal: "what's going on with UPI", viewport: "desktop")
+      expect(response).to have_http_status(:ok)
+      expect(plan["engine"]).to include("tier" => "rules_low_confidence", "label" => "Rules, low confidence")
+      expect(plan["engine"]["message"]).to start_with("I was not sure what you meant")
+      expect(plan["placements"]).not_to be_empty
+    end
+
+    it "returns no plan, only a message, when nothing is understood" do
+      body = morph(goal: "asdf qwerty", viewport: "desktop")
+      expect(response).to have_http_status(:ok)
+      expect(body.keys).to eq([ "engine" ])
+      expect(body["engine"]).to include("tier" => "none")
+      expect(body["engine"]["message"]).to include("I could not tell what you want to do")
+    end
+
+    it "leaves out a name it does not know and says so" do
+      plan = morph(goal: "investigate Atlantis Bank failures", viewport: "desktop")
+      expect(plan["intent"]["entities"]["banks"]).to be_empty
+      expect(plan["engine"]["unrecognised"]).to eq([ "Atlantis Bank" ])
+    end
+
+    it "gives widgets a key for the data they should show, shared by goals with the same entities and time" do
+      keys = [ "Investigate today's failed transactions", "why did payments fail today" ].map { |goal| morph(goal: goal, viewport: "desktop")["context_key"] }
+      expect(keys.uniq.size).to eq(1)
+      expect(morph(goal: "Why are Kaveri Bank UPI payments failing?", viewport: "desktop")["context_key"]).not_to eq(keys.first)
+      expect(morph(intent: nil, viewport: "desktop")["context_key"]).to eq("dashboard")
+    end
+
+    it "marks an explicitly posted intent as edited by the user" do
+      expect(morph(intent: intent, viewport: "desktop")["engine"]).to include("tier" => "edited", "label" => "Edited by you")
+    end
+
+    it "sets an anonymous visitor cookie" do
+      morph(goal: "investigate failed payments", viewport: "desktop")
+      expect(response.cookies["visitor_id"]).to be_present
+    end
+  end
+
   it "plans for the viewport it is given" do
     expect(morph(intent: intent, viewport: "phone")["columns"]).to eq(1)
     expect(morph(intent: intent, viewport: "tablet")["placements"].size).to eq(8)

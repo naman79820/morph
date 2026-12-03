@@ -22,6 +22,14 @@ class DashboardContext
     new(entities: intent.entities, time_range: intent.time_range)
   end
 
+  # A short name for "the data a widget was loaded with". Two intents with
+  # the same entities and time range share widget data, so they share a key.
+  # The browser compares keys to decide which widgets need reloading.
+  def self.key_for(intent)
+    return "dashboard" if intent.nil?
+    Digest::SHA1.hexdigest([ intent.entities.sort.to_h, intent.time_range ].to_json).first(12)
+  end
+
   def initialize(day: Demo.today, entities: {}, time_range: { preset: :today })
     @day = day
     @now = Demo.now # the moment the synthetic data ends on the demo day

@@ -61,6 +61,8 @@ group :test do
   # Browser-driven system specs (headless Chrome)
   gem "capybara"
   gem "selenium-webdriver"
+  # Stubs HTTP in the language-model adapter specs; no real calls in tests
+  gem "webmock", require: false
 end
 
 group :development do

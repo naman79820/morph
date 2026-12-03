@@ -27,7 +27,7 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
         expect(page.all(".step-heading .step-title").map(&:text)).to eq([ "Failed transactions", "Root cause", "Related events", "Resolution" ])
         expect(page.all(".step-heading .step-number").map(&:text)).to eq(%w[1 2 3 4])
         expect(page.all(".stepper .step-title").map(&:text)).to eq(plan.steps.map(&:title))
-        expect(page).to have_current_path("/?goal=#{flagship}")
+        expect(URI.decode_www_form(URI(current_url).query)).to eq([ [ "goal", goal_text(flagship) ] ])
       end
 
       it "puts parked widgets in the dock, each with its reason on hover and on focus" do
@@ -96,10 +96,11 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
     choose_goal(flagship)
     visit current_url
 
-    expect(page).to have_css("#dashboard-grid[data-goal='#{flagship}'][data-mode='intent']")
+    wait_for_goal(flagship)
+    expect(page).to have_css("#dashboard-grid[data-mode='intent']")
     expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship)))
     expect(page).to have_css(".dock-chip", count: 10)
-    expect(page).to have_css(".goal-title", text: "Investigate today's failed transactions")
+    expect(find("#goal-input").value).to eq("Investigate today's failed transactions")
   end
 
   it "follows the browser's back and forward buttons" do
@@ -129,7 +130,8 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
     choose_goal("investigate_kaveri")
 
     within("#widget-failed_transactions") do
-      expect(page).to have_css("turbo-frame[data-context='investigate_kaveri']")
+      key = DashboardContext.key_for(understood(goal_text("investigate_kaveri")).intent)
+      expect(page).to have_css("turbo-frame[data-context='#{key}']")
       banks = all("tbody tr td:nth-child(4)").map(&:text).uniq
       expect(banks).to eq([ "Kaveri" ])
     end

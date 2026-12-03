@@ -172,7 +172,6 @@
   @media (max-width: 640px) {
     /* The header scrolls away on phones; only the bar stays stuck. */
     .app-header { position: static; }
-    .goal-chips, .active-goal { flex-basis: 100%; }
     .dashboard-grid[data-mode="dashboard"] { grid-template-columns: minmax(0, 1fr); }
     .dashboard-grid[data-mode="dashboard"] > .widget,
     .dashboard-grid[data-mode="dashboard"] > .widget[data-size="compact"] { grid-column: span 1; }
@@ -196,7 +195,7 @@
 
   /* ---- Workspace bar: goal chips, or the goal and its steps --------------- */
   .workspace-bar {
-    @apply sticky z-10 -mx-3 mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:-mx-4 sm:px-4;
+    @apply sticky z-10 -mx-3 mb-3 flex flex-col gap-y-2 px-3 py-2 sm:-mx-4 sm:px-4;
     top: var(--header-h);
     background: var(--canvas);
     border-bottom: 1px solid var(--line);
@@ -204,7 +203,7 @@
   }
   .return-link[aria-current="page"] { color: var(--muted); border-style: dashed; }
   .bar-label { @apply text-2xs font-semibold uppercase tracking-wide; color: var(--muted); }
-  .goal-chips, .active-goal { @apply flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2; }
+  .goal-chips, .active-goal { @apply flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2; }
   .goal-chips[hidden], .active-goal[hidden] { display: none; }
   .chip-list { @apply flex flex-wrap gap-2; }
   .chip {
@@ -214,9 +213,47 @@
     color: var(--ink-2);
   }
   .chip:hover { border-color: var(--accent); color: var(--accent); }
-  .goal-title { @apply text-sm font-semibold; }
-  /* Focus lands here after a morph so the stepper is next; it is not a control, so no ring. */
-  .goal-title:focus { outline: none; }
+  /* The command bar: where goals are typed. Ctrl+K focuses it. */
+  .bar-row { @apply flex items-center gap-3; }
+  .command-bar { @apply flex min-w-0 flex-1 items-center gap-2; }
+  .command-input {
+    @apply min-w-0 flex-1 rounded px-3 py-1.5 text-sm;
+    max-width: 44rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .command-input::placeholder { color: var(--muted); }
+  .command-input:focus-visible { border-color: var(--accent); outline-offset: 0; }
+  .command-hint {
+    @apply hidden rounded px-1.5 py-0.5 text-2xs font-medium sm:inline-block;
+    font-family: var(--font-sans);
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .command-pending { @apply text-xs; color: var(--muted); }
+  .command-pending[hidden] { display: none; }
+  .engine-message { @apply text-xs; color: var(--ink-2); max-width: 60rem; }
+  .engine-message[hidden] { display: none; }
+
+  /* What was understood: one editable token per part of the intent. */
+  .understanding { @apply flex flex-wrap items-center gap-2; }
+  .token {
+    @apply inline-flex items-center gap-1.5 rounded py-0.5 pl-2 text-xs;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .token-label { @apply text-2xs font-semibold uppercase tracking-wide; color: var(--muted); }
+  .token select {
+    @apply rounded-r py-0.5 pr-1 text-xs font-medium;
+    background: var(--surface);
+    color: var(--ink);
+    border: 0;
+    max-width: 12rem;
+  }
+  .token-fixed { @apply px-2; }
+  .tier-badge { @apply text-xs; color: var(--muted); }
+  .tier-badge[data-tier="rules_low_confidence"] { color: var(--warn); font-weight: 600; }
   .steps-nav { min-width: 0; }
   .stepper { @apply flex flex-wrap items-center gap-1; }
   .step-button {
@@ -419,6 +456,17 @@
   .kpi-spark { max-width: 16rem; height: 2.75rem; }
   .summary { font-size: var(--text-base); }
 }
+/* A widget given more room than its default uses it. Tall KPI tiles stack
+   the figure above a chart that grows to fill the height; ranked bars
+   spread out and thicken; charts already stretch (see .chart-fill). */
+@container widget (min-height: 9rem) {
+  .kpi { flex: 1; min-height: 0; flex-direction: column; align-items: stretch; justify-content: flex-start; }
+  .kpi-spark { flex: 1; max-width: none; height: auto; min-height: 3rem; }
+  .chart-hbars { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; }
+  .chart-hbars li { flex: 1 1 0; max-height: 2.75rem; }
+  .hbar { height: 55%; min-height: 0.55rem; max-height: 1.1rem; }
+}
+
 /* Tall + wide KPI tiles (expanded) get a larger figure. */
 @container widget (min-width: 30rem) and (min-height: 10rem) {
   .metric { font-size: var(--text-2xl); line-height: var(--text-2xl--line-height); }

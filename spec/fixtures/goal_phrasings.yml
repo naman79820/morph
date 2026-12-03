@@ -1,0 +1,52 @@
+# Goals as people might type them, with the task type and entities a person
+# would read into each. Used to MEASURE the rules tier (see
+# spec/intent/rules_accuracy_spec.rb), not to flatter it: the labels were
+# written before the classifier was run on them, and several are goals the
+# rules are expected to miss.
+- { text: "Investigate today's failed transactions", task_type: investigate }
+- { text: "Why are Kaveri Bank UPI payments failing?", task_type: investigate, banks: [kaveri], payment_methods: [upi] }
+- { text: "Prepare yesterday's settlement report", task_type: report }
+- { text: "Sort out refunds for Urban Threads", task_type: resolve, merchants: [urban-threads] }
+- { text: "Compare Kaveri Bank and Northbridge Bank", task_type: compare, banks: [kaveri, northbridge] }
+- { text: "what happened to upi at kaveri around noon", task_type: investigate, banks: [kaveri], payment_methods: [upi] }
+- { text: "root cause of the timeouts at Kaveri", task_type: investigate, banks: [kaveri], failure_reasons: [UPI_BANK_TIMEOUT] }
+- { text: "investgate faild payments", task_type: investigate }
+- { text: "why is Meridian declining cards", task_type: investigate, banks: [meridian], payment_methods: [card], failure_reasons: [CARD_DECLINED_ISSUER] }
+- { text: "settlement summary for last 7 days", task_type: report }
+- { text: "show me the payout statement for Pixel Bazaar", task_type: report, merchants: [pixel-bazaar] }
+- { text: "reconcile yesterday's settlements", task_type: report }
+- { text: "refund the customers of Ludo Arena", task_type: resolve, merchants: [ludo-arena] }
+- { text: "release the held settlement for Urban Threads", task_type: resolve, merchants: [urban-threads] }
+- { text: "fix the refund backlog", task_type: resolve }
+- { text: "Kaveri vs Northbridge success rates", task_type: compare, banks: [kaveri, northbridge] }
+- { text: "difference between UPI and cards failure rate", task_type: compare, payment_methods: [upi, card] }
+- { text: "compare Tiffin Tales against Saffron Kitchen", task_type: compare, merchants: [tiffin-tales, saffron-kitchen] }
+- { text: "keep an eye on netbanking", task_type: monitor, payment_methods: [netbanking] }
+- { text: "monitor Sahyadri Bank health", task_type: monitor, banks: [sahyadri] }
+- { text: "overview of today", task_type: monitor }
+- { text: "watch card payments for the last hour", task_type: monitor, payment_methods: [card] }
+- { text: "is everything ok right now", task_type: monitor }
+- { text: "what's going on with UPI", task_type: investigate, payment_methods: [upi] }
+- { text: "customers are complaining money got debited but orders failed", task_type: investigate }
+- { text: "URGENT: outage at Kaveri Bank", task_type: investigate, banks: [kaveri] }
+- { text: "why did PAY-20261203-007718 fail", task_type: investigate, transaction_refs: [PAY-20261203-007718] }
+- { text: "investigate insufficient funds errors at Lotus Bank", task_type: investigate, banks: [lotus], failure_reasons: [INSUFFICIENT_FUNDS] }
+- { text: "how many payments timed out at Deccan Trust Bank today", task_type: investigate, banks: [deccan], failure_reasons: [UPI_BANK_TIMEOUT] }
+- { text: "refnd status for Greenleaf Pharmacy", task_type: resolve, merchants: [greenleaf-pharmacy] }
+- { text: "weekly report for Harbor Grocers", task_type: report, merchants: [harbor-grocers] }
+- { text: "export settlements for Byteforge Cloud for this week", task_type: report, merchants: [byteforge] }
+- { text: "Voltline settlement was short, check it", task_type: investigate, merchants: [voltline] }
+- { text: "retry the failed payments for FitFuel", task_type: resolve, merchants: [fitfuel] }
+- { text: "Northbrige Bank spike in failures", task_type: investigate, banks: [northbridge] }
+- { text: "investigate Atlantis Bank failures", task_type: investigate }
+- { text: "compare Kaveri Bank with Zenith Bank", task_type: compare, banks: [kaveri] }
+- { text: "refunds for merchant Zeta Mart", task_type: resolve }
+- { text: "netbanking is down at Northbridge", task_type: investigate, banks: [northbridge], payment_methods: [netbanking] }
+- { text: "3ds failures on cards", task_type: investigate, payment_methods: [card], failure_reasons: [CARD_3DS_FAILED] }
+- { text: "which merchants were hit hardest by the outage", task_type: investigate }
+- { text: "summary of refunds processed yesterday", task_type: report }
+- { text: "why are payments slow", task_type: investigate }
+- { text: "Sahyadri and Lotus side by side", task_type: compare, banks: [sahyadri, lotus] }
+- { text: "resolve the chargeback dispute for Skyline Travels", task_type: resolve, merchants: [skyline-travels] }
+- { text: "status of Meridian Bank", task_type: monitor, banks: [meridian] }
+- { text: "gateway errors last hour", task_type: investigate, failure_reasons: [GATEWAY_ERROR] }

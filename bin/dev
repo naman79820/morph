@@ -8,4 +8,9 @@ fi
 # Default to port 3000 if not specified
 export PORT="${PORT:-3000}"
 
-exec foreman start -f Procfile.dev --env /dev/null "$@"
+# Load local settings such as GROQ_API_KEY from .env if it exists (.env is
+# git-ignored; see .env.example).
+ENV_FILE=/dev/null
+[ -f .env ] && ENV_FILE=.env
+
+exec foreman start -f Procfile.dev --env "$ENV_FILE" "$@"

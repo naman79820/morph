@@ -5,7 +5,7 @@
     <p class="kpi-line note"><span class="num"><%= count(recovered) %></span> of <span class="num"><%= count(failed) %></span> failed payments recovered on retry</p>
   </div>
 </div>
-<div class="w-detail">
+<div class="w-detail chart-fill">
   <%= render Charts::Bars.new(label: "Recovered on retry, by method",
         items: by_method.map { |m| { label: m[:method] == "upi" ? "UPI" : m[:method].humanize, value: m[:recovered],
                                      display: "#{m[:recovered]} / #{m[:failed]}", tone: :accent } },

@@ -1,9 +1,10 @@
 import { Controller } from "@hotwired/stimulus"
 
-// The morph renderer. It decides nothing: it asks the server for a
-// LayoutPlan (POST /morph) and copies that plan onto the page.
+// The morph renderer and the command bar. It decides nothing: it sends the
+// typed goal to the server (POST /morph), where the intent engine and the
+// layout planner run, and copies the returned LayoutPlan onto the page.
 //
-//   choose a goal -> fetch plan -> startViewTransition(apply plan) -> reload widget data
+//   type a goal -> fetch plan -> startViewTransition(apply plan) -> reload widget data
 //
 // Applying a plan only changes where things are: each widget's grid
 // position, spans, size variant and DOM order, the step headings, the step
@@ -12,24 +13,42 @@ import { Controller } from "@hotwired/stimulus"
 // box to its new one. Without the View Transitions API the same changes
 // are applied at once.
 //
+// After a goal runs, what the engine understood is shown as editable
+// tokens. Changing a token sends the edited intent back and re-plans.
+//
 // Pins (restored widgets) and dismissals are held in memory per task type
 // and sent with each request; a later task stores them on the server.
 
 const PHONE = window.matchMedia("(max-width: 640px)")
 const TABLET = window.matchMedia("(max-width: 1100px)")
 const FRAME_TIMEOUT_MS = 5000
+const PENDING_AFTER_MS = 250 // rules answer faster than this; a model call does not
+const RECENT_KEY = "morph.recentGoals"
+const RECENT_LIMIT = 10
+
+const TASK_LABELS = { investigate: "Investigate", report: "Report", resolve: "Resolve", compare: "Compare", monitor: "Monitor" }
+const TIME_LABELS = { today: "Today", last_hour: "Last hour", yesterday: "Yesterday", last_7d: "Last 7 days", custom: "Custom range" }
+const ENTITY_TOKENS = [
+  { kind: "banks", label: "Bank", any: "Any bank" },
+  { kind: "merchants", label: "Merchant", any: "Any merchant" },
+  { kind: "payment_methods", label: "Method", any: "Any method" },
+  { kind: "failure_reasons", label: "Reason", any: "Any reason" },
+]
 
 export default class extends Controller {
-  static targets = ["bar", "return", "goals", "active", "goalTitle", "goalText", "stepper", "grid",
-                    "dock", "dockList", "dockCount", "status", "headingTemplate", "stepTemplate", "chipTemplate"]
-  static values = { goal: String, goals: Object, plan: Object, url: String, widgetUrl: String }
+  static targets = ["bar", "return", "form", "input", "pending", "message", "goals", "active", "understanding",
+                    "stepper", "grid", "dock", "dockList", "dockCount", "status",
+                    "headingTemplate", "stepTemplate", "chipTemplate"]
+  static values = { goal: String, plan: Object, engine: Object, contextKey: String, options: Object, url: String, widgetUrl: String }
 
   connect() {
-    this.goal = this.goalValue || null // the active sample goal's name, or null on the dashboard
+    this.goal = this.goalValue || null // the goal text behind the layout on screen, or null on the dashboard
     this.plan = this.planValue         // the plan currently on screen
+    this.engine = this.engineValue     // how the goal was understood (tier, confidence, message)
     this.pins = {}                     // task type -> Set of widget ids
     this.dismissals = {}               // task type -> Set of widget ids
     this.ticket = 0                    // increases with every morph; a stale response is dropped
+    this.recentIndex = -1              // position while stepping through recent goals
 
     this.listeners = [
       // Turbo Drive is switched off (see application.js), so the history
@@ -44,11 +63,12 @@ export default class extends Controller {
     this.listeners.forEach(([target, type, handler, options]) => target.addEventListener(type, handler, options))
 
     this.rememberViewport()
+    this.renderUnderstanding()
     this.measureBars()
     this.markCurrentStep()
     // The server planned for the viewport in the cookie. If that was wrong
     // (first visit on a phone, say), correct it straight away, unanimated.
-    if (this.goal && this.plan.viewport !== this.viewport()) this.morph(this.goal, { push: false, animate: false })
+    if (this.goal && this.plan.viewport !== this.viewport()) this.morph({ intent: this.plan.intent }, { push: false, animate: false })
   }
 
   disconnect() {
@@ -57,20 +77,42 @@ export default class extends Controller {
 
   // ---- Actions -----------------------------------------------------------------
 
-  // A goal chip. It is a real link, so it still works without JavaScript.
+  // The command bar's form. Without JavaScript it is a plain GET form.
+  submitGoal(event) {
+    event.preventDefault()
+    const goal = this.inputTarget.value.trim()
+    if (!goal) return
+    this.rememberGoal(goal)
+    this.morph({ goal })
+  }
+
+  // A suggested goal. It is a real link, so it still works without
+  // JavaScript, and it goes through the same engine as typed text.
   choose(event) {
     if (this.isModifiedClick(event)) return
     event.preventDefault()
     const goal = event.params.goal
-    if (goal === this.goal) return
-    this.morph(goal, { focus: () => this.goalTitleTarget.focus({ preventScroll: true }) })
+    this.inputTarget.value = goal
+    this.rememberGoal(goal)
+    this.morph({ goal }, { focus: () => this.inputTarget.focus({ preventScroll: true }) })
+  }
+
+  // Up and Down in the command bar step through recent goals.
+  recallGoal(event) {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
+    const recent = this.recentGoals()
+    if (recent.length === 0) return
+    event.preventDefault()
+    const step = event.key === "ArrowUp" ? 1 : -1
+    this.recentIndex = Math.max(-1, Math.min(recent.length - 1, this.recentIndex + step))
+    this.inputTarget.value = this.recentIndex === -1 ? "" : recent[this.recentIndex]
   }
 
   returnToDashboard(event) {
     if (event && this.isModifiedClick(event)) return
     event?.preventDefault()
     if (!this.goal) return
-    this.morph(null, { focus: () => this.goalsTarget.querySelector("a")?.focus({ preventScroll: true }) })
+    this.morph(null, { focus: () => this.inputTarget.focus({ preventScroll: true }) })
   }
 
   // A dock chip: bring the widget back by pinning it for this task type.
@@ -80,7 +122,7 @@ export default class extends Controller {
     if (!task) return
     this.setFor(this.pins, task).add(id)
     this.setFor(this.dismissals, task).delete(id)
-    this.morph(this.goal, { push: false, focus: () => this.widget(id)?.focus({ preventScroll: true }) })
+    this.morph({ intent: this.plan.intent }, { push: false, focus: () => this.widget(id)?.focus({ preventScroll: true }) })
   }
 
   // A widget's dismiss button: park it for this task type.
@@ -90,7 +132,28 @@ export default class extends Controller {
     if (!task) return
     this.setFor(this.dismissals, task).add(id)
     this.setFor(this.pins, task).delete(id)
-    this.morph(this.goal, { push: false, focus: () => this.dockChip(id)?.focus({ preventScroll: true }) })
+    this.morph({ intent: this.plan.intent }, { push: false, focus: () => this.dockChip(id)?.focus({ preventScroll: true }) })
+  }
+
+  // A token was changed: rebuild the intent from the tokens and re-plan.
+  editToken(event) {
+    const read = (name) => this.understandingTarget.querySelector(`[data-token="${name}"]`)?.value
+    const entities = { ...this.plan.intent.entities }
+    ENTITY_TOKENS.forEach(({ kind }) => {
+      const selects = [...this.understandingTarget.querySelectorAll(`[data-token="${kind}"]`)]
+      if (selects.length > 0) entities[kind] = [...new Set(selects.map((select) => select.value).filter(Boolean))]
+    })
+    const intent = {
+      ...this.plan.intent,
+      task_type: read("task_type"),
+      time_range: { preset: read("time_range"), from: null, to: null },
+      entities,
+    }
+    const edited = event.target.dataset.token
+    this.morph({ intent, edited: true }, {
+      push: false,
+      focus: () => this.understandingTarget.querySelector(`[data-token="${edited}"]`)?.focus({ preventScroll: true }),
+    })
   }
 
   // A step in the step navigation: scroll to its heading and focus it.
@@ -104,13 +167,21 @@ export default class extends Controller {
   }
 
   onKeydown(event) {
-    if (event.key === "Escape" && !event.defaultPrevented && this.goal) this.returnToDashboard()
+    // Ctrl+K or Cmd+K opens the command bar from anywhere.
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault()
+      this.inputTarget.focus()
+      this.inputTarget.select()
+    } else if (event.key === "Escape" && !event.defaultPrevented && this.goal) {
+      this.returnToDashboard()
+    }
   }
 
   // Back and forward buttons: show whatever goal the URL now names.
   followUrl() {
     const goal = new URLSearchParams(window.location.search).get("goal")
-    this.morph(goal in this.goalsValue ? goal : null, { push: false })
+    this.inputTarget.value = goal || ""
+    this.morph(goal ? { goal } : null, { push: false })
   }
 
   // Crossing a breakpoint: a workspace is re-planned for the new viewport.
@@ -118,32 +189,52 @@ export default class extends Controller {
   viewportChanged() {
     this.rememberViewport()
     this.measureBars()
-    if (this.goal) this.morph(this.goal, { push: false, animate: false })
+    if (this.goal) this.morph({ intent: this.plan.intent }, { push: false, animate: false })
   }
 
   // ---- The morph ---------------------------------------------------------------
 
-  // goal: a sample goal name, or null for the full dashboard.
+  // request: { goal: "typed text" } to run the intent engine,
+  //          { intent: {...} } to re-plan an intent already understood
+  //          (edited tokens, pins, dismissals, a new viewport),
+  //          or null for the full dashboard.
   // push: add a history entry. animate: use a view transition if available.
   // focus: where focus should land once the new layout is in place.
-  async morph(goal, { push = true, animate = true, focus = null } = {}) {
+  async morph(request, { push = true, animate = true, focus = null } = {}) {
     const ticket = ++this.ticket
     this.setState("planning")
+    // Only a slow answer (a language-model call) gets a pending message.
+    const pending = setTimeout(() => { this.pendingTarget.hidden = false }, PENDING_AFTER_MS)
 
-    let plan
+    let answer
     try {
-      plan = await this.fetchPlan(goal)
+      answer = await this.fetchPlan(request)
     } catch (error) {
       if (ticket !== this.ticket) return
       // Fall back to the server-rendered page for that goal.
-      window.location.assign(this.urlFor(goal))
+      window.location.assign(this.urlFor(request?.goal || this.goal))
       return
+    } finally {
+      clearTimeout(pending)
+      if (ticket === this.ticket) this.pendingTarget.hidden = true
     }
     if (ticket !== this.ticket) return // a newer morph has started
 
+    // Not understood at all: keep the layout on screen and say so.
+    if (answer.engine?.tier === "none") {
+      this.showMessage(answer.engine.message)
+      this.setState("idle")
+      return
+    }
+
+    // The goal text behind this layout: new text, the same text (edits,
+    // pins), or none (the dashboard).
+    const goal = request === null ? null : (request.goal || this.goal)
+    // Re-planning an intent that was not edited keeps its "understood by" label.
+    if (request?.intent && !request.edited) answer.engine = this.engine
     if (push) this.pushHistory(goal)
     const update = () => {
-      this.applyPlan(plan, goal)
+      this.applyPlan(answer, goal)
       focus?.()
     }
 
@@ -161,23 +252,25 @@ export default class extends Controller {
 
     // Only now, with the move finished, reload widget data for the goal.
     this.setState("loading")
-    await this.refreshFrames(plan, goal)
+    await this.refreshFrames(answer)
     if (ticket === this.ticket) this.setState("idle")
   }
 
-  async fetchPlan(goal) {
-    const intent = goal ? this.goalsValue[goal].intent : null
-    const task = intent?.task_type
+  async fetchPlan(request) {
+    // The full dashboard is always the desktop plan; CSS adapts it.
+    const body = { viewport: request ? this.viewport() : "desktop" }
+    if (request?.intent) {
+      const task = request.intent.task_type
+      body.intent = request.intent
+      body.pinned = [...(this.pins[task] || [])]
+      body.dismissed = [...(this.dismissals[task] || [])]
+    } else if (request?.goal) {
+      body.goal = request.goal
+    }
     const response = await fetch(this.urlValue, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({
-        intent,
-        // The full dashboard is always the desktop plan; CSS adapts it.
-        viewport: goal ? this.viewport() : "desktop",
-        pinned: [...(this.pins[task] || [])],
-        dismissed: [...(this.dismissals[task] || [])],
-      }),
+      body: JSON.stringify(body),
     })
     if (!response.ok) throw new Error(`POST ${this.urlValue} answered ${response.status}`)
     return response.json()
@@ -190,6 +283,7 @@ export default class extends Controller {
     const goalChanged = goal !== this.goal
     this.goal = goal
     this.plan = plan
+    this.engine = plan.engine || {}
 
     const grid = this.gridTarget
     const mode = workspace ? "intent" : "dashboard"
@@ -227,12 +321,14 @@ export default class extends Controller {
 
     this.renderStepper(workspace ? plan.steps : [])
     this.renderDock(plan.parked, widgets)
+    this.renderUnderstanding()
+    this.showMessage(this.engine.message)
     this.goalsTarget.hidden = workspace
     this.activeTarget.hidden = !workspace
-    this.goalTextTarget.textContent = goal ? this.goalsValue[goal].label : ""
+    if (!workspace) this.inputTarget.value = ""
     if (workspace) this.returnTarget.removeAttribute("aria-current")
     else this.returnTarget.setAttribute("aria-current", "page")
-    document.title = goal ? `${this.goalsValue[goal].label} · Morph` : "Morph · Payments operations"
+    document.title = goal ? `${goal} · Morph` : "Morph · Payments operations"
 
     if (goalChanged) window.scrollTo(0, 0)
     this.measureBars()
@@ -326,15 +422,106 @@ export default class extends Controller {
     this.dockTarget.open = this.plan.viewport !== "phone"
   }
 
+  // ---- What was understood ---------------------------------------------------------
+
+  // Shows the intent as editable tokens (task, time range, and one select
+  // per named entity), with the tier that answered and its confidence.
+  renderUnderstanding() {
+    const intent = this.plan.intent
+    if (!intent) {
+      this.understandingTarget.replaceChildren()
+      return
+    }
+    const tokens = [
+      this.selectToken("task_type", "Task", TASK_LABELS, intent.task_type),
+      this.selectToken("time_range", "Time", TIME_LABELS, intent.time_range.preset),
+    ]
+    ENTITY_TOKENS.forEach(({ kind, label, any }) => {
+      const options = Object.fromEntries((this.optionsValue[kind] || []).map((option) => [option.code, option.label]))
+      const codes = intent.entities[kind] || []
+      // Banks and merchants always get a token, so one can be added.
+      const shown = codes.length > 0 ? codes : (kind === "banks" || kind === "merchants" ? [""] : [])
+      shown.forEach((code) => tokens.push(this.selectToken(kind, label, { "": any, ...options }, code)))
+    })
+    ;(intent.entities.transaction_refs || []).forEach((reference) => {
+      const token = document.createElement("span")
+      token.className = "token token-fixed"
+      token.textContent = `Payment ${reference}`
+      tokens.push(token)
+    })
+    tokens.push(this.tierBadge())
+    this.understandingTarget.replaceChildren(...tokens)
+  }
+
+  selectToken(name, label, options, value) {
+    const token = document.createElement("label")
+    token.className = "token"
+    const caption = document.createElement("span")
+    caption.className = "token-label"
+    caption.textContent = label
+    const select = document.createElement("select")
+    select.dataset.token = name
+    select.dataset.action = "change->morph#editToken"
+    Object.entries(options).forEach(([code, text]) => {
+      // "Custom range" is only offered when it is already the value.
+      if (code === "custom" && value !== "custom") return
+      select.add(new Option(text, code, false, code === value))
+    })
+    token.append(caption, select)
+    return token
+  }
+
+  // Which tier understood the goal, and how sure it was. Truthful: it
+  // repeats what the server reported.
+  tierBadge() {
+    const badge = document.createElement("span")
+    badge.className = "tier-badge"
+    badge.dataset.tier = this.engine.tier || ""
+    const sure = typeof this.engine.confidence === "number" && this.engine.tier !== "edited"
+      ? ` · ${Math.round(this.engine.confidence * 100)}% sure` : ""
+    const remembered = this.engine.cached ? ", remembered answer" : ""
+    badge.textContent = `Understood by: ${this.engine.label || "the server"}${remembered}${sure}`
+    return badge
+  }
+
+  showMessage(message) {
+    this.messageTarget.textContent = message || ""
+    this.messageTarget.hidden = !message
+    this.measureBars()
+  }
+
+  // ---- Recent goals --------------------------------------------------------------
+
+  recentGoals() {
+    try {
+      return JSON.parse(window.localStorage.getItem(RECENT_KEY)) || []
+    } catch (error) {
+      return []
+    }
+  }
+
+  rememberGoal(goal) {
+    this.recentIndex = -1
+    const recent = [goal, ...this.recentGoals().filter((other) => other !== goal)].slice(0, RECENT_LIMIT)
+    try {
+      window.localStorage.setItem(RECENT_KEY, JSON.stringify(recent))
+    } catch (error) {
+      // Private browsing: recent goals simply are not kept.
+    }
+  }
+
+  // ---- Widget data -----------------------------------------------------------------
+
   // Reloads the Turbo Frame of every placed widget whose content was loaded
-  // for a different goal. The widget's box does not change, so nothing jumps.
-  refreshFrames(plan, goal) {
-    const key = goal || "dashboard"
+  // for different entities or a different time range. The widget's box does
+  // not change, so nothing jumps.
+  refreshFrames(plan) {
+    const key = plan.context_key
     const loads = plan.placements.map((placement) => {
       const frame = this.widget(placement.widget_id)?.querySelector("turbo-frame")
       if (!frame || frame.dataset.context === key) return null
       const url = new URL(this.widgetUrlValue.replace("__ID__", placement.widget_id), window.location.origin)
-      if (goal) url.searchParams.set("goal", goal)
+      if (plan.intent) url.searchParams.set("intent", JSON.stringify(plan.intent))
       return new Promise((resolve) => {
         const timer = setTimeout(resolve, FRAME_TIMEOUT_MS)
         frame.addEventListener("turbo:frame-load", () => {
@@ -361,7 +548,7 @@ export default class extends Controller {
   }
 
   taskType() {
-    return this.goal ? this.goalsValue[this.goal].intent.task_type : null
+    return this.plan.intent ? this.plan.intent.task_type : null
   }
 
   setFor(store, task) {
@@ -423,7 +610,7 @@ export default class extends Controller {
   // Tells screen-reader users what just changed.
   announce(plan, goal) {
     this.statusTarget.textContent = goal
-      ? `Layout changed for the goal: ${this.goalsValue[goal].label}. ${plan.steps.length} steps, ${plan.placements.length} widgets shown, ${plan.parked.length} in the dock.`
+      ? `Layout changed for the goal: ${goal}. ${plan.steps.length} steps, ${plan.placements.length} widgets shown, ${plan.parked.length} in the dock.`
       : "Back to the full dashboard."
   }
 }

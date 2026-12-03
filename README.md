@@ -10,12 +10,14 @@ operator is trying to do. Built for SNH'26, web track, problem SNH-WD-02
 > organisation. The app shows a "Synthetic demo data" label and the pinned
 > demo day on every page.
 
-**Status: work in progress (Task 3 of 7).** This build has the data model, the
+**Status: work in progress (Task 4 of 7).** This build has the data model, the
 seeded dataset with a planted incident, the dashboard of 20 widgets, the
-layout planner behind `POST /morph` (see `docs/planner.md`) and the morph
-itself: choosing a goal moves and resizes every widget into a task workspace
-with step navigation and a dock of parked widgets. The goals are hand-written
-samples, labelled as such; typed goals and intent detection come next. The full README (problem, users, solution,
+layout planner (`docs/planner.md`), the morph, and the intent engine
+(`docs/intent-engine.md`): type a goal in the command bar (Ctrl+K) and the
+dashboard becomes a workspace for it. A rules tier reads the goal first; on a
+hand-labelled fixture of 47 phrasings it gets 41 fully right. A language-model
+tier is used only for goals the rules are unsure about, and only if a key is
+set; the app works fully without one. The full README (problem, users, solution,
 architecture, impact) is written in Task 7.
 
 ## Run it
@@ -25,6 +27,7 @@ system specs).
 
 ```sh
 bin/setup --skip-server   # gems, packages, asset build, databases, demo seed
+cp .env.example .env      # optional: add GROQ_API_KEY for the language-model tier
 bin/dev                   # http://localhost:3000
 bundle exec rspec         # specs
 bin/rails "planner:show[investigate_failures]"   # print a layout plan
@@ -39,12 +42,16 @@ bin/rubocop               # lint
 | PostgreSQL | Database | PostgreSQL |
 | Tailwind CSS 4, esbuild | CSS and JS bundling | MIT |
 | Inter (via `@fontsource-variable/inter`) | Typeface, self-hosted in `app/assets/fonts` | SIL OFL 1.1 |
-| RSpec, Capybara, Selenium, RuboCop | Tests and linting | MIT |
+| RSpec, Capybara, Selenium, WebMock, RuboCop | Tests and linting | MIT |
+| Groq API, model `openai/gpt-oss-20b` | Optional second tier of the intent engine: reads goals the rules are unsure about | Groq terms; model Apache 2.0 |
 
 No chart library is used; the four chart types are server-rendered SVG written
 for this project (`app/dashboard/charts`).
 
 AI assistance: code in this repository was written with Claude Code (Anthropic)
 working from the project spec in `SPEC.md`, with design decisions made and
-reviewed by the author. The app does not call any AI model yet; the LLM tier of
-the intent engine is added in Task 4 and will be disclosed here.
+reviewed by the author. At run time the app calls one AI model, and only when `GROQ_API_KEY`
+is set: the Groq-hosted `openai/gpt-oss-20b`, for goals the rules tier scores
+below 0.6. Its answer is validated and used only as intent fields (task type,
+entities, time range, urgency); it never produces layout or UI, and the screen
+says when it was the model that understood a goal.

@@ -65,24 +65,44 @@ module MorphSystemHelpers
     plan.placements.map { |p| { id: p.widget_id, col: p.col, row: p.row, col_span: p.col_span, row_span: p.row_span } }
   end
 
-  # The plan the server should produce for a sample goal, built the same
-  # way the controllers build it.
-  def plan_for_goal(name, viewport: :desktop, pinned: [], dismissed: [])
-    intent = SampleIntents.fetch(name)
+  # The text of a suggested goal, by its sample name.
+  def goal_text(name) = SampleIntents::ALL.fetch(name.to_s)[:goal_text]
+
+  # What the intent engine makes of a goal with no language-model key: the
+  # same thing the server does in these specs.
+  def understood(goal)
+    IntentEngine.new(llm: nil).resolve(goal)
+  end
+
+  # The plan the server should produce for a goal (a sample name or any
+  # text), built the same way the controllers build it. Pass intent: to
+  # plan an edited intent instead.
+  def plan_for_goal(name, viewport: :desktop, pinned: [], dismissed: [], intent: nil)
+    resolution = understood(SampleIntents::ALL.key?(name.to_s) ? goal_text(name) : name)
+    intent ||= resolution.intent
     LayoutPlanner.plan(intent: intent, registry: Widgets.registry, viewport: viewport,
                        pinned: { intent.task_type => pinned }, dismissed: { intent.task_type => dismissed },
                        entity_labels: EntityLabels.lookup(intent.entities).labels)
   end
 
   # Waits until the morph controller has applied a plan for the goal and
-  # finished reloading widget data. Pass "" for the full dashboard.
+  # finished reloading widget data. Takes a sample name or the goal text;
+  # pass "" for the full dashboard.
   def wait_for_goal(name)
-    expect(page).to have_css("#dashboard-grid[data-goal='#{name}'][data-state='idle']")
+    text = SampleIntents::ALL.key?(name.to_s) ? goal_text(name) : name
+    expect(page).to have_css(%(#dashboard-grid[data-goal="#{text}"][data-state="idle"]))
   end
 
+  # Clicks a suggested goal.
   def choose_goal(name)
-    click_link SampleIntents::ALL.fetch(name)[:goal_text]
+    click_link goal_text(name)
     wait_for_goal(name)
+  end
+
+  # Types a goal into the command bar and presses Enter.
+  def type_goal(text)
+    fill_in "goal-input", with: text
+    find("#goal-input").send_keys(:enter)
   end
 
   def resize_window(width, height = 1000)

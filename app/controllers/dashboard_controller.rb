@@ -1,6 +1,8 @@
 # The dashboard page. With no goal it is the planner's default plan: all 20
-# widgets. With ?goal=<sample name> the server renders that goal's plan
-# directly, so a reload or a shared link shows the workspace with no flash.
+# widgets. With ?goal=<typed text> the goal goes through the intent engine
+# and the server renders its plan directly, so a reload or a shared link
+# shows the workspace with no flash. A goal that is not understood renders
+# the dashboard with the engine's message.
 #
 # The server cannot see the window, so the browser stores its viewport class
 # (desktop, tablet or phone) in a cookie and the plan is made for that.
@@ -14,12 +16,13 @@ class DashboardController < ApplicationController
   def show
     @seeded = Transaction.exists?
     return unless @seeded
-    return redirect_to(root_path) if params[:goal].present? && SampleIntents.names.exclude?(params[:goal])
 
-    @goal = params[:goal].presence
-    intent = @goal && SampleIntents.fetch(@goal)
-    @goals = SampleIntents::ALL.transform_values { |sample| { label: sample[:goal_text], intent: sample } }
+    catalog = EntityCatalog.from_database
+    intent, labels = understand(params[:goal].to_s.squish.presence, catalog)
+    @suggestions = SampleIntents::ALL.values.pluck(:goal_text)
+    @token_options = catalog.options.slice(:banks, :merchants, :payment_methods, :failure_reasons)
     @context = intent ? DashboardContext.for_intent(intent) : DashboardContext.new
+    @context_key = DashboardContext.key_for(intent)
     @demo_day = @context.day
     @forced_size = params[:size].presence_in(Widgets::SIZE_NAMES.map(&:to_s)) unless intent
     @plan = LayoutPlanner.plan(
@@ -27,12 +30,25 @@ class DashboardController < ApplicationController
       # The full dashboard is always planned for desktop: its CSS adapts the
       # same spans to narrower screens without a new plan.
       viewport: intent ? viewport_from_cookie : :desktop,
-      entity_labels: intent ? EntityLabels.lookup(intent.entities).labels : {}
+      entity_labels: labels
     )
     @slots = slots_for(@plan)
   end
 
   private
+
+  # Runs the goal through the intent engine. Sets @goal and @engine for the
+  # page; returns [intent or nil, entity labels].
+  def understand(goal, catalog)
+    return [ nil, {} ] unless goal
+
+    engine = IntentEngine.new(catalog: catalog, visitor: visitor_id)
+    resolution = engine.resolve(goal)
+    @engine = engine_json(resolution, engine.provider)
+    @goal = resolution.intent ? goal : nil
+    @typed = goal
+    [ resolution.intent, resolution.labels ]
+  end
 
   def viewport_from_cookie
     cookies[:morph_viewport].presence_in(LayoutPlanner::VIEWPORTS.keys.map(&:to_s))&.to_sym || :desktop

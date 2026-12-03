@@ -1,33 +1,55 @@
 <% intent_mode = @seeded && @plan.intent.present? %>
-<% content_for :title, intent_mode ? "#{@goals[@goal][:label]} · Morph" : "Morph · Payments operations" %>
+<% content_for :title, intent_mode ? "#{@goal} · Morph" : "Morph · Payments operations" %>
 <% if @seeded %>
-  <% context_key = @goal || "dashboard" %>
+  <% context_key = @context_key %>
   <main id="main" class="dashboard" data-mode="<%= intent_mode ? 'intent' : 'dashboard' %>"
         data-controller="morph"
         data-morph-goal-value="<%= @goal %>"
-        data-morph-goals-value="<%= @goals.to_json %>"
         data-morph-plan-value="<%= @plan.to_json %>"
+        data-morph-engine-value="<%= (@engine || {}).to_json %>"
+        data-morph-context-key-value="<%= @context_key %>"
+        data-morph-options-value="<%= @token_options.to_json %>"
         data-morph-url-value="<%= morph_path %>"
         data-morph-widget-url-value="<%= widget_path("__ID__") %>">
     <h1 class="sr-only">Payments operations dashboard</h1>
 
-    <%# The workspace bar: goal chips on the dashboard, the goal and its
-        step navigation in a workspace, and the way back in both. %>
+    <%# The workspace bar: the command bar where goals are typed, suggested
+        goals on the dashboard, and in a workspace what was understood (as
+        editable tokens) and the step navigation. %>
     <div class="workspace-bar" data-morph-target="bar">
-      <%= link_to "← Dashboard", root_path, class: "btn return-link", title: "Back to the full dashboard (Esc)",
-            data: { action: "morph#returnToDashboard", morph_target: "return" }, aria: { current: (intent_mode ? nil : "page") } %>
+      <div class="bar-row">
+        <%= link_to "← Dashboard", root_path, class: "btn return-link", title: "Back to the full dashboard (Esc)",
+              data: { action: "morph#returnToDashboard", morph_target: "return" }, aria: { current: (intent_mode ? nil : "page") } %>
+
+        <form class="command-bar" role="search" action="<%= root_path %>" method="get"
+              data-action="submit->morph#submitGoal" data-morph-target="form">
+          <label class="sr-only" for="goal-input">What do you want to do?</label>
+          <input id="goal-input" class="command-input" type="text" name="goal" maxlength="300" autocomplete="off"
+                 placeholder="Type a goal, for example: why are UPI payments failing at Kaveri Bank"
+                 value="<%= @typed %>" aria-describedby="goal-hint goal-message"
+                 data-morph-target="input" data-action="keydown->morph#recallGoal">
+          <kbd class="command-hint" id="goal-hint" title="Press Ctrl+K (Cmd+K on a Mac) to type a goal, Up for recent goals">Ctrl K</kbd>
+          <button type="submit" class="btn">Go</button>
+          <span class="command-pending" data-morph-target="pending" hidden>Working out what you mean…</span>
+        </form>
+      </div>
+
+      <%# What the engine said: low confidence, an unknown name, or not understood. %>
+      <p class="engine-message" id="goal-message" role="status" aria-live="polite"
+         data-morph-target="message" <%= "hidden" if @engine.nil? || @engine[:message].blank? %>><%= @engine && @engine[:message] %></p>
 
       <div class="goal-chips" data-morph-target="goals" <%= "hidden" if intent_mode %>>
-        <span class="bar-label" id="goals-label">Try a sample goal</span>
+        <span class="bar-label" id="goals-label">Suggested goals</span>
         <ul class="chip-list" aria-labelledby="goals-label">
-          <% @goals.each do |name, goal| %>
-            <li><%= link_to goal[:label], root_path(goal: name), class: "chip", data: { action: "morph#choose", morph_goal_param: name } %></li>
+          <% @suggestions.each do |text| %>
+            <li><%= link_to text, root_path(goal: text), class: "chip", data: { action: "morph#choose", morph_goal_param: text } %></li>
           <% end %>
         </ul>
       </div>
 
       <div class="active-goal" data-morph-target="active" <%= "hidden" unless intent_mode %>>
-        <p class="goal-title" tabindex="-1" data-morph-target="goalTitle"><span class="bar-label">Goal</span> <span data-morph-target="goalText"><%= @goals.dig(@goal, :label) %></span></p>
+        <%# Filled in by the morph controller from the plan's intent. %>
+        <div class="understanding" data-morph-target="understanding" aria-label="What was understood"></div>
         <nav class="steps-nav" aria-label="Steps">
           <ol class="stepper" data-morph-target="stepper">
             <% if intent_mode %>

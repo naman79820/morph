@@ -21,6 +21,8 @@ All commands run from the repo root. Development happens in WSL2 Ubuntu
 | Lint | `bin/rubocop` (autocorrect: `bin/rubocop -a`) |
 | Print a layout plan as a table | `bin/rails "planner:show[investigate_kaveri,desktop]"` (names: `bin/rails planner:samples`) |
 | Security scan | `bin/brakeman --no-pager` |
+| Measure rules-tier accuracy on the phrasing fixture | `bin/rails intent:accuracy` |
+| See how the engine reads one goal | `bin/rails "intent:explain[why is kaveri upi failing]"` |
 | Build assets once | `yarn build && yarn build:css` |
 | Capture the flagship morph screenshots (needs `bin/dev` running) | `bundle exec ruby script/screenshots.rb` |
 | Production image | `docker build -t morph .` |
@@ -44,18 +46,24 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
   `SampleIntents` (hard-coded intents until the intent engine exists) and
   `EntityLabels` (the database lookup that runs before planning).
   `docs/planner.md` explains the algorithm with a worked example.
-- `app/controllers/morph_controller.rb`: `POST /morph`, IntentSpec JSON plus a
-  viewport (and optional pinned / dismissed widget ids) in, LayoutPlan JSON
-  out, 422 with `errors` for bad input.
+- `app/intent/`: the intent engine. `RulesClassifier` (pure, first tier),
+  `LlmClassifier` + `LlmAdapters::Groq` (second tier, only with
+  `GROQ_API_KEY`), `IntentEngine` (hand-over, cache, rate limit) and
+  `EntityCatalog` (every name either tier may recognise). See
+  `docs/intent-engine.md`.
+- `app/controllers/morph_controller.rb`: `POST /morph`. Takes typed `goal`
+  text (through the intent engine) or an edited `intent`, plus a viewport and
+  optional pinned / dismissed widget ids. Returns LayoutPlan JSON with an
+  `engine` key saying which tier answered; 422 with `errors` for bad input.
 - `app/javascript/controllers/morph_controller.js`: the morph renderer. It
   fetches a plan and copies it onto the page inside
   `document.startViewTransition`: grid positions, sizes, DOM order, step
   headings, stepper and dock. It decides nothing itself.
 - `app/controllers/dashboard_controller.rb`: renders the dashboard, or with
-  `?goal=<sample>` that goal's plan server-side (viewport class comes from the
-  `morph_viewport` cookie the browser sets).
-- `app/controllers/widgets_controller.rb`: `GET /widgets/:id?goal=`, one
-  widget body as a Turbo Frame for the goal's entities and time range.
+  `?goal=<typed text>` runs the engine and renders that plan server-side
+  (viewport class comes from the `morph_viewport` cookie the browser sets).
+- `app/controllers/widgets_controller.rb`: `GET /widgets/:id?intent=<json>`,
+  one widget body as a Turbo Frame for the intent's entities and time range.
 - `app/views/widgets/_<id>.html.erb`: widget markup; `_frame` wraps every widget
   with its stable id, `data-size`, grid custom properties and dismiss button;
   `_body` is the Turbo Frame around the content.
@@ -79,6 +87,11 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
   the plan accounts for (`Step#row`).
 - Browser specs wait on `#dashboard-grid[data-state='idle']`; use the helpers
   in `spec/support/system.rb` (`choose_goal`, `measured_layout`).
+- The language model's output is only ever used as IntentSpec fields, after
+  validation. The UI must say truthfully which tier answered. The API key
+  lives in `.env` (git-ignored) and is never committed or logged.
+- `spec/fixtures/goal_phrasings.yml` measures the rules tier. Never edit its
+  labels to raise the accuracy figure.
 - All data is synthetic and must be labelled as such in the UI and README. Any
   number shown as a measurement must come from real instrumentation; anything
   simulated must say so on screen.

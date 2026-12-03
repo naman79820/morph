@@ -12,7 +12,7 @@ require "fileutils"
 
 BASE = ENV.fetch("MORPH_URL", "http://localhost:3000")
 OUT = File.expand_path("../docs/screenshots", __dir__)
-GOAL = "investigate_failures".freeze
+GOAL = "Investigate today's failed transactions".freeze
 SLOWDOWN = 0.05
 SIZES = { "1440" => [ 1440, 1100 ], "390" => [ 390, 844 ] }.freeze
 
@@ -49,7 +49,12 @@ begin
 
       driver.execute_cdp("Animation.enable")
       driver.execute_cdp("Animation.setPlaybackRate", playbackRate: SLOWDOWN)
-      driver.execute_script("document.querySelector('a.chip[href*=\"#{GOAL}\"]').click()")
+      # Type the flagship goal into the command bar, as a user would.
+      driver.execute_script(<<~JS, GOAL)
+        const input = document.getElementById("goal-input")
+        input.value = arguments[0]
+        input.form.requestSubmit()
+      JS
       wait.until { state.call == "moving" }
       sleep 0.42 / SLOWDOWN * 0.4 # 40% of the way through the 420 ms move
       capture.call("flagship-#{label}-#{theme}-2-mid")
