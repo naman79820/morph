@@ -22,7 +22,7 @@ module Widgets
       when "upi_success_rate" then bank_outage_actions(alert, ctx)
       when "upi_p95_latency_ms"
         slow = ctx.payments.upi.where(latency_ms: 10_000..).count
-        [ { title: "Review UPI timeout budget", detail: "#{slow} UPI payments took over 10 s today", alert: alert } ]
+        [ { title: "Review UPI timeout budget", detail: "#{slow} UPI payments took over 10 s #{ctx.period}", alert: alert } ]
       when "refund_requests_today"
         open = alert.merchant.refunds.unresolved.count
         [ { title: "Review #{alert.merchant.name} refunds", detail: "#{open} refunds still open", alert: alert } ]
@@ -38,7 +38,7 @@ module Widgets
       failed = ctx.payments.failed.upi.where(bank: bank).count
       reversals = Refund.auto_reversal.unresolved.joins(:payment).where(transactions: { bank_id: bank.id }).count
       [
-        { title: "Notify #{bank.name} operations desk", detail: "#{failed} UPI payments failed at #{bank.short_name} today", alert: alert },
+        { title: "Notify #{bank.name} operations desk", detail: "#{failed} UPI payments failed at #{bank.short_name} #{ctx.period}", alert: alert },
         { title: "Route UPI around #{bank.short_name}", detail: "Prefer other PSP handles while degraded", alert: alert },
         { title: "Track auto-reversals", detail: "#{reversals} debited customers awaiting reversal", alert: alert }
       ]

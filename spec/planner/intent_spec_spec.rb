@@ -62,6 +62,10 @@ RSpec.describe IntentSpec do
     expect { described_class.from_h("investigate") }.to raise_error(IntentSpec::Invalid, /JSON object/)
   end
 
+  it "labels the hand-written samples as samples, not as classifier output" do
+    expect(SampleIntents.names.map { |name| SampleIntents.fetch(name).source }.uniq).to eq([ :sample ])
+  end
+
   it "validates every sample intent" do
     expect(SampleIntents.names.map { |name| SampleIntents.fetch(name).task_type })
       .to eq(%i[investigate investigate report resolve compare])

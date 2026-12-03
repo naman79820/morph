@@ -2,7 +2,7 @@ module Widgets
   # Merchants by successful payment value today.
   class TopMerchants < Base
     declare id: "top_merchants", title: "Top merchants", stage: :overview,
-            purpose: "Ranks merchants by money paid today",
+            purpose: "Ranks merchants by money paid",
             serves: { report: 0.9, monitor: 0.7, compare: 0.9, investigate: 0.2, resolve: 0.2 },
             entities: %i[merchants banks payment_methods], reads: %i[transactions merchants],
             sizes: { compact: [ 3, 1 ], standard: [ 4, 2 ], expanded: [ 6, 3 ] }

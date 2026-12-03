@@ -2,7 +2,11 @@
 #
 #   { "intent": { "task_type": "investigate", ... } or null,
 #     "viewport": "desktop" | "tablet" | "phone",
-#     "profile": "default" (optional) }
+#     "profile": "default" (optional),
+#     "pinned": ["widget_id"], "dismissed": ["widget_id"] (optional) }
+#
+# pinned and dismissed apply to the intent's task type. The browser holds
+# them in memory for now; the feedback task stores them per visitor.
 #
 # A null intent returns the full-dashboard plan. Invalid input gets a 422
 # with every problem listed under "errors".
@@ -21,14 +25,18 @@ class MorphController < ApplicationController
     viewport = choice(body["viewport"], LayoutPlanner::VIEWPORTS.keys, "viewport", errors)
     profile = choice(body.fetch("profile", "default"), LayoutPlanner::PROFILES, "profile", errors)
     intent = parse_intent(body["intent"], errors)
+    pinned = widget_ids(body["pinned"], "pinned", errors)
+    dismissed = widget_ids(body["dismissed"], "dismissed", errors)
     lookup = intent ? EntityLabels.lookup(intent.entities) : nil
     errors.concat(lookup.errors) if lookup
     return render_errors(errors) if errors.any?
 
-    # Learned weights, pins and dismissals arrive with the feedback task;
-    # until then the planner runs on its defaults.
-    render json: LayoutPlanner.plan(intent: intent, registry: Widgets.registry, viewport: viewport,
-                                    profile: profile, entity_labels: lookup ? lookup.labels : {})
+    task = intent&.task_type
+    render json: LayoutPlanner.plan(
+      intent: intent, registry: Widgets.registry, viewport: viewport, profile: profile,
+      pinned: task ? { task => pinned } : {}, dismissed: task ? { task => dismissed } : {},
+      entity_labels: lookup ? lookup.labels : {}
+    )
   end
 
   private
@@ -38,6 +46,14 @@ class MorphController < ApplicationController
 
     errors << "#{field} must be one of: #{allowed.join(', ')}"
     nil
+  end
+
+  def widget_ids(value, field, errors)
+    return [] if value.nil?
+    return value if value.is_a?(Array) && value.all? { |id| id.is_a?(String) && Widgets.registry.include?(id) }
+
+    errors << "#{field} must be a list of widget ids"
+    []
   end
 
   def parse_intent(raw, errors)

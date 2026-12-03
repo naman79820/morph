@@ -2,9 +2,9 @@
 <div class="kpi">
   <div class="kpi-main">
     <p class="metric num"><%= count(failed) %></p>
-    <p class="kpi-line"><span class="delta is-<%= delta[:direction] == :up ? 'bad' : 'good' %> num"><%= delta[:text] %></span> <span class="note">vs yesterday</span></p>
+    <p class="kpi-line"><span class="delta is-<%= delta[:direction] == :up ? 'bad' : 'good' %> num"><%= delta[:text] %></span> <span class="note"><%= context.comparison %></span></p>
   </div>
-  <div class="kpi-spark"><%= render Charts::Sparkline.new(values: hourly, label: "Failed payments per hour today", tone: :danger) %></div>
+  <div class="kpi-spark"><%= render Charts::Sparkline.new(values: hourly, label: "Failed payments per hour", tone: :danger) %></div>
 </div>
 <% if top_reason %>
   <p class="note w-detail">Top reason: <strong><%= top_reason %></strong> <span class="num">(<%= top_reason_count %>)</span></p>

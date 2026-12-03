@@ -1,15 +1,86 @@
-<% content_for :title, "Morph · Payments operations" %>
+<% intent_mode = @seeded && @plan.intent.present? %>
+<% content_for :title, intent_mode ? "#{@goals[@goal][:label]} · Morph" : "Morph · Payments operations" %>
 <% if @seeded %>
-  <main id="main" class="dashboard">
+  <% context_key = @goal || "dashboard" %>
+  <main id="main" class="dashboard" data-mode="<%= intent_mode ? 'intent' : 'dashboard' %>"
+        data-controller="morph"
+        data-morph-goal-value="<%= @goal %>"
+        data-morph-goals-value="<%= @goals.to_json %>"
+        data-morph-plan-value="<%= @plan.to_json %>"
+        data-morph-url-value="<%= morph_path %>"
+        data-morph-widget-url-value="<%= widget_path("__ID__") %>">
     <h1 class="sr-only">Payments operations dashboard</h1>
+
+    <%# The workspace bar: goal chips on the dashboard, the goal and its
+        step navigation in a workspace, and the way back in both. %>
+    <div class="workspace-bar" data-morph-target="bar">
+      <%= link_to "← Dashboard", root_path, class: "btn return-link", title: "Back to the full dashboard (Esc)",
+            data: { action: "morph#returnToDashboard", morph_target: "return" }, aria: { current: (intent_mode ? nil : "page") } %>
+
+      <div class="goal-chips" data-morph-target="goals" <%= "hidden" if intent_mode %>>
+        <span class="bar-label" id="goals-label">Try a sample goal</span>
+        <ul class="chip-list" aria-labelledby="goals-label">
+          <% @goals.each do |name, goal| %>
+            <li><%= link_to goal[:label], root_path(goal: name), class: "chip", data: { action: "morph#choose", morph_goal_param: name } %></li>
+          <% end %>
+        </ul>
+      </div>
+
+      <div class="active-goal" data-morph-target="active" <%= "hidden" unless intent_mode %>>
+        <p class="goal-title" tabindex="-1" data-morph-target="goalTitle"><span class="bar-label">Goal</span> <span data-morph-target="goalText"><%= @goals.dig(@goal, :label) %></span></p>
+        <nav class="steps-nav" aria-label="Steps">
+          <ol class="stepper" data-morph-target="stepper">
+            <% if intent_mode %>
+              <% @plan.steps.each.with_index(1) do |step, number| %>
+                <%= render "step_button", key: step.key, title: step.title, number: number %>
+              <% end %>
+            <% end %>
+          </ol>
+        </nav>
+      </div>
+    </div>
+
     <% if @forced_size %>
       <p class="banner">Previewing every widget at the <strong><%= @forced_size %></strong> size. <%= link_to "Back to the dashboard", root_path %></p>
     <% end %>
-    <div class="dashboard-grid" id="dashboard-grid">
-      <% @widgets.each do |widget| %>
-        <%= render widget %>
+
+    <div class="dashboard-grid" id="dashboard-grid" data-morph-target="grid"
+         data-mode="<%= intent_mode ? 'intent' : 'dashboard' %>" data-goal="<%= @goal %>"
+         data-viewport="<%= @plan.viewport %>" data-density="<%= @plan.density %>" data-state="idle"
+         style="<%= grid_style(@plan) %>">
+      <% if intent_mode %>
+        <% @plan.steps.each.with_index(1) do |step, number| %>
+          <%= render "step_heading", key: step.key, title: step.title, number: number, row: step.row %>
+          <% @slots.select { |slot| slot.placement&.step == step.key }.each do |slot| %>
+            <%= render "widgets/frame", widget: slot.widget, placement: slot.placement, parked: nil, intent_mode: true, context_key: context_key %>
+          <% end %>
+        <% end %>
+        <% @slots.select(&:parked).each do |slot| %>
+          <%= render "widgets/frame", widget: slot.widget, placement: nil, parked: slot.parked, intent_mode: true, context_key: context_key %>
+        <% end %>
+      <% else %>
+        <% @slots.each do |slot| %>
+          <%= render "widgets/frame", widget: slot.widget, placement: slot.placement, parked: nil, intent_mode: false, context_key: context_key %>
+        <% end %>
       <% end %>
     </div>
+
+    <%# The dock: parked widgets as chips. Selecting one brings it back. %>
+    <details class="dock" data-morph-target="dock" <%= "hidden" if @plan.parked.empty? %> <%= "open" unless @plan.viewport == :phone %>>
+      <summary><span class="dock-label">Dock</span> <span class="num" data-morph-target="dockCount"><%= @plan.parked.size %></span> parked <span class="note">· select a widget to bring it back</span></summary>
+      <ul class="dock-list" data-morph-target="dockList">
+        <% @slots.select(&:parked).each do |slot| %>
+          <%= render "dock_chip", id: slot.widget.id, title: slot.widget.title, reason: slot.parked.reason %>
+        <% end %>
+      </ul>
+    </details>
+
+    <p class="sr-only" role="status" aria-live="polite" data-morph-target="status"></p>
+
+    <%# Markup the morph controller clones when a plan arrives as JSON. %>
+    <template data-morph-target="headingTemplate"><%= render "step_heading", key: "", title: "", number: "", row: 1 %></template>
+    <template data-morph-target="stepTemplate"><%= render "step_button", key: "", title: "", number: "" %></template>
+    <template data-morph-target="chipTemplate"><%= render "dock_chip", id: "", title: "", reason: "" %></template>
   </main>
 <% else %>
   <main id="main" class="empty-state">

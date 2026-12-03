@@ -18,8 +18,13 @@ AllCops:
 # several related facts at once on purpose.
 RSpec/MultipleExpectations:
   Max: 5
+  Exclude:
+    - "spec/system/**/*" # a browser flow is one story with several checks
+    - "spec/requests/workspace_spec.rb"
 RSpec/ExampleLength:
   Max: 15
+  Exclude:
+    - "spec/system/**/*"
 RSpec/DescribeClass:
   Exclude:
     - "spec/requests/**/*"

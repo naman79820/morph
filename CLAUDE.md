@@ -20,7 +20,9 @@ All commands run from the repo root. Development happens in WSL2 Ubuntu
 | Run one spec file | `bundle exec rspec spec/models/incident_spec.rb` |
 | Lint | `bin/rubocop` (autocorrect: `bin/rubocop -a`) |
 | Print a layout plan as a table | `bin/rails "planner:show[investigate_kaveri,desktop]"` (names: `bin/rails planner:samples`) |
+| Security scan | `bin/brakeman --no-pager` |
 | Build assets once | `yarn build && yarn build:css` |
+| Capture the flagship morph screenshots (needs `bin/dev` running) | `bundle exec ruby script/screenshots.rb` |
 | Production image | `docker build -t morph .` |
 
 System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
@@ -43,9 +45,23 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
   `EntityLabels` (the database lookup that runs before planning).
   `docs/planner.md` explains the algorithm with a worked example.
 - `app/controllers/morph_controller.rb`: `POST /morph`, IntentSpec JSON plus a
-  viewport in, LayoutPlan JSON out, 422 with `errors` for bad input.
+  viewport (and optional pinned / dismissed widget ids) in, LayoutPlan JSON
+  out, 422 with `errors` for bad input.
+- `app/javascript/controllers/morph_controller.js`: the morph renderer. It
+  fetches a plan and copies it onto the page inside
+  `document.startViewTransition`: grid positions, sizes, DOM order, step
+  headings, stepper and dock. It decides nothing itself.
+- `app/controllers/dashboard_controller.rb`: renders the dashboard, or with
+  `?goal=<sample>` that goal's plan server-side (viewport class comes from the
+  `morph_viewport` cookie the browser sets).
+- `app/controllers/widgets_controller.rb`: `GET /widgets/:id?goal=`, one
+  widget body as a Turbo Frame for the goal's entities and time range.
 - `app/views/widgets/_<id>.html.erb`: widget markup; `_frame` wraps every widget
-  with its stable id, `data-size` and grid span custom properties.
+  with its stable id, `data-size`, grid custom properties and dismiss button;
+  `_body` is the Turbo Frame around the content.
+- `app/views/dashboard/`: the page, plus the step heading, step button and
+  dock chip partials. The same partials are rendered into `<template>` tags
+  that the morph controller clones, so server and client markup cannot drift.
 - `app/dashboard/charts/*.rb` + `app/views/charts/`: the four shared SVG chart
   pieces (Sparkline, Bars, Line, Heatmap). Widgets never draw their own SVG.
 - `app/assets/stylesheets/application.tailwind.css`: design tokens, the grid,
@@ -57,6 +73,12 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
   signals and animates. The LLM never generates UI or layout.
 - The planner stays pure (no database, clock or randomness) and must never
   name a widget id: no per-goal templates. Specs enforce both.
+- The grid has two modes (`data-mode` on `#dashboard-grid`): `dashboard`
+  lets CSS auto-place widgets from their spans; `intent` uses the plan's
+  explicit `--col` / `--row`. Step headings occupy their own grid rows, which
+  the plan accounts for (`Step#row`).
+- Browser specs wait on `#dashboard-grid[data-state='idle']`; use the helpers
+  in `spec/support/system.rb` (`choose_goal`, `measured_layout`).
 - All data is synthetic and must be labelled as such in the UI and README. Any
   number shown as a measurement must come from real instrumentation; anything
   simulated must say so on screen.

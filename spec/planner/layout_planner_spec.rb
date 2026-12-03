@@ -188,9 +188,94 @@ RSpec.describe LayoutPlanner do
       expect(counts).to eq([ 10, 8, 6 ])
     end
 
-    it "gives a compact widget half the tablet grid and anything else the full width" do
+    it "gives a compact widget half the tablet grid (or all of it, to fill a row) and anything else the full width" do
       plan = plan_for("investigate_failures", viewport: :tablet)
-      expect(plan.placements.map { |p| [ p.size == :compact, p.col_span ] }.uniq).to all(be_in([ [ true, 3 ], [ false, 6 ] ]))
+      expect(plan.placements.map { |p| [ p.size == :compact, p.col_span ] }.uniq).to all(be_in([ [ true, 3 ], [ true, 6 ], [ false, 6 ] ]))
+    end
+  end
+
+  describe "step headings" do
+    it "gives each step a heading row directly above its widgets" do
+      plan = plan_for("investigate_failures")
+      expect(plan.steps.first.row).to eq(1)
+      plan.steps.each do |step|
+        widget_rows = plan.placements.select { |p| p.step == step.key }.map(&:row)
+        expect(widget_rows.min).to eq(step.row + 1)
+      end
+      expect(plan.rows).to eq(plan.placements.map { |p| p.row + p.row_span - 1 }.max)
+    end
+
+    it "has no heading row on the full dashboard" do
+      expect(plan_for(nil).steps.map(&:row)).to eq([ nil ])
+      expect(plan_for(nil).placements.first.row).to eq(1)
+    end
+  end
+
+  describe "row fill" do
+    # Every cell of every step's rows, and how many placements cover it.
+    def coverage(plan)
+      plan.steps.flat_map do |step|
+        members = plan.placements.select { |p| p.step == step.key }
+        last_row = members.map { |p| p.row + p.row_span - 1 }.max
+        ((step.row + 1)..last_row).to_a.product((1..plan.columns).to_a).map do |row, col|
+          members.count { |p| (p.row...(p.row + p.row_span)).cover?(row) && (p.col...(p.col + p.col_span)).cover?(col) }
+        end
+      end
+    end
+
+    it "widens widgets so the flagship's first step has no empty columns" do
+      plan = plan_for("investigate_failures")
+      first_step = plan.placements.select { |p| p.step == :symptom }
+      # Declared spans are 3 and 6 columns; both were stretched to fill their rows.
+      expect(first_step.to_h { |p| [ p.widget_id, p.col_span ] }).to include("method_failure_rates" => 8, "volume_timeline" => 12)
+      expect(coverage(plan)).to all(eq(1))
+    end
+
+    it "never shrinks a widget below its declared span" do
+      plan = plan_for("merchant_refunds")
+      plan.placements.each do |p|
+        cols, rows = registry.fetch(p.widget_id).sizes.fetch(p.size)
+        expect([ p.col_span >= cols, p.row_span >= rows ]).to eq([ true, true ]), p.widget_id
+      end
+    end
+
+    it "leaves no empty cell in any step, for every sample, viewport, single pin and single dismissal" do
+      gaps = []
+      SampleIntents.names.product(described_class::VIEWPORTS.keys).each do |name, viewport|
+        task = SampleIntents.fetch(name).task_type
+        variations = [ {} ] + registry.ids.flat_map { |id| [ { pinned: { task => [ id ] } }, { dismissed: { task => [ id ] } } ] }
+        variations.each do |options|
+          covered = coverage(plan_for(name, viewport: viewport, **options))
+          gaps << [ name, viewport, options ] unless covered.all?(1)
+        end
+      end
+      expect(gaps).to be_empty
+    end
+
+    it "does not stretch the full dashboard, which must match the browser's own placement" do
+      plan = plan_for(nil)
+      expect(plan.placements.map { |p| [ p.col_span, p.row_span ] })
+        .to eq(registry.declarations.map { |d| d.sizes.fetch(d.default_size) })
+    end
+  end
+
+  describe "which steps are guaranteed a widget" do
+    it "keeps the best widget of every step in the task's own flow, even a low-scoring one" do
+      plan = plan_for("investigate_failures")
+      lead = plan.placement("resolution_actions")
+      expect(lead.step).to eq(:action)
+      expect(plan.parked.map(&:score).max).to be > lead.score
+    end
+
+    it "makes steps outside the flow earn their place: an unscripted goal shows its ten best widgets" do
+      plan = plan_for("compare_banks")
+      expect(plan.placements.map(&:score).min).to be >= plan.parked.map(&:score).max
+    end
+
+    it "does not guarantee a step that the task's flow does not list" do
+      plan = plan_for("investigate_failures")
+      expect(described_class::STAGE_ORDER[:investigate]).not_to include(:summary)
+      expect(plan.steps.map(&:key)).not_to include(:summary)
     end
   end
 

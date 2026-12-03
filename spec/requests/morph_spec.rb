@@ -41,6 +41,18 @@ RSpec.describe "POST /morph", type: :request do
     expect(plan["parked"]).to be_empty
   end
 
+  it "pins and dismisses widgets for the intent's task type" do
+    plan = morph(intent: intent, viewport: "desktop", pinned: [ "settlement_summary" ], dismissed: [ "failed_transactions" ])
+    expect(plan["placements"].pluck("widget_id")).to include("settlement_summary")
+    dismissed = plan["parked"].find { |p| p["widget_id"] == "failed_transactions" }
+    expect(dismissed["reason"]).to eq("You dismissed this for this kind of task")
+  end
+
+  it "answers 422 for pins that are not widget ids" do
+    expect(morph(intent: intent, viewport: "desktop", pinned: [ "nonsense" ])["errors"]).to eq([ "pinned must be a list of widget ids" ])
+    expect(response).to have_http_status(:unprocessable_content)
+  end
+
   it "answers 422 with clear errors for an invalid intent" do
     body = morph(intent: intent.merge(task_type: "dance", confidence: 3), viewport: "desktop")
     expect(response).to have_http_status(:unprocessable_content)

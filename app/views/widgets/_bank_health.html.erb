@@ -3,7 +3,7 @@
   <% if worst && worst[:status] != :ok %>
     <span class="dot" data-status="<%= worst[:status] %>"></span><strong><%= worst[:bank].name %></strong> fell to <strong class="num"><%= pct(worst[:worst_rate]) %></strong> at <span class="num"><%= clock(worst[:worst_at]) %></span>
   <% else %>
-    All banks healthy today
+    All banks healthy <%= context.period %>
   <% end %>
 </p>
 <table class="data w-detail">

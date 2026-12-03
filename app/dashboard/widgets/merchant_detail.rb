@@ -15,7 +15,7 @@ module Widgets
       return { merchant: nil } unless merchant
 
       payments = Transaction.between(ctx.from, ctx.to).where(merchant: merchant)
-      refunds_today = merchant.refunds.where(requested_at: ctx.from..ctx.now)
+      refunds_today = merchant.refunds.where(requested_at: ctx.from...ctx.to)
       {
         merchant: merchant,
         gmv: payments.success.sum(:amount_paise),
@@ -35,7 +35,7 @@ module Widgets
       if ctx.entities[:merchants].present?
         Merchant.find_by(code: ctx.entities[:merchants].first)
       else
-        id = Refund.where(requested_at: ctx.from..ctx.now).group(:merchant_id).order(Arel.sql("COUNT(*) DESC")).limit(1).count.keys.first
+        id = Refund.where(requested_at: ctx.from...ctx.to).group(:merchant_id).order(Arel.sql("COUNT(*) DESC")).limit(1).count.keys.first
         Merchant.find_by(id: id) || Merchant.order(:name).first
       end
     end

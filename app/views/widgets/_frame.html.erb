@@ -1,18 +1,24 @@
-<%# Shared frame for every widget. The planner (Task 2) changes only the
-    data-size attribute and the --cs/--rs/--col/--row custom properties;
-    container queries in the stylesheet adapt the content to the space. %>
-<% cols, rows = widget.span %>
+<%# Shared frame for every widget. A plan changes only data-size, the
+    hidden attribute and the --col/--row/--cs/--rs custom properties;
+    container queries in the stylesheet adapt the content to the space.
+    On the full dashboard --col and --row are left unset and the grid
+    places widgets itself. Parked widgets stay in the page, hidden. %>
+<% explicit = placement && intent_mode %>
+<% cols, rows = explicit ? [ placement.col_span, placement.row_span ] : widget.span %>
 <article id="widget-<%= widget.id %>"
          class="widget"
+         tabindex="-1"
          data-widget-id="<%= widget.id %>"
          data-size="<%= widget.size %>"
          data-stage="<%= widget.declaration.stage %>"
-         style="--cs: <%= cols %>; --rs: <%= rows %>; view-transition-name: widget-<%= widget.id %>;"
+         data-step="<%= placement&.step %>"
+         <%= "hidden" if parked %>
+         style="<%= "--col: #{placement.col}; --row: #{placement.row}; " if explicit %>--cs: <%= cols %>; --rs: <%= rows %>; view-transition-name: <%= parked ? "none" : "widget-#{widget.id}" %>;"
          aria-labelledby="widget-<%= widget.id %>-title">
   <header class="widget-head">
-    <h2 class="widget-title" id="widget-<%= widget.id %>-title"><%= widget.title %></h2>
+    <h3 class="widget-title" id="widget-<%= widget.id %>-title"><%= widget.title %></h3>
+    <button type="button" class="widget-dismiss" data-action="morph#dismiss" data-morph-widget-param="<%= widget.id %>"
+            aria-label="Dismiss <%= widget.title %>" title="Dismiss for this kind of task">&times;</button>
   </header>
-  <div class="widget-body">
-    <%= render partial: widget.partial, locals: widget.locals.merge(context: widget.context) %>
-  </div>
+  <%= render partial: "widgets/body", locals: { widget: widget, context_key: context_key } %>
 </article>

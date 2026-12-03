@@ -20,7 +20,7 @@ module Widgets
           ok = counts[[ bank.id, hour, "success" ]].to_i
           bad = counts[[ bank.id, hour, "failed" ]].to_i
           rate = ok + bad < MIN_SAMPLE ? nil : 100.0 * bad / (ok + bad)
-          { value: rate, failed: bad, total: ok + bad, hour: hour }
+          { value: rate, failed: bad, total: ok + bad, hour: ctx.bucket_start(hour, 3600).hour }
         end
         { bank: bank, cells: cells }
       end

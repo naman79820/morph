@@ -4,10 +4,12 @@
 #
 #   viewport  :phone | :tablet | :desktop     columns  1 | 6 | 12
 #   density   :compact | :comfortable | :spacious
-#   steps     the step navigation, in order
+#   steps     the step navigation, in order; `row` is the grid row of the
+#             step's heading (nil on the full dashboard, which has none)
 #   placements  widgets on the grid; col and row are 1-based
+#   rows      how many grid rows the plan uses, headings included
 #   parked    widgets left in the dock, with the reason
-LayoutPlan = Data.define(:intent, :viewport, :profile, :density, :columns, :steps, :placements, :parked) do
+LayoutPlan = Data.define(:intent, :viewport, :profile, :density, :columns, :rows, :steps, :placements, :parked) do
   def placement(widget_id) = placements.find { |p| p.widget_id == widget_id.to_s }
   def placed?(widget_id) = !placement(widget_id).nil?
   def parked_entry(widget_id) = parked.find { |p| p.widget_id == widget_id.to_s }
@@ -15,13 +17,13 @@ LayoutPlan = Data.define(:intent, :viewport, :profile, :density, :columns, :step
 
   def as_json(*)
     {
-      intent: intent&.to_h, viewport: viewport, profile: profile, density: density, columns: columns,
+      intent: intent&.to_h, viewport: viewport, profile: profile, density: density, columns: columns, rows: rows,
       steps: steps.map(&:to_h), placements: placements.map(&:to_h), parked: parked.map(&:to_h)
     }.as_json
   end
 end
 
-LayoutPlan::Step = Data.define(:key, :title, :widget_ids)
+LayoutPlan::Step = Data.define(:key, :title, :widget_ids, :row)
 LayoutPlan::Placement = Data.define(:widget_id, :size, :col, :row, :col_span, :row_span,
                                     :order, :step, :score, :reason)
 LayoutPlan::Parked = Data.define(:widget_id, :score, :reason)

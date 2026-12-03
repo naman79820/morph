@@ -6,4 +6,7 @@ Rails.application.routes.draw do
 
   # IntentSpec + viewport in, LayoutPlan out.
   post "morph" => "morph#create"
+
+  # One widget's body as a Turbo Frame, for a goal's entities and time range.
+  get "widgets/:id" => "widgets#show", as: :widget
 end

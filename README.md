@@ -10,11 +10,12 @@ operator is trying to do. Built for SNH'26, web track, problem SNH-WD-02
 > organisation. The app shows a "Synthetic demo data" label and the pinned
 > demo day on every page.
 
-**Status: work in progress (Task 2 of 7).** This build has the data model, the
-seeded dataset with a planted incident, the static dashboard of 20 widgets,
-and the layout planner behind `POST /morph` (see `docs/planner.md`). The
-intents it plans for are hard-coded samples; intent detection and the morph
-animation come in later tasks. The full README (problem, users, solution,
+**Status: work in progress (Task 3 of 7).** This build has the data model, the
+seeded dataset with a planted incident, the dashboard of 20 widgets, the
+layout planner behind `POST /morph` (see `docs/planner.md`) and the morph
+itself: choosing a goal moves and resizes every widget into a task workspace
+with step navigation and a dock of parked widgets. The goals are hand-written
+samples, labelled as such; typed goals and intent detection come next. The full README (problem, users, solution,
 architecture, impact) is written in Task 7.
 
 ## Run it

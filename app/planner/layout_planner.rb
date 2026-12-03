@@ -8,12 +8,13 @@
 #
 #   1. SCORE   score = (task fit + 0.3 x entity match + urgency boost) x learned weight
 #   2. SELECT  park what is dismissed or irrelevant; keep pinned widgets, then
-#              the best widget of every step, then the highest scores, up to
-#              the viewport's budget
+#              the best widget of each step in the task's own flow, then the
+#              highest scores, up to the viewport's budget
 #   3. SIZE    the best widget in each step is expanded; the rest are
 #              standard or compact by score
-#   4. PACK    steps in order, each starting on a fresh row; inside a step,
-#              first free gap reading left to right, top to bottom
+#   4. PACK    steps in order, each under its own heading row; inside a step,
+#              first free gap reading left to right, top to bottom; then
+#              stretch widgets into any leftover gaps so every row is full
 #
 # docs/planner.md walks through a worked example.
 class LayoutPlanner
@@ -50,6 +51,9 @@ class LayoutPlanner
     investigate: "investigating", report: "reporting", resolve: "resolving",
     compare: "comparing", monitor: "monitoring"
   }.freeze
+
+  # One widget's rectangle on the grid while a step is being packed.
+  Box = Struct.new(:candidate, :col, :row, :cols, :rows)
 
   # One widget while it is being planned.
   Candidate = Struct.new(:declaration, :position, :fit, :match, :boost, :weight, :score,
@@ -94,11 +98,14 @@ class LayoutPlanner
     chosen, overflow = select(eligible)
     steps = group_into_steps(chosen)
     steps.each { |_, members| assign_sizes(members) }
+    placements, heading_rows, rows = pack(steps, headings: true, fill: true) { |c, lead| placed_reason(c, lead) }
 
     LayoutPlan.new(
-      intent: intent, viewport: @viewport, profile: @profile, density: :comfortable, columns: columns,
-      steps: steps.map { |key, members| LayoutPlan::Step.new(key: key, title: step_title(key, members), widget_ids: members.map(&:id)) },
-      placements: pack(steps) { |c, lead| placed_reason(c, lead) },
+      intent: intent, viewport: @viewport, profile: @profile, density: :comfortable, columns: columns, rows: rows,
+      steps: steps.map do |key, members|
+        LayoutPlan::Step.new(key: key, title: step_title(key, members), widget_ids: members.map(&:id), row: heading_rows[key])
+      end,
+      placements: placements,
       parked: (parked.map { |c| [ c, park_reason(c) ] } + overflow.map { |c| [ c, no_room_reason(c, chosen.size) ] })
                 .sort_by { |c, _| c.rank }
                 .map { |c, reason| LayoutPlan::Parked.new(widget_id: c.id, score: c.score, reason: reason) }
@@ -127,11 +134,13 @@ class LayoutPlanner
     members = registry.declarations.each_with_index.map do |declaration, position|
       Candidate.new(declaration: declaration, position: position, score: 0.0, size: declaration.default_size, step: :dashboard)
     end
-    steps = { dashboard: members }
+    # No heading row and no stretching: this has to match what the browser's
+    # own auto-placement does with the same spans.
+    placements, _, rows = pack({ dashboard: members }, headings: false, fill: false) { "Part of the full dashboard" }
     LayoutPlan.new(
-      intent: nil, viewport: @viewport, profile: @profile, density: :compact, columns: columns,
-      steps: [ LayoutPlan::Step.new(key: :dashboard, title: "Dashboard", widget_ids: members.map(&:id)) ],
-      placements: pack(steps) { "Part of the full dashboard" },
+      intent: nil, viewport: @viewport, profile: @profile, density: :compact, columns: columns, rows: rows,
+      steps: [ LayoutPlan::Step.new(key: :dashboard, title: "Dashboard", widget_ids: members.map(&:id), row: nil) ],
+      placements: placements,
       parked: []
     )
   end
@@ -194,13 +203,15 @@ class LayoutPlanner
     end
   end
 
-  # Pinned widgets first, then the best widget of each step (so the flow has
-  # no missing step), then the highest scores until the budget is used.
+  # Pinned widgets first, then the best widget of each step in the task's
+  # own flow (so that flow has no missing step), then the highest scores
+  # until the budget is used. Steps outside the task's flow, and every step
+  # of a task type with no flow of its own, have to earn their place on score.
   # Returns [chosen, overflow]. Pins are always kept, even past the budget.
   def select(eligible)
     ranked = eligible.sort_by(&:rank)
     chosen = ranked.select(&:pinned)
-    step_leads = step_keys.filter_map { |key| ranked.find { |c| c.step == key } }
+    step_leads = STAGE_ORDER.fetch(task, []).filter_map { |key| ranked.find { |c| c.step == key } }
     (step_leads + ranked).each do |c|
       chosen << c if chosen.size < budget && !chosen.include?(c)
     end
@@ -248,34 +259,93 @@ class LayoutPlanner
 
   # ---- 4. Pack ----------------------------------------------------------------
 
-  # Places every widget on the grid. Each step starts on a new row, so steps
-  # read top to bottom and never interleave. Inside a step a widget takes
-  # the first gap it fits, scanning rows top to bottom and columns left to
-  # right. The block supplies each placement's reason.
-  def pack(steps)
-    taken = Set.new # [row, col] cells already used
-    next_free_row = 1
+  # Places every widget on the grid, step by step down the page. With
+  # headings, each step first takes one full-width row for its heading.
+  # Returns [placements, { step key => heading row }, rows used].
+  # The block supplies each placement's reason.
+  def pack(steps, headings:, fill:)
+    next_row = 1
     order = 0
-    steps.flat_map do |key, members|
-      step_start = next_free_row
-      members.each_with_index.map do |c, index|
-        cols, rows = span(c)
-        col, row = first_fit(taken, cols, rows, step_start)
-        rows.times { |r| cols.times { |k| taken << [ row + r, col + k ] } }
-        next_free_row = [ next_free_row, row + rows ].max
+    heading_rows = {}
+    placements = steps.flat_map do |key, members|
+      if headings
+        heading_rows[key] = next_row
+        next_row += 1
+      end
+      boxes = first_fit(members, next_row)
+      fill_rows(boxes, next_row) if fill
+      next_row = boxes.map { |box| box.row + box.rows }.max
+      boxes.each_with_index.map do |box, index|
         order += 1
-        LayoutPlan::Placement.new(widget_id: c.id, size: c.size, col: col, row: row, col_span: cols, row_span: rows,
-                                  order: order, step: key, score: c.score, reason: yield(c, index.zero?))
+        LayoutPlan::Placement.new(
+          widget_id: box.candidate.id, size: box.candidate.size, col: box.col, row: box.row,
+          col_span: box.cols, row_span: box.rows, order: order, step: key,
+          score: box.candidate.score, reason: yield(box.candidate, index.zero?)
+        )
+      end
+    end
+    [ placements, heading_rows, next_row - 1 ]
+  end
+
+  # First fit: each widget, best first, takes the first gap it fits,
+  # scanning rows top to bottom and columns left to right. This is the same
+  # rule the browser's grid uses for auto-placement (grid-auto-flow: dense).
+  def first_fit(members, first_row)
+    members.each_with_object([]) do |candidate, boxes|
+      cols, rows = span(candidate)
+      col, row = first_gap(boxes, cols, rows, first_row)
+      boxes << Box.new(candidate, col, row, cols, rows)
+    end
+  end
+
+  def first_gap(boxes, cols, rows, first_row)
+    (first_row..).each do |row|
+      (1..(columns - cols + 1)).each do |col|
+        return [ col, row ] if free?(boxes, col, row, cols, rows)
       end
     end
   end
 
-  def first_fit(taken, cols, rows, start_row)
-    (start_row..).each do |row|
-      (1..(columns - cols + 1)).each do |col|
-        free = rows.times.all? { |r| cols.times.none? { |k| taken.include?([ row + r, col + k ]) } }
-        return [ col, row ] if free
+  # True when the cols x rows rectangle at (col, row) touches no box.
+  def free?(boxes, col, row, cols, rows)
+    boxes.none? do |box|
+      box.col < col + cols && col < box.col + box.cols && box.row < row + rows && row < box.row + box.rows
+    end
+  end
+
+  # Row fill: first fit leaves gaps when spans do not add up to the grid
+  # width. Stretch widgets into them so no row of the step has an empty
+  # column: every widget, best first, grows right then left as far as it
+  # can; then every widget grows down then up, never past the step's own
+  # rows. Repeat until nothing moves. Widgets only grow, in a fixed order,
+  # so the result is deterministic.
+  def fill_rows(boxes, first_row)
+    last_row = boxes.map { |box| box.row + box.rows - 1 }.max
+    loop do
+      grew = false
+      boxes.each do |box|
+        while box.col + box.cols <= columns && free?(boxes, box.col + box.cols, box.row, 1, box.rows)
+          box.cols += 1
+          grew = true
+        end
+        while box.col > 1 && free?(boxes, box.col - 1, box.row, 1, box.rows)
+          box.col -= 1
+          box.cols += 1
+          grew = true
+        end
       end
+      boxes.each do |box|
+        while box.row + box.rows <= last_row && free?(boxes, box.col, box.row + box.rows, box.cols, 1)
+          box.rows += 1
+          grew = true
+        end
+        while box.row > first_row && free?(boxes, box.col, box.row - 1, box.cols, 1)
+          box.row -= 1
+          box.rows += 1
+          grew = true
+        end
+      end
+      break unless grew
     end
   end
 

@@ -1,6 +1,6 @@
 # What every widget's query runs against: the demo day, the time window and
-# any entity filters. Later tasks build one from an IntentSpec; today the
-# dashboard uses the defaults (the whole demo day, no filters).
+# any entity filters. The dashboard uses the defaults (the demo day so far,
+# no filters); a goal narrows them through DashboardContext.for_intent.
 class DashboardContext
   ENTITY_KINDS = %i[banks merchants payment_methods failure_reasons transaction_refs].freeze
   # What one entity of each kind is called in a sentence.
@@ -9,17 +9,33 @@ class DashboardContext
     failure_reasons: "failure reason", transaction_refs: "transaction"
   }.freeze
 
-  attr_reader :day, :from, :to, :entities
+  # How each time-range preset reads in a sentence: "82 failed today".
+  PERIODS = {
+    today: "today", yesterday: "yesterday", last_hour: "in the last hour",
+    last_7d: "in the last 7 days", custom: "in the chosen period"
+  }.freeze
 
-  def initialize(day: Demo.today, entities: {})
+  attr_reader :day, :from, :to, :now, :entities, :preset
+
+  # The context for a goal: its entities and its time range.
+  def self.for_intent(intent)
+    new(entities: intent.entities, time_range: intent.time_range)
+  end
+
+  def initialize(day: Demo.today, entities: {}, time_range: { preset: :today })
     @day = day
-    @from = day.in_time_zone
-    @to = Demo.now
+    @now = Demo.now # the moment the synthetic data ends on the demo day
+    @preset = (time_range[:preset] || :today).to_sym
+    @from, @to = window(time_range)
     @entities = entities.to_h.symbolize_keys.slice(*ENTITY_KINDS).transform_values { |v| Array(v).map(&:to_s) }
   end
 
-  # "Now" on the demo day: the moment the synthetic data ends.
-  def now = to
+  # "today", "yesterday", "in the last hour": the window in words.
+  def period = PERIODS.fetch(preset)
+
+  # How far back the comparison window sits, and what to call it.
+  def comparison_shift = [ to - from, 1.day ].max
+  def comparison = comparison_shift > 1.day ? "vs the period before" : "vs a day earlier"
 
   # Payment attempts in the window, narrowed by the bank, merchant and
   # method entities. Failure-reason filters only make sense for failed
@@ -32,9 +48,10 @@ class DashboardContext
     scope
   end
 
-  # The same clock window on the previous day, for "vs yesterday" deltas.
-  def payments_yesterday
-    payments(from: from - 1.day, to: to - 1.day)
+  # The same window one day earlier (or one whole window earlier, for
+  # windows longer than a day), for "vs a day earlier" deltas.
+  def payments_before
+    payments(from: from - comparison_shift, to: to - comparison_shift)
   end
 
   def failed_payments
@@ -51,7 +68,7 @@ class DashboardContext
     "FLOOR(EXTRACT(EPOCH FROM (transactions.occurred_at - #{origin}::timestamp)) / #{Integer(seconds)})::integer"
   end
 
-  def bucket_count(seconds) = ((to - from) / seconds).ceil
+  def bucket_count(seconds) = [ ((to - from) / seconds).ceil, 1 ].max
 
   def bucket_start(index, seconds) = from + (index * seconds)
 
@@ -80,5 +97,19 @@ class DashboardContext
     counts = scope.where(status: %w[success failed]).group(:status).count
     decided = counts.values.sum
     decided.zero? ? nil : 100.0 * counts["success"].to_i / decided
+  end
+
+  private
+
+  # [from, to] for a time range. Everything is anchored on the demo day.
+  def window(time_range)
+    midnight = day.in_time_zone
+    case preset
+    when :last_hour then [ now - 1.hour, now ]
+    when :yesterday then [ midnight - 1.day, midnight ]
+    when :last_7d then [ midnight - 6.days, now ]
+    when :custom then [ Time.zone.iso8601(time_range[:from]), Time.zone.iso8601(time_range[:to]) ]
+    else [ midnight, now ]
+    end
   end
 end

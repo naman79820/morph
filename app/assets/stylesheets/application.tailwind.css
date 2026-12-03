@@ -66,7 +66,9 @@
   --ok: light-dark(#0b7a4b, #4cc38a);
 
   --gap: 0.75rem;
-  --row: 7.5rem;
+  --row-h: 7.5rem;   /* height of one grid row */
+  --header-h: 3rem;  /* measured by the morph controller */
+  --bar-h: 3rem;
   --radius: 6px;
 }
 :root[data-theme="light"] { color-scheme: light; }
@@ -127,20 +129,30 @@
   .empty-state code { @apply rounded px-1.5 py-0.5; background: var(--surface-2); }
 
   /* ---- Dashboard grid -----------------------------------------------------
-     12 columns on desktop, 6 on tablets, 1 on phones. Each widget spans
-     --cs columns and --rs rows of fixed height, set inline from its size
-     variant. grid-auto-flow: dense backfills gaps. */
+     Two modes, set by data-mode on the grid.
+
+     dashboard: the full dashboard. Widgets carry only spans (--cs, --rs)
+       and the grid places them itself; 12 columns on desktop, 6 on
+       tablets, 1 on phones.
+     intent: a goal workspace. The layout plan gives every widget an
+       explicit column and row (--col, --row) and the grid its column
+       count (--columns), so the page is exactly what the planner decided. */
   .dashboard { @apply p-3 sm:p-4; }
   .dashboard-grid {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-auto-rows: var(--row);
+    grid-auto-rows: var(--row-h);
     grid-auto-flow: row dense;
     gap: var(--gap);
   }
+  .dashboard-grid[data-mode="intent"] {
+    grid-template-columns: repeat(var(--columns, 12), minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+  .dashboard-grid[data-density="comfortable"] { --gap: 1rem; }
   .widget {
-    grid-column: span var(--cs, 3);
-    grid-row: span var(--rs, 1);
+    grid-column: var(--col, auto) / span var(--cs, 3);
+    grid-row: var(--row, auto) / span var(--rs, 1);
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -150,17 +162,116 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
   }
+  .widget[hidden] { display: none; }
+  .widget:focus-visible { outline-offset: 0; }
   @media (max-width: 1100px) {
-    .dashboard-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-    .widget { grid-column: span 6; }
-    .widget[data-size="compact"] { grid-column: span 3; }
+    .dashboard-grid[data-mode="dashboard"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .dashboard-grid[data-mode="dashboard"] > .widget { grid-column: span 6; }
+    .dashboard-grid[data-mode="dashboard"] > .widget[data-size="compact"] { grid-column: span 3; }
   }
   @media (max-width: 640px) {
-    .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
-    .widget, .widget[data-size="compact"] { grid-column: span 1; }
+    /* The header scrolls away on phones; only the bar stays stuck. */
+    .app-header { position: static; }
+    .goal-chips, .active-goal { flex-basis: 100%; }
+    .dashboard-grid[data-mode="dashboard"] { grid-template-columns: minmax(0, 1fr); }
+    .dashboard-grid[data-mode="dashboard"] > .widget,
+    .dashboard-grid[data-mode="dashboard"] > .widget[data-size="compact"] { grid-column: span 1; }
   }
 
+  /* A step's heading has a grid row to itself. scroll-margin keeps it
+     clear of the sticky header and bar when the stepper scrolls to it. */
+  .step-heading {
+    grid-column: 1 / -1;
+    grid-row: var(--row);
+    @apply flex items-baseline gap-2 pt-2 text-base font-semibold;
+    scroll-margin-top: calc(var(--header-h) + var(--bar-h) + 0.5rem);
+  }
+  .step-number {
+    @apply inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-2xs font-semibold;
+    font-variant-numeric: tabular-nums;
+    background: var(--accent);
+    color: var(--surface);
+    align-self: center;
+  }
+
+  /* ---- Workspace bar: goal chips, or the goal and its steps --------------- */
+  .workspace-bar {
+    @apply sticky z-10 -mx-3 mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:-mx-4 sm:px-4;
+    top: var(--header-h);
+    background: var(--canvas);
+    border-bottom: 1px solid var(--line);
+    margin-top: -0.75rem;
+  }
+  .return-link[aria-current="page"] { color: var(--muted); border-style: dashed; }
+  .bar-label { @apply text-2xs font-semibold uppercase tracking-wide; color: var(--muted); }
+  .goal-chips, .active-goal { @apply flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2; }
+  .goal-chips[hidden], .active-goal[hidden] { display: none; }
+  .chip-list { @apply flex flex-wrap gap-2; }
+  .chip {
+    @apply inline-flex items-center rounded-full px-3 py-1 text-xs font-medium;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-2);
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .goal-title { @apply text-sm font-semibold; }
+  /* Focus lands here after a morph so the stepper is next; it is not a control, so no ring. */
+  .goal-title:focus { outline: none; }
+  .steps-nav { min-width: 0; }
+  .stepper { @apply flex flex-wrap items-center gap-1; }
+  .step-button {
+    @apply inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium;
+    color: var(--ink-2);
+    border: 1px solid transparent;
+  }
+  .step-button .step-number { background: var(--faint); color: var(--ink); }
+  .step-button:hover { border-color: var(--line); }
+  .step-button[aria-current="step"] { background: var(--accent-soft); color: var(--ink); border-color: var(--accent); }
+  .step-button[aria-current="step"] .step-number { background: var(--accent); color: var(--surface); }
+
+  /* ---- Dock: parked widgets ----------------------------------------------- */
+  .dock {
+    @apply sticky bottom-0 z-10 -mx-3 mt-4 px-3 py-2 sm:-mx-4 sm:px-4;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+  .dock[hidden] { display: none; }
+  .dock summary { @apply cursor-pointer text-xs; color: var(--ink-2); }
+  .dock-label { @apply text-2xs font-semibold uppercase tracking-wide; color: var(--muted); }
+  .dock-list { @apply mt-2 flex flex-wrap gap-2; }
+  .dock-item { position: relative; }
+  .dock-chip {
+    @apply inline-flex items-center rounded px-2.5 py-1 text-xs font-medium;
+    border: 1px dashed var(--faint);
+    background: var(--surface-2);
+    color: var(--ink-2);
+  }
+  .dock-chip:hover, .dock-chip:focus-visible { border-style: solid; border-color: var(--accent); color: var(--accent); }
+  /* The reason a widget is parked, shown on hover and on keyboard focus. */
+  .dock-reason {
+    @apply absolute left-0 z-20 rounded px-2.5 py-1.5 text-xs;
+    bottom: calc(100% + 0.4rem);
+    width: max-content;
+    max-width: min(22rem, 80vw);
+    background: var(--ink);
+    color: var(--canvas);
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms;
+  }
+  .dock-item:nth-child(n + 6) .dock-reason { left: auto; right: 0; }
+  .dock-chip:hover + .dock-reason, .dock-chip:focus-visible + .dock-reason { visibility: visible; opacity: 1; }
+
   .widget-head { @apply mb-1.5 flex items-baseline justify-between gap-2; }
+  /* Dismissing only means something inside a goal workspace. */
+  .widget-dismiss {
+    @apply -my-1 -mr-1.5 h-6 w-6 shrink-0 items-center justify-center rounded text-base leading-none;
+    display: none;
+    color: var(--muted);
+  }
+  .widget-dismiss:hover { background: var(--surface-2); color: var(--ink); }
+  .dashboard-grid[data-mode="intent"] .widget-dismiss { display: inline-flex; }
   .widget-title { @apply truncate text-xs font-semibold uppercase tracking-wide; color: var(--muted); }
 
   /* The body is a size container: its content adapts to the space the
@@ -173,7 +284,10 @@
     flex-direction: column;
     gap: 0.5rem;
     container: widget / size;
+    transition: opacity 150ms;
   }
+  /* A widget reloading its data for a new goal dims briefly; its box stays put. */
+  turbo-frame.widget-body[busy] { opacity: 0.55; }
 
   /* ---- Shared widget content ------------------------------------------ */
   /* Headlines keep their height; only charts, tables and feeds flex. */
@@ -310,6 +424,40 @@
   .metric { font-size: var(--text-2xl); line-height: var(--text-2xl--line-height); }
 }
 
+/* ==========================================================================
+   The morph: view transitions
+   Every widget, dock chip and step heading has its own view-transition-name
+   (set inline), so the browser animates each from its old box to its new
+   one. A parked widget hands its name to its dock chip, which is why it
+   shrinks into the dock.
+   ========================================================================== */
+
+/* Keep the header, bar and dock steady, above the moving widgets. */
+.app-header { view-transition-name: app-header; }
+.workspace-bar { view-transition-name: workspace-bar; }
+.dock { view-transition-name: dock; }
+
+/* Under half a second, easing out so widgets settle rather than stop. */
+::view-transition-group(*) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; }
+
+/* While a widget changes size, show its old and new pictures unscaled and
+   cropped to the moving box, instead of stretching their text. */
+.widget, .dock-chip { view-transition-class: widget; }
+::view-transition-old(.widget), ::view-transition-new(.widget) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  /* No travel or resizing: boxes jump to their new place and the old and
+     new pictures cross-fade quickly. */
+  ::view-transition-group(*) { animation: none; }
+  ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 120ms; }
 }

@@ -10,14 +10,16 @@
 #                 from: ISO 8601 or nil, to: ISO 8601 or nil }
 #   urgency     :low | :normal | :high
 #   confidence  0.0..1.0
-#   source      :rules | :llm | :inferred
+#   source      :rules | :llm | :inferred, or :sample for a hand-written demo intent
 #   goal_text   the goal as the user phrased it (optional)
 IntentSpec = Data.define(:task_type, :entities, :time_range, :urgency, :confidence, :source, :goal_text)
 
 class IntentSpec
   FIELDS = %w[task_type entities time_range urgency confidence source goal_text].freeze
   URGENCIES = %i[low normal high].freeze
-  SOURCES = %i[rules llm inferred].freeze
+  # :sample marks the hand-written SampleIntents, so nothing claims a
+  # classifier produced them.
+  SOURCES = %i[rules llm inferred sample].freeze
   TIME_PRESETS = %i[today last_hour yesterday last_7d custom].freeze
   MAX_ENTITIES_PER_KIND = 10
   MAX_GOAL_LENGTH = 300

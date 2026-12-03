@@ -35,18 +35,37 @@ Code: `app/planner/layout_planner.rb`. Try it:
 - Dismissed widgets are parked. Pinned widgets are always kept.
 - A widget with task fit 0, or a score under 0.5, is parked as not needed.
 - Then, up to the viewport's budget (desktop 10, tablet 8, phone 6): pinned
-  widgets first, then the best widget of each step, then the highest scores.
+  widgets first, then the best widget of each step in the task's own flow,
+  then the highest scores. Only the flow's steps are guaranteed a widget;
+  any other step, and every step of a task type with no flow of its own,
+  has to earn its place on score.
 - Ties always go to the widget that comes first on the dashboard.
 - Whatever is relevant but did not fit is parked with "restore it from the dock".
 
 **3. Choose sizes.** The best widget in each step is *expanded*. The others
 are *standard* if they score 0.7 or more, otherwise *compact*.
 
-**4. Pack the grid.** Steps go down the page in order, each starting on a new
-row. Inside a step, each widget takes the first gap it fits, reading left to
+**4. Pack the grid.** Steps go down the page in order. Each step first takes
+one full-width row for its heading (the plan records it as the step's `row`).
+Inside a step, each widget takes the first gap it fits, reading left to
 right, top to bottom. Desktop has 12 columns and uses the declared spans; on
 tablet (6 columns) compact widgets take half the width and the rest take all
 of it; on phone (1 column) everything is full width.
+
+**Then fill the rows.** First fit leaves gaps whenever spans do not add up to
+the grid width: a 4-wide and a 3-wide widget leave 5 empty columns beside
+them. So, within each step, widgets are stretched into the gaps:
+
+1. Every widget, best first, grows right as far as it can, then left.
+2. Every widget, best first, grows down as far as it can, then up, never
+   past the step's own rows.
+3. Repeat until nothing grows.
+
+Widgets only ever grow, always in the same order, so the result is
+deterministic. A spec checks every sample goal on every viewport, with each
+widget pinned and each widget dismissed in turn (600 plans), and finds no
+empty cell in any step. The full dashboard is not filled: it has to match
+what the browser's own grid placement does with the declared spans.
 
 ## How stages become steps
 
@@ -87,17 +106,22 @@ four steps goes in first, then the next six by score. The remaining six are
 parked as "relevant, but lower priority than the 10 shown".
 
 ```
-1. Failed transactions   failed_transactions   expanded  12x4   1.70
-                         kpi_failed            standard   4x1   1.50
-                         method_failure_rates  standard   3x2   1.50
-2. Root cause            bank_hour_heatmap     expanded  12x3   1.70
-                         bank_health           standard   4x2   1.60
-                         failure_reasons       standard   3x2   1.30
-3. Related events        alerts                expanded   6x3   1.70
-                         events_feed           standard   4x3   1.35
-                         merchant_impact       standard   4x2   1.30
-4. Resolution            resolution_actions    expanded   6x3   1.25
+                                                         declared  after fill
+1. Failed transactions   failed_transactions   expanded   12x4      12x4   1.70
+                         kpi_failed            standard    4x1       4x2   1.50
+                         method_failure_rates  standard    3x2       8x2   1.50
+2. Root cause            bank_hour_heatmap     expanded   12x3      12x3   1.70
+                         bank_health           standard    4x2       4x2   1.60
+                         failure_reasons       standard    3x2       8x2   1.30
+3. Related events        alerts                expanded    6x3       6x3   1.70
+                         events_feed           standard    4x3       6x3   1.35
+                         merchant_impact       standard    4x2      12x2   1.30
+4. Resolution            resolution_actions    expanded    6x3      12x3   1.25
 ```
+
+In step 1 the 4-wide and 3-wide widgets left five columns empty, so the
+second one grew right to 8 wide; the first was one row shorter than its
+neighbour, so it grew down.
 
 Each placement carries a reason built from the same parts as its score, for
 example: "Shows the failure rate for each bank in each hour. Central to
@@ -111,11 +135,13 @@ checks against the positions the page really renders.
 
 ## Feedback inputs
 
-Three inputs are wired in and empty until the feedback task: learned weights
-(the soft signal, multiplying the score), pins (always placed) and dismissals
-(always parked, with the reason "You dismissed this for this kind of task").
-All three are stored per task type, so feedback on an investigation does not
-disturb a settlement report. The accessibility profile is accepted and carried
+Learned weights (the soft signal, multiplying the score) stay empty until the
+feedback task. Pins (always placed) and dismissals (always parked, with the
+reason "You dismissed this for this kind of task") are live: restoring a
+widget from the dock pins it, and a widget's dismiss button dismisses it. The
+browser holds them in memory and sends them with each request; the feedback
+task will store them. All three apply per task type, so feedback on an
+investigation does not disturb a settlement report. The accessibility profile is accepted and carried
 into the plan; what each profile changes is defined in Task 6.
 
 ## POST /morph
@@ -124,10 +150,10 @@ into the plan; what each profile changes is defined in Task 6.
 POST /morph
 { "intent": { "task_type": "investigate", "entities": { "banks": ["kaveri"] },
               "urgency": "high", "confidence": 1.0, "source": "rules" },
-  "viewport": "desktop" }
+  "viewport": "desktop", "pinned": [], "dismissed": ["retry_recovery"] }
 ```
 
 returns the LayoutPlan as JSON (`steps`, `placements`, `parked`, plus
-`viewport`, `columns`, `density`, `profile` and the intent). `"intent": null`
+`viewport`, `columns`, `rows`, `density`, `profile` and the intent). `"intent": null`
 returns the default plan. Invalid input returns 422 with every problem listed
 under `errors`.

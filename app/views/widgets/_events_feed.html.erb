@@ -1,4 +1,4 @@
-<p class="summary"><strong class="num"><%= today_count %></strong> events today</p>
+<p class="summary"><strong class="num"><%= today_count %></strong> events <%= context.period %></p>
 <ol class="feed w-detail">
   <% events.each do |event| %>
     <li class="feed-item">

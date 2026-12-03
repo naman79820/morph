@@ -1,0 +1,7 @@
+<%# A parked widget. The chip carries the widget's view-transition-name, so
+    the browser animates the widget shrinking into it (and growing back). %>
+<li class="dock-item">
+  <button type="button" class="dock-chip" data-action="morph#restore" data-morph-widget-param="<%= id %>" data-widget-id="<%= id %>"
+          aria-describedby="dock-reason-<%= id %>" style="view-transition-name: widget-<%= id %>;"><span class="dock-chip-label"><%= title %></span></button>
+  <span class="dock-reason" role="tooltip" id="dock-reason-<%= id %>"><%= reason %></span>
+</li>

@@ -1,0 +1,198 @@
+require "rails_helper"
+
+RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
+  include_context "with demo data"
+
+  let(:flagship) { "investigate_failures" }
+
+  # The whole flow runs twice: with the View Transitions API, and with it
+  # removed, where the plan must simply be applied at once.
+  { "with view transitions" => true, "without startViewTransition" => false }.each do |label, transitions|
+    context label do
+      before do
+        visit root_path
+        wait_for_goal("")
+        page.execute_script("document.startViewTransition = undefined") unless transitions
+      end
+
+      it "runs #{transitions ? 'with' : 'without'} the View Transitions API in this browser" do
+        expect(page.evaluate_script("typeof document.startViewTransition")).to eq(transitions ? "function" : "undefined")
+      end
+
+      it "places every widget where the plan says after choosing the flagship goal" do
+        choose_goal(flagship)
+        plan = plan_for_goal(flagship)
+
+        expect(measured_layout).to eq(planned_layout(plan))
+        expect(page.all(".step-heading .step-title").map(&:text)).to eq([ "Failed transactions", "Root cause", "Related events", "Resolution" ])
+        expect(page.all(".step-heading .step-number").map(&:text)).to eq(%w[1 2 3 4])
+        expect(page.all(".stepper .step-title").map(&:text)).to eq(plan.steps.map(&:title))
+        expect(page).to have_current_path("/?goal=#{flagship}")
+      end
+
+      it "puts parked widgets in the dock, each with its reason on hover and on focus" do
+        choose_goal(flagship)
+        plan = plan_for_goal(flagship)
+
+        expect(page.all(".dock-chip").map { |chip| chip["data-widget-id"] }).to eq(plan.parked.map(&:widget_id))
+        expect(page).to have_no_css("#widget-settlement_batches", visible: :visible)
+        expect(page).to have_css("#widget-settlement_batches", visible: :hidden)
+
+        chip = find(".dock-chip[data-widget-id='settlement_batches']")
+        expect(page).to have_no_css("#dock-reason-settlement_batches", visible: :visible)
+        chip.hover
+        expect(page).to have_css("#dock-reason-settlement_batches", visible: :visible, text: "Not needed for investigating")
+        find(".dock-chip[data-widget-id='refund_queue']").send_keys(:tab) # moves focus on, proving focus alone shows it
+        expect(page.evaluate_script("document.activeElement.getAttribute('aria-describedby')")).to start_with("dock-reason-")
+      end
+
+      it "restores a parked widget from the dock by re-planning with it pinned" do
+        choose_goal(flagship)
+        before_restore = measured_layout
+
+        find(".dock-chip[data-widget-id='latency_percentiles']").click
+        expect(page).to have_css("#widget-latency_percentiles", visible: :visible)
+        wait_for_goal(flagship)
+
+        expect(page).to have_no_css(".dock-chip[data-widget-id='latency_percentiles']")
+        expect(measured_layout).not_to eq(before_restore)
+        expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship, pinned: [ "latency_percentiles" ])))
+        expect(page.evaluate_script("document.activeElement.id")).to eq("widget-latency_percentiles")
+      end
+
+      it "dismisses a placed widget into the dock by re-planning without it" do
+        choose_goal(flagship)
+
+        click_button "Dismiss Failed transactions"
+        expect(page).to have_css(".dock-chip[data-widget-id='failed_transactions']")
+        wait_for_goal(flagship)
+
+        expect(page).to have_no_css("#widget-failed_transactions", visible: :visible)
+        expect(page).to have_css("#dock-reason-failed_transactions", visible: :all, text: "You dismissed this for this kind of task")
+        expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship, dismissed: [ "failed_transactions" ])))
+        expect(page.first(".step-heading .step-title").text).not_to eq("Failed transactions")
+      end
+
+      it "returns to the full dashboard from the control and from the Escape key" do
+        choose_goal(flagship)
+        click_link "Dashboard"
+        wait_for_goal("")
+        expect(page).to have_css("article.widget", count: 20, visible: :visible)
+        expect(page).to have_no_css(".step-heading")
+        expect(page).to have_no_css(".dock", visible: :visible)
+        expect(page).to have_current_path("/")
+        expect(page.all("article.widget").map { |w| w["data-widget-id"] }).to eq(Widgets::ORDER)
+
+        choose_goal("settlement_report")
+        find("body").send_keys(:escape)
+        wait_for_goal("")
+        expect(page).to have_css("article.widget", count: 20, visible: :visible)
+      end
+    end
+  end
+
+  it "keeps the goal on reload, rendered by the server" do
+    visit root_path
+    choose_goal(flagship)
+    visit current_url
+
+    expect(page).to have_css("#dashboard-grid[data-goal='#{flagship}'][data-mode='intent']")
+    expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship)))
+    expect(page).to have_css(".dock-chip", count: 10)
+    expect(page).to have_css(".goal-title", text: "Investigate today's failed transactions")
+  end
+
+  it "follows the browser's back and forward buttons" do
+    visit root_path
+    choose_goal(flagship)
+    choose_goal_from_dashboard = lambda do |name|
+      click_link "Dashboard"
+      wait_for_goal("")
+      choose_goal(name)
+    end
+    choose_goal_from_dashboard.call("settlement_report")
+
+    page.go_back
+    wait_for_goal("")
+    page.go_back
+    wait_for_goal(flagship)
+    expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship)))
+    page.go_forward
+    wait_for_goal("")
+    page.go_forward
+    wait_for_goal("settlement_report")
+    expect(page.first(".step-heading .step-title").text).to eq("Settlement batch")
+  end
+
+  it "reloads placed widgets for the goal's entities once the move is done" do
+    visit root_path
+    choose_goal("investigate_kaveri")
+
+    within("#widget-failed_transactions") do
+      expect(page).to have_css("turbo-frame[data-context='investigate_kaveri']")
+      banks = all("tbody tr td:nth-child(4)").map(&:text).uniq
+      expect(banks).to eq([ "Kaveri" ])
+    end
+    kaveri_upi_failed = Transaction.failed.upi.for_bank_codes("kaveri").between(DemoDataSupport::DEMO_DAY.in_time_zone, Demo.now).count
+    expect(find("#widget-kpi_failed .metric").text).to eq(kaveri_upi_failed.to_s)
+
+    click_link "Dashboard"
+    wait_for_goal("")
+    expect(page).to have_css("#widget-failed_transactions turbo-frame[data-context='dashboard']")
+    expect(find("#widget-kpi_failed .metric").text).to eq(Transaction.failed.between(DemoDataSupport::DEMO_DAY.in_time_zone, Demo.now).count.to_s)
+  end
+
+  it "does not move widgets while their data reloads" do
+    visit root_path
+    choose_goal("investigate_kaveri")
+    expect(measured_layout).to eq(planned_layout(plan_for_goal("investigate_kaveri")))
+  end
+
+  it "moves focus and scroll to a step chosen in the step navigation" do
+    visit root_path
+    choose_goal(flagship)
+
+    click_button "Root cause"
+    expect(page.evaluate_script("document.activeElement.id")).to eq("step-cause")
+    expect(page).to have_css(".step-button[aria-current='step']", text: "Root cause")
+    in_view = "(() => { const r = document.getElementById('step-cause').getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight })()"
+    expect(page).to have_css("#step-cause") # let the smooth scroll settle
+    sleep 0.6
+    expect(page.evaluate_script(in_view)).to be(true)
+  end
+
+  it "re-plans for the new viewport when the window crosses a breakpoint" do
+    visit root_path
+    choose_goal(flagship)
+    expect(page).to have_css("#dashboard-grid[data-viewport='desktop']")
+
+    resize_window(390)
+    expect(page).to have_css("#dashboard-grid[data-viewport='phone'][data-state='idle']")
+    expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship, viewport: :phone)))
+    expect(page).to have_css("article.widget", count: 6, visible: :visible)
+
+    resize_window(900)
+    expect(page).to have_css("#dashboard-grid[data-viewport='tablet'][data-state='idle']")
+    expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship, viewport: :tablet)))
+  end
+
+  it "renders a reloaded goal for the viewport the browser last reported" do
+    resize_window(390)
+    visit root_path
+    choose_goal(flagship)
+    visit current_url
+    expect(page).to have_css("#dashboard-grid[data-viewport='phone']")
+    expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship, viewport: :phone)))
+  end
+
+  it "still works with reduced motion requested" do
+    visit root_path
+    page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: [ { name: "prefers-reduced-motion", value: "reduce" } ])
+    expect(page.evaluate_script("matchMedia('(prefers-reduced-motion: reduce)').matches")).to be(true)
+    choose_goal(flagship)
+    expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship)))
+    # With reduced motion the moving boxes have no animation at all.
+    rule = "[...document.styleSheets].flatMap(s => [...s.cssRules]).filter(r => r.media && r.media.mediaText.includes('prefers-reduced-motion')).map(r => r.cssText).join(' ')"
+    expect(page.evaluate_script(rule)).to match(/::view-transition-group\(\*\) \{ animation: [^}]*none; \}/)
+  end
+end

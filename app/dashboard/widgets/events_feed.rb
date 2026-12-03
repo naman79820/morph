@@ -13,7 +13,7 @@ module Widgets
       scope = Event.where(occurred_at: ..ctx.now).includes(:bank)
       scope = scope.where(bank: Bank.where(code: ctx.entities[:banks])).or(scope.where(bank_id: nil)) if ctx.entities[:banks].present?
       events = scope.order(occurred_at: :desc).limit(14).to_a
-      { events: events, today_count: scope.where(occurred_at: ctx.from..).count }
+      { events: events, today_count: scope.where(occurred_at: ctx.from...ctx.to).count }
     end
   end
 end
