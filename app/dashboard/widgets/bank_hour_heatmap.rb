@@ -3,6 +3,7 @@ module Widgets
   class BankHourHeatmap < Base
     MIN_SAMPLE = 8 # hours with fewer decided payments are left blank
     declare id: "bank_hour_heatmap", title: "Failures by bank and hour", stage: :cause,
+            purpose: "Shows the failure rate for each bank in each hour",
             serves: { investigate: 1.0, compare: 0.8, monitor: 0.6, resolve: 0.3, report: 0.2 },
             entities: %i[banks payment_methods], reads: %i[transactions banks],
             sizes: { compact: [ 3, 1 ], standard: [ 5, 2 ], expanded: [ 12, 3 ] }, urgency_boost: 0.4

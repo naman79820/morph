@@ -4,6 +4,7 @@ module Widgets
     BUCKET = 1800
 
     declare id: "latency_percentiles", title: "Latency p50 / p95", stage: :cause,
+            purpose: "Shows how slow payments were over the day",
             serves: { investigate: 0.8, monitor: 0.8, compare: 0.6, resolve: 0.2, report: 0.2 },
             entities: %i[banks merchants payment_methods], reads: %i[transactions],
             sizes: { compact: [ 3, 1 ], standard: [ 4, 2 ], expanded: [ 8, 3 ] }

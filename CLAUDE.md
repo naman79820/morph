@@ -19,6 +19,7 @@ All commands run from the repo root. Development happens in WSL2 Ubuntu
 | Run all specs (model, request, helper, chart, system) | `bundle exec rspec` |
 | Run one spec file | `bundle exec rspec spec/models/incident_spec.rb` |
 | Lint | `bin/rubocop` (autocorrect: `bin/rubocop -a`) |
+| Print a layout plan as a table | `bin/rails "planner:show[investigate_kaveri,desktop]"` (names: `bin/rails planner:samples`) |
 | Build assets once | `yarn build && yarn build:css` |
 | Production image | `docker build -t morph .` |
 
@@ -33,8 +34,16 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
 - `app/dashboard/dashboard_context.rb`: what widget queries run against (time
   window plus entity filters). An IntentSpec will build one in later tasks.
 - `app/dashboard/widgets/*.rb`: one class per widget. `declare` holds the
-  metadata the layout planner will read (task affinities, stage, entities,
-  tables read, size variants); `load` returns the partial's locals.
+  metadata the layout planner reads (purpose, task affinities, stage,
+  entities, tables read, size variants); `load` returns the partial's locals.
+  `Widgets::Registry` discovers the classes and is validated at boot.
+- `app/planner/`: `IntentSpec` (validated intent), `LayoutPlanner` (pure
+  function: intent + registry + viewport + feedback inputs -> `LayoutPlan`),
+  `SampleIntents` (hard-coded intents until the intent engine exists) and
+  `EntityLabels` (the database lookup that runs before planning).
+  `docs/planner.md` explains the algorithm with a worked example.
+- `app/controllers/morph_controller.rb`: `POST /morph`, IntentSpec JSON plus a
+  viewport in, LayoutPlan JSON out, 422 with `errors` for bad input.
 - `app/views/widgets/_<id>.html.erb`: widget markup; `_frame` wraps every widget
   with its stable id, `data-size` and grid span custom properties.
 - `app/dashboard/charts/*.rb` + `app/views/charts/`: the four shared SVG chart
@@ -46,6 +55,8 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
 
 - Everything that decides lives in Ruby on the server; the browser collects
   signals and animates. The LLM never generates UI or layout.
+- The planner stays pure (no database, clock or randomness) and must never
+  name a widget id: no per-goal templates. Specs enforce both.
 - All data is synthetic and must be labelled as such in the UI and README. Any
   number shown as a measurement must come from real instrumentation; anything
   simulated must say so on screen.

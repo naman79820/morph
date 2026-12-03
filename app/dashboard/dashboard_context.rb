@@ -3,6 +3,11 @@
 # dashboard uses the defaults (the whole demo day, no filters).
 class DashboardContext
   ENTITY_KINDS = %i[banks merchants payment_methods failure_reasons transaction_refs].freeze
+  # What one entity of each kind is called in a sentence.
+  ENTITY_NOUNS = {
+    banks: "bank", merchants: "merchant", payment_methods: "payment method",
+    failure_reasons: "failure reason", transaction_refs: "transaction"
+  }.freeze
 
   attr_reader :day, :from, :to, :entities
 

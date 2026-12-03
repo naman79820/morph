@@ -3,6 +3,7 @@ module Widgets
   # failure rate.
   class MerchantImpact < Base
     declare id: "merchant_impact", title: "Merchant impact", stage: :context,
+            purpose: "Shows which merchants lost the most payments",
             serves: { investigate: 0.8, resolve: 0.8, monitor: 0.5, compare: 0.6, report: 0.3 },
             entities: %i[merchants banks payment_methods failure_reasons], reads: %i[transactions merchants],
             sizes: { compact: [ 3, 1 ], standard: [ 4, 2 ], expanded: [ 6, 3 ] }, urgency_boost: 0.2

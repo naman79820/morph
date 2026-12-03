@@ -3,6 +3,7 @@ module Widgets
   # gross, fees, refunds and net, plus how much is held.
   class SettlementSummary < Base
     declare id: "settlement_summary", title: "Settlement batch", stage: :summary,
+            purpose: "Shows the totals for the latest payout batch",
             serves: { report: 1.0, resolve: 0.4, monitor: 0.4, compare: 0.5, investigate: 0.1 },
             entities: %i[merchants], reads: %i[settlements],
             sizes: { compact: [ 3, 1 ], standard: [ 4, 2 ], expanded: [ 6, 2 ] }

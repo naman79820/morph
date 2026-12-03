@@ -4,6 +4,7 @@ module Widgets
     LIMIT = 40
 
     declare id: "failed_transactions", title: "Failed transactions", stage: :symptom,
+            purpose: "Lists the failed payments one by one",
             serves: { investigate: 1.0, resolve: 0.7, monitor: 0.5, report: 0.2, compare: 0.2 },
             entities: %i[banks merchants payment_methods failure_reasons transaction_refs],
             reads: %i[transactions failure_reasons banks merchants],

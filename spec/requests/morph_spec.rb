@@ -1,0 +1,66 @@
+require "rails_helper"
+
+RSpec.describe "POST /morph", type: :request do
+  include_context "with demo data"
+
+  def morph(body)
+    post "/morph", params: body.to_json, headers: { "CONTENT_TYPE" => "application/json" }
+    response.parsed_body
+  end
+
+  let(:intent) { SampleIntents::ALL.fetch("investigate_kaveri") }
+
+  it "returns the layout plan for an intent and viewport" do
+    plan = morph(intent: intent, viewport: "desktop")
+
+    expect(response).to have_http_status(:ok)
+    expect(plan["steps"].pluck("title")).to eq([ "Failed transactions", "Root cause", "Related events", "Resolution" ])
+    expect(plan.slice("viewport", "columns", "density", "profile")).to eq(
+      "viewport" => "desktop", "columns" => 12, "density" => "comfortable", "profile" => "default"
+    )
+    expect(plan["intent"]["task_type"]).to eq("investigate")
+  end
+
+  it "gives each placement its grid position, score and reason" do
+    plan = morph(intent: intent, viewport: "desktop")
+    heatmap = plan["placements"].find { |p| p["widget_id"] == "bank_hour_heatmap" }
+    expect(heatmap).to include("step" => "cause", "size" => "expanded", "col" => 1, "col_span" => 12, "score" => 1.7)
+    expect(heatmap["reason"]).to include("Kaveri Bank and UPI, the bank and payment method in your goal")
+    expect(plan["placements"].size + plan["parked"].size).to eq(20)
+  end
+
+  it "plans for the viewport it is given" do
+    expect(morph(intent: intent, viewport: "phone")["columns"]).to eq(1)
+    expect(morph(intent: intent, viewport: "tablet")["placements"].size).to eq(8)
+  end
+
+  it "returns the full-dashboard plan for a null intent" do
+    plan = morph(intent: nil, viewport: "desktop")
+    expect(plan["intent"]).to be_nil
+    expect(plan["placements"].pluck("widget_id")).to eq(Widgets::ORDER)
+    expect(plan["parked"]).to be_empty
+  end
+
+  it "answers 422 with clear errors for an invalid intent" do
+    body = morph(intent: intent.merge(task_type: "dance", confidence: 3), viewport: "desktop")
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(body["errors"]).to contain_exactly(
+      "intent: task_type must be one of: investigate, report, resolve, compare, monitor",
+      "intent: confidence must be a number from 0 to 1"
+    )
+  end
+
+  it "answers 422 for a missing or unknown viewport, profile or entity code" do
+    expect(morph(intent: intent)["errors"]).to eq([ "viewport must be one of: desktop, tablet, phone" ])
+    expect(morph(intent: intent, viewport: "desktop", profile: "night")["errors"].first).to start_with("profile must be one of")
+    unknown = intent.merge(entities: { banks: [ "atlantis" ] })
+    expect(morph(intent: unknown, viewport: "desktop")["errors"]).to eq([ 'entities.banks: unknown code "atlantis"' ])
+    expect(response).to have_http_status(:unprocessable_content)
+  end
+
+  it "answers 422 for a body that is not JSON" do
+    post "/morph", params: "{not json", headers: { "CONTENT_TYPE" => "application/json" }
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.parsed_body["errors"]).to eq([ "request body must be valid JSON" ])
+  end
+end

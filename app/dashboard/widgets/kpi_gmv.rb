@@ -2,6 +2,7 @@ module Widgets
   # Successful payment value today vs the same clock window yesterday.
   class KpiGmv < Base
     declare id: "kpi_gmv", title: "Volume today", stage: :overview,
+            purpose: "Shows how much money was paid today",
             serves: { monitor: 1.0, report: 0.8, compare: 0.7, investigate: 0.2, resolve: 0.1 },
             entities: %i[banks merchants payment_methods], reads: %i[transactions],
             sizes: { compact: [ 3, 1 ], standard: [ 4, 1 ], expanded: [ 6, 2 ] }, default_size: :compact

@@ -2,6 +2,7 @@ module Widgets
   # Recent monitoring alerts, open ones first.
   class Alerts < Base
     declare id: "alerts", title: "Alerts", stage: :context,
+            purpose: "Lists the monitoring alerts that fired",
             serves: { investigate: 0.9, monitor: 1.0, resolve: 0.8, report: 0.2, compare: 0.2 },
             entities: %i[banks payment_methods], reads: %i[alerts banks],
             sizes: { compact: [ 3, 1 ], standard: [ 3, 2 ], expanded: [ 6, 3 ] }, urgency_boost: 0.5

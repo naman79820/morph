@@ -2,6 +2,7 @@ module Widgets
   # Refunds that are not finished yet, oldest first.
   class RefundQueue < Base
     declare id: "refund_queue", title: "Refund queue", stage: :action,
+            purpose: "Lists refunds that are still waiting",
             serves: { resolve: 1.0, investigate: 0.4, monitor: 0.5, report: 0.4, compare: 0.2 },
             entities: %i[merchants], reads: %i[refunds merchants transactions],
             sizes: { compact: [ 3, 1 ], standard: [ 4, 2 ], expanded: [ 8, 3 ] }

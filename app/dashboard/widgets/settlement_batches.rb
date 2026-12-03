@@ -2,6 +2,7 @@ module Widgets
   # Per-merchant settlements for the latest batch, held ones first.
   class SettlementBatches < Base
     declare id: "settlement_batches", title: "Settlements by merchant", stage: :summary,
+            purpose: "Lists each merchant's payout and any that are held",
             serves: { report: 1.0, resolve: 0.5, compare: 0.6, monitor: 0.3, investigate: 0.1 },
             entities: %i[merchants], reads: %i[settlements merchants],
             sizes: { compact: [ 3, 1 ], standard: [ 8, 2 ], expanded: [ 12, 3 ] }

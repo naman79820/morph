@@ -1,0 +1,27 @@
+# The planner's answer: where every widget goes for one intent and viewport.
+# Plain value objects that serialise to JSON for the browser, which only has
+# to copy size, column, row and spans onto each widget.
+#
+#   viewport  :phone | :tablet | :desktop     columns  1 | 6 | 12
+#   density   :compact | :comfortable | :spacious
+#   steps     the step navigation, in order
+#   placements  widgets on the grid; col and row are 1-based
+#   parked    widgets left in the dock, with the reason
+LayoutPlan = Data.define(:intent, :viewport, :profile, :density, :columns, :steps, :placements, :parked) do
+  def placement(widget_id) = placements.find { |p| p.widget_id == widget_id.to_s }
+  def placed?(widget_id) = !placement(widget_id).nil?
+  def parked_entry(widget_id) = parked.find { |p| p.widget_id == widget_id.to_s }
+  def step(key) = steps.find { |s| s.key == key.to_sym }
+
+  def as_json(*)
+    {
+      intent: intent&.to_h, viewport: viewport, profile: profile, density: density, columns: columns,
+      steps: steps.map(&:to_h), placements: placements.map(&:to_h), parked: parked.map(&:to_h)
+    }.as_json
+  end
+end
+
+LayoutPlan::Step = Data.define(:key, :title, :widget_ids)
+LayoutPlan::Placement = Data.define(:widget_id, :size, :col, :row, :col_span, :row_span,
+                                    :order, :step, :score, :reason)
+LayoutPlan::Parked = Data.define(:widget_id, :score, :reason)

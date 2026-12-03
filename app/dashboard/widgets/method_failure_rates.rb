@@ -5,7 +5,8 @@ module Widgets
     MIN_SAMPLE = 6 # decided payments needed before a bucket's rate is plotted
 
     declare id: "method_failure_rates", title: "Failure rate by method", stage: :symptom,
-            serves: { investigate: 1.0, monitor: 0.8, compare: 0.9, resolve: 0.4, report: 0.3 },
+            purpose: "Shows the failure rate for UPI, cards and netbanking over the day",
+            serves: { investigate: 0.9, monitor: 0.8, compare: 0.9, resolve: 0.4, report: 0.3 },
             entities: %i[banks merchants payment_methods], reads: %i[transactions],
             sizes: { compact: [ 3, 1 ], standard: [ 3, 2 ], expanded: [ 8, 3 ] }, urgency_boost: 0.3
 

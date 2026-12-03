@@ -4,6 +4,7 @@ module Widgets
   # an action is simulated in a later task and is labelled as such.
   class ResolutionActions < Base
     declare id: "resolution_actions", title: "Resolution actions", stage: :action,
+            purpose: "Suggests next steps from the open monitoring alerts",
             serves: { resolve: 1.0, investigate: 0.6, monitor: 0.3, report: 0.1, compare: 0.1 },
             entities: %i[banks merchants], reads: %i[alerts banks merchants transactions refunds settlements],
             sizes: { compact: [ 3, 1 ], standard: [ 4, 2 ], expanded: [ 6, 3 ] }, urgency_boost: 0.5

@@ -3,6 +3,7 @@ module Widgets
   # many of those eventually went through (within two retries).
   class RetryRecovery < Base
     declare id: "retry_recovery", title: "Retry recovery", stage: :action,
+            purpose: "Shows how many failed payments went through on retry",
             serves: { resolve: 0.8, investigate: 0.5, monitor: 0.5, report: 0.3, compare: 0.4 },
             entities: %i[banks merchants payment_methods], reads: %i[transactions],
             sizes: { compact: [ 3, 1 ], standard: [ 4, 2 ], expanded: [ 6, 2 ] }, default_size: :compact

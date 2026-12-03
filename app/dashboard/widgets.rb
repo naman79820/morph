@@ -1,16 +1,20 @@
 # Widgets are self-describing dashboard panels. Each one is a Ruby class in
 # app/dashboard/widgets that declares its metadata (see Widgets::Declaration)
 # and loads its own data, plus a partial in app/views/widgets.
+#
+# Adding a widget needs only those two files: Widgets::Registry discovers the
+# class, and the layout planner reads nothing but its declaration.
 module Widgets
   TASK_TYPES = %i[investigate report resolve compare monitor].freeze
-  # The role a widget plays in a task flow. Task types order these stages
-  # into step navigation (Task 2), e.g. investigate: symptom, cause, context, action.
+  # The role a widget plays in a task flow. The layout planner orders these
+  # stages into step navigation, e.g. investigate: symptom, cause, context, action.
   STAGES = %i[overview symptom cause context action summary].freeze
   SIZE_NAMES = %i[compact standard expanded].freeze
   GRID_COLUMNS = 12
 
-  # Default dashboard order. With grid-auto-flow: dense this packs into
-  # full 12-column rows at desktop width.
+  # The curated order of the full dashboard. Widgets not listed here are
+  # appended alphabetically, so a new widget shows up without editing this.
+  # Order also breaks ties in the planner: earlier wins.
   ORDER = %w[
     kpi_gmv kpi_success_rate kpi_failed retry_recovery
     volume_timeline method_failure_rates alerts
@@ -23,8 +27,18 @@ module Widgets
 
   module_function
 
+  # The registry of every widget declaration, in dashboard order. Memoised on
+  # the module, so a code reload in development rebuilds it.
+  def registry
+    @registry ||= Registry.discover
+  end
+
+  def widget_class(id)
+    const_get(id.to_s.camelize)
+  end
+
   def classes
-    ORDER.map { |id| const_get(id.camelize) }
+    registry.ids.map { |id| widget_class(id) }
   end
 
   # Instantiates every widget for a context. `size` forces one size variant

@@ -1,0 +1,293 @@
+require "rails_helper"
+
+# The planner is pure, so none of these examples touch the database.
+RSpec.describe LayoutPlanner do
+  let(:registry) { Widgets.registry }
+  let(:labels) do
+    { banks: { "kaveri" => "Kaveri Bank", "northbridge" => "Northbridge Bank" },
+      merchants: { "urban-threads" => "Urban Threads" }, payment_methods: { "upi" => "UPI" } }
+  end
+
+  def plan_for(name, viewport: :desktop, **options)
+    intent = name && SampleIntents.fetch(name)
+    described_class.plan(intent: intent, registry: registry, viewport: viewport, entity_labels: labels, **options)
+  end
+
+  def fake_declaration(id: "fx_rates", **overrides)
+    Widgets::Declaration.new(
+      id: id, title: "FX rates", purpose: "Shows currency conversion rates", stage: :cause,
+      serves: { investigate: 1.0 }, reads: %i[transactions], urgency_boost: 0.5, entities: %i[banks],
+      sizes: { compact: [ 3, 1 ], standard: [ 4, 2 ], expanded: [ 8, 3 ] }, **overrides
+    )
+  end
+
+  describe "the flagship goal" do
+    subject(:plan) { plan_for("investigate_failures") }
+
+    it "orders the steps symptom, cause, context, action" do
+      expect(plan.steps.map(&:key)).to eq(%i[symptom cause context action])
+    end
+
+    it "reads Failed transactions, Root cause, Related events, Resolution" do
+      expect(plan.steps.map(&:title)).to eq([ "Failed transactions", "Root cause", "Related events", "Resolution" ])
+    end
+
+    it "puts the bank-hour heatmap in the cause step, as its expanded lead" do
+      heatmap = plan.placement("bank_hour_heatmap")
+      expect(heatmap.step).to eq(:cause)
+      expect(heatmap.size).to eq(:expanded)
+      expect(plan.step(:cause).widget_ids.first).to eq("bank_hour_heatmap")
+    end
+
+    it "parks settlement widgets with a plain reason" do
+      parked = plan.parked_entry("settlement_batches")
+      expect(parked.reason).to eq("Lists each merchant's payout and any that are held. Not needed for investigating")
+    end
+
+    it "stays within the desktop budget and parks the overflow with a way back" do
+      expect(plan.placements.size).to eq(10)
+      expect(plan.parked.map(&:reason)).to include(a_string_matching(/lower priority than the 10 shown\. Restore it from the dock/))
+    end
+  end
+
+  describe "scoring" do
+    it "adds entity match and urgency to task fit" do
+      plan = plan_for("investigate_kaveri")
+      # fit 1.0 + 0.3 x (bank and method both honoured) + urgency boost 0.4
+      expect(plan.placement("bank_hour_heatmap").score).to eq(1.7)
+      # fit 0.9 + 0.3 x 1/2 (it filters by bank but not by method) + urgency boost 0.3
+      expect(plan.placement("events_feed").score).to eq(1.35)
+    end
+
+    it "explains a placement in words a non-engineer can read" do
+      reason = plan_for("investigate_kaveri").placement("bank_hour_heatmap").reason
+      expect(reason).to eq("Shows the failure rate for each bank in each hour. Central to investigating; " \
+                           "filtered to Kaveri Bank and UPI, the bank and payment method in your goal; " \
+                           "raised because the goal is urgent; the main view for this step")
+    end
+
+    it "always parks a widget whose task fit is 0, whatever its entity match or urgency boost" do
+      # The fake serves only investigate, honours banks and has the largest urgency boost.
+      intent = IntentSpec.from_h(task_type: "report", urgency: "high", confidence: 1.0, source: "rules",
+                                 entities: { banks: [ "kaveri" ] })
+      plan = described_class.plan(intent: intent, registry: registry.with(fake_declaration), viewport: :desktop)
+      parked = plan.parked_entry("fx_rates")
+      expect(parked.score).to eq(0.8) # 0 + 0.3 + 0.5: above the threshold, parked anyway
+      expect(parked.reason).to eq("Shows currency conversion rates. Not used for reporting")
+    end
+  end
+
+  describe "other goals" do
+    it "gives the settlement report a different flow from the flagship" do
+      report = plan_for("settlement_report")
+      expect(report.steps.map(&:key).first(2)).to eq(%i[summary overview])
+      expect(report.steps.first.title).to eq("Settlement batch")
+      expect(report.placement("settlement_batches").step).to eq(:summary)
+      expect(report.placed?("bank_hour_heatmap")).to be(false)
+    end
+
+    it "gives the merchant refund goal a different flow again" do
+      refunds = plan_for("merchant_refunds")
+      expect(refunds.steps.map(&:key).first(2)).to eq(%i[action summary])
+      expect(refunds.steps.first.widget_ids.first).to eq("refund_queue")
+      expect(refunds.placement("refund_queue").reason).to include("filtered to Urban Threads, the merchant in your goal")
+    end
+
+    it "never titles a step Failed transactions unless that widget leads it" do
+      refunds = plan_for("merchant_refunds")
+      refunds.steps.select { |step| step.title == "Failed transactions" }.each do |step|
+        expect(step.widget_ids.first).to eq("failed_transactions")
+      end
+      refund_step = refunds.steps.find { |step| step.widget_ids.include?("refund_queue") }
+      expect(refund_step.title).to eq("Resolution")
+    end
+
+    it "lays the three scripted goals out differently" do
+      layouts = %w[investigate_failures settlement_report merchant_refunds].map do |name|
+        plan_for(name).placements.map { |p| [ p.widget_id, p.size, p.col, p.row ] }
+      end
+      expect(layouts.uniq.size).to eq(3)
+      leads = %w[investigate_failures settlement_report merchant_refunds].map { |name| plan_for(name).placements.first.widget_id }
+      expect(leads).to eq(%w[failed_transactions settlement_summary refund_queue])
+    end
+
+    it "plans an unscripted goal (compare two banks) from the general stage order" do
+      plan = plan_for("compare_banks")
+      expect(described_class::STAGE_ORDER).not_to have_key(:compare)
+      expect(plan.steps.map(&:key)).to eq(described_class::GENERAL_ORDER & plan.steps.map(&:key))
+      expect(plan.steps.size).to be >= 2
+    end
+
+    it "fills the unscripted plan with widgets that suit the goal" do
+      plan = plan_for("compare_banks")
+      expect(plan.placements.map(&:widget_id)).to include("bank_health", "method_failure_rates", "bank_hour_heatmap")
+      expect(plan.step(:cause).widget_ids.first).to eq("bank_health")
+      expect(plan.placement("bank_health").reason).to include("Kaveri Bank and Northbridge Bank, the banks in your goal")
+      expect(plan.placed?("refund_queue")).to be(false)
+    end
+  end
+
+  describe "determinism" do
+    it "returns the same plan for the same input, every time" do
+      plans = Array.new(5) { plan_for("investigate_kaveri", viewport: :tablet).as_json }
+      expect(plans.uniq.size).to eq(1)
+    end
+
+    it "does not depend on the order of entity kinds in the intent" do
+      a = IntentSpec.from_h(task_type: "investigate", confidence: 1, source: "rules",
+                            entities: { banks: [ "kaveri" ], payment_methods: [ "upi" ] })
+      b = IntentSpec.from_h(task_type: "investigate", confidence: 1, source: "rules",
+                            entities: { payment_methods: [ "upi" ], banks: [ "kaveri" ] })
+      plans = [ a, b ].map { |intent| described_class.plan(intent: intent, registry: registry, viewport: :desktop).placements }
+      expect(plans.first).to eq(plans.last)
+    end
+
+    it "breaks score ties by registry order" do
+      plan = plan_for("investigate_failures")
+      tied = plan.placements.select { |p| p.step == :cause && p.score == 1.0 }.map(&:widget_id)
+      expect(tied).to eq(registry.ids & tied)
+    end
+  end
+
+  describe "grid invariants" do
+    samples = [ nil ] + SampleIntents.names
+
+    described_class::VIEWPORTS.each do |viewport, settings|
+      samples.each do |name|
+        context "with #{name || 'no intent'} on #{viewport}" do
+          subject(:plan) { plan_for(name, viewport: viewport) }
+
+          it "never overlaps two placements" do
+            cells = plan.placements.flat_map do |p|
+              (p.row...(p.row + p.row_span)).to_a.product((p.col...(p.col + p.col_span)).to_a)
+            end
+            expect(cells.uniq.size).to eq(cells.size)
+          end
+
+          it "keeps every placement inside the #{settings[:columns]} columns" do
+            expect(plan.columns).to eq(settings[:columns])
+            expect(plan.placements).to all(satisfy { |p| p.col >= 1 && p.row >= 1 && p.col + p.col_span - 1 <= settings[:columns] })
+          end
+
+          it "places or parks every widget exactly once" do
+            accounted = plan.placements.map(&:widget_id) + plan.parked.map(&:widget_id)
+            expect(accounted).to match_array(registry.ids)
+          end
+
+          it "keeps steps in order down the page and lists each widget under its step" do
+            first_rows = plan.steps.map { |step| plan.placements.select { |p| p.step == step.key }.map(&:row).min }
+            expect(first_rows).to eq(first_rows.sort)
+            expect(plan.steps.flat_map(&:widget_ids)).to eq(plan.placements.map(&:widget_id))
+          end
+        end
+      end
+    end
+
+    it "shows fewer widgets on smaller viewports" do
+      counts = %i[desktop tablet phone].map { |viewport| plan_for("investigate_failures", viewport: viewport).placements.size }
+      expect(counts).to eq([ 10, 8, 6 ])
+    end
+
+    it "gives a compact widget half the tablet grid and anything else the full width" do
+      plan = plan_for("investigate_failures", viewport: :tablet)
+      expect(plan.placements.map { |p| [ p.size == :compact, p.col_span ] }.uniq).to all(be_in([ [ true, 3 ], [ false, 6 ] ]))
+    end
+  end
+
+  describe "the default plan (no intent)" do
+    subject(:plan) { plan_for(nil) }
+
+    it "is every widget at its default size in dashboard order, with nothing parked" do
+      expect(plan.placements.map(&:widget_id)).to eq(Widgets::ORDER)
+      expect(plan.placements.map(&:size)).to eq(registry.declarations.map(&:default_size))
+      expect(plan.parked).to be_empty
+      expect(plan.density).to eq(:compact)
+      expect(plan.steps.map(&:key)).to eq([ :dashboard ])
+    end
+
+    it "fills complete 12-column rows at the top of the dashboard" do
+      top = plan.placements.select { |p| p.row == 1 }
+      expect(top.sum(&:col_span)).to eq(12)
+    end
+  end
+
+  describe "feedback inputs" do
+    it "changes the plan when learned weights change" do
+      before = plan_for("investigate_failures")
+      after = plan_for("investigate_failures", weights: { investigate: { "latency_percentiles" => 1.5, "bank_hour_heatmap" => 0.5 } })
+
+      expect(before.placed?("latency_percentiles")).to be(false)
+      expect(after.placement("latency_percentiles").score).to eq(1.2)
+      expect(after.step(:cause).widget_ids.first).not_to eq("bank_hour_heatmap")
+      expect(after.placements).not_to eq(before.placements)
+    end
+
+    it "applies weights only to the task type they were learned for" do
+      weights = { report: { "bank_hour_heatmap" => 0.5 } }
+      expect(plan_for("investigate_failures", weights: weights).placements).to eq(plan_for("investigate_failures").placements)
+    end
+
+    it "clamps learned weights to 0.5..1.5" do
+      plan = plan_for("investigate_failures", weights: { investigate: { "bank_hour_heatmap" => 40 } })
+      expect(plan.placement("bank_hour_heatmap").score).to eq(1.5)
+    end
+
+    it "always places a pinned widget, even one that would otherwise be parked" do
+      expect(plan_for("investigate_failures").placed?("settlement_summary")).to be(false)
+
+      plan = plan_for("investigate_failures", pinned: { investigate: [ "settlement_summary" ] })
+      expect(plan.placement("settlement_summary").reason).to include("You pinned it for this kind of task")
+      expect(plan.placements.size).to eq(10) # the pin counts toward the budget
+    end
+
+    it "keeps every pin even when there are more pins than the budget" do
+      plan = plan_for("investigate_failures", viewport: :phone, pinned: { investigate: registry.ids.first(8) })
+      expect(plan.placements.map(&:widget_id)).to include(*registry.ids.first(8))
+    end
+
+    it "always parks a dismissed widget, with the dismissal as the reason" do
+      plan = plan_for("investigate_failures", dismissed: { investigate: [ "failed_transactions" ] })
+      expect(plan.parked_entry("failed_transactions").reason).to eq("You dismissed this for this kind of task")
+      expect(plan.steps.first.title).not_to eq("Failed transactions")
+    end
+
+    it "ignores pins and dismissals made for another task type" do
+      plan = plan_for("investigate_failures", dismissed: { report: [ "failed_transactions" ] }, pinned: { report: [ "settlement_summary" ] })
+      expect(plan.placements).to eq(plan_for("investigate_failures").placements)
+    end
+  end
+
+  describe "extensibility" do
+    it "plans a widget registered in a spec with no change to the planner" do
+      plan = described_class.plan(intent: SampleIntents.fetch("investigate_kaveri"),
+                                  registry: registry.with(fake_declaration), viewport: :desktop, entity_labels: labels)
+      fake = plan.placement("fx_rates")
+      expect(fake.step).to eq(:cause)
+      expect(fake.score).to eq(1.65) # 1.0 + 0.3 x 1/2 + 0.5
+      expect(fake.reason).to start_with("Shows currency conversion rates. Central to investigating; filtered to Kaveri Bank")
+    end
+
+    it "mentions no widget id in the planner source: there are no hand-written templates" do
+      sources = %w[layout_planner.rb layout_plan.rb].map { |file| Rails.root.join("app/planner", file).read }
+      registry.ids.each do |id|
+        sources.each { |source| expect(source).not_to match(/\b#{Regexp.escape(id)}\b/), "planner source mentions #{id}" }
+      end
+    end
+
+    it "has no database, clock or randomness in the planner source" do
+      source = Rails.root.join("app/planner/layout_planner.rb").read
+      expect(source).not_to match(/\b(Time|Date|Random|rand|ActiveRecord|\.where|\.find_by|Demo)\b/)
+    end
+  end
+
+  describe "inputs" do
+    it "rejects an unknown viewport or profile" do
+      expect { plan_for("investigate_failures", viewport: :watch) }.to raise_error(ArgumentError, /viewport/)
+      expect { plan_for("investigate_failures", profile: :night) }.to raise_error(ArgumentError, /profile/)
+    end
+
+    it "carries the accessibility profile into the plan" do
+      expect(plan_for("investigate_failures", profile: :low_vision).profile).to eq(:low_vision)
+    end
+  end
+end

@@ -3,6 +3,7 @@ module Widgets
   # on the static dashboard it is the merchant with most refund requests today.
   class MerchantDetail < Base
     declare id: "merchant_detail", title: "Merchant detail", stage: :summary,
+            purpose: "Shows one merchant's payments, refunds and last payout",
             serves: { resolve: 0.9, report: 0.6, investigate: 0.4, compare: 0.5, monitor: 0.3 },
             entities: %i[merchants], reads: %i[merchants transactions refunds settlements],
             sizes: { compact: [ 3, 1 ], standard: [ 4, 2 ], expanded: [ 8, 3 ] }
