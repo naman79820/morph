@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_120004) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_150001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -66,6 +66,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_120004) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["code"], name: "index_failure_reasons_on_code", unique: true
+  end
+
+  create_table "interactions", force: :cascade do |t|
+    t.bigint "visitor_id", null: false
+    t.string "kind", null: false
+    t.string "task_type"
+    t.string "widget_id"
+    t.string "goal_text"
+    t.jsonb "details", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.index ["visitor_id", "created_at"], name: "index_interactions_on_visitor_id_and_created_at"
+    t.index ["visitor_id"], name: "index_interactions_on_visitor_id"
   end
 
   create_table "merchants", force: :cascade do |t|
@@ -139,10 +151,32 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_120004) do
     t.index ["status", "occurred_at"], name: "index_transactions_on_status_and_occurred_at"
   end
 
+  create_table "visitors", force: :cascade do |t|
+    t.string "token", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["token"], name: "index_visitors_on_token", unique: true
+  end
+
+  create_table "widget_feedbacks", force: :cascade do |t|
+    t.bigint "visitor_id", null: false
+    t.string "task_type", null: false
+    t.string "widget_id", null: false
+    t.boolean "pinned", default: false, null: false
+    t.boolean "dismissed", default: false, null: false
+    t.decimal "weight", precision: 4, scale: 2, default: "1.0", null: false
+    t.decimal "dwell_bonus", precision: 4, scale: 2, default: "0.0", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["visitor_id", "task_type", "widget_id"], name: "index_widget_feedbacks_unique", unique: true
+    t.index ["visitor_id"], name: "index_widget_feedbacks_on_visitor_id"
+  end
+
   add_foreign_key "alerts", "banks"
   add_foreign_key "alerts", "merchants"
   add_foreign_key "events", "banks"
   add_foreign_key "events", "merchants"
+  add_foreign_key "interactions", "visitors"
   add_foreign_key "refunds", "merchants"
   add_foreign_key "refunds", "transactions", column: "payment_id"
   add_foreign_key "settlements", "merchants"
@@ -151,4 +185,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_120004) do
   add_foreign_key "transactions", "merchants"
   add_foreign_key "transactions", "settlements"
   add_foreign_key "transactions", "transactions", column: "retry_of_id"
+  add_foreign_key "widget_feedbacks", "visitors"
 end

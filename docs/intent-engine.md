@@ -99,8 +99,9 @@ Used only when the rules score below 0.6 and `GROQ_API_KEY` is set.
 - **The key** is read from the environment (`.env`, git-ignored; see
   `.env.example`) and never committed. Specs stub HTTP, so tests never call out.
 
-Cache and rate-limit counters live in process memory: fine for one server
-process, and they reset on restart.
+The cache and the rate-limit counters live in `Rails.cache`, which in
+production is the database-backed Solid Cache, shared by every server
+process.
 
 ## In the browser
 

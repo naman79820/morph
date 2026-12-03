@@ -13,8 +13,9 @@
 # token. Neither goal nor intent returns the full-dashboard plan.
 # Invalid input gets a 422 with every problem listed under "errors".
 #
-# pinned and dismissed apply to the intent's task type. The browser holds
-# them in memory for now; the feedback task stores them per visitor.
+# The plan always uses this visitor's stored pins, dismissals and learned
+# weights for the intent's task type (see FeedbackController). "pinned" and
+# "dismissed" in the body are optional extras on top of those.
 class MorphController < ApplicationController
   # Planning only reads: it changes nothing on the server, so the endpoint
   # does not need a CSRF token and can be called with curl.
@@ -39,9 +40,12 @@ class MorphController < ApplicationController
     return render(json: { engine: engine }) if engine && engine[:tier] == :none
 
     task = intent&.task_type
+    stored = planner_feedback(task)
     plan = LayoutPlanner.plan(
       intent: intent, registry: Widgets.registry, viewport: viewport, profile: profile,
-      pinned: task ? { task => pinned } : {}, dismissed: task ? { task => dismissed } : {},
+      weights: stored[:weights],
+      pinned: task ? { task => stored[:pinned].fetch(task, []) | pinned } : {},
+      dismissed: task ? { task => stored[:dismissed].fetch(task, []) | dismissed } : {},
       entity_labels: labels
     )
     render json: plan.as_json.merge("engine" => engine, "context_key" => DashboardContext.key_for(intent))

@@ -59,6 +59,11 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
   fetches a plan and copies it onto the page inside
   `document.startViewTransition`: grid positions, sizes, DOM order, step
   headings, stepper and dock. It decides nothing itself.
+- `app/feedback/` and `app/controllers/feedback_controller.rb`: what a visitor
+  teaches Morph. `FeedbackRules` (pure arithmetic for learned weights),
+  `FeedbackRecorder` (stores and logs), models `Visitor`, `WidgetFeedback`,
+  `Interaction`. Every plan reads the visitor's stored pins, dismissals and
+  weights. See `docs/feedback.md`.
 - `app/controllers/dashboard_controller.rb`: renders the dashboard, or with
   `?goal=<typed text>` runs the engine and renders that plan server-side
   (viewport class comes from the `morph_viewport` cookie the browser sets).
@@ -87,6 +92,10 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
   the plan accounts for (`Step#row`).
 - Browser specs wait on `#dashboard-grid[data-state='idle']`; use the helpers
   in `spec/support/system.rb` (`choose_goal`, `measured_layout`).
+- Write endpoints (`/feedback`) keep CSRF protection, validate input and are
+  rate limited. `POST /morph` skips CSRF only because it changes nothing.
+- "Reset what Morph has learned" must only delete feedback tables; other data
+  stored against a visitor (Task 7 timer runs) has to survive it.
 - The language model's output is only ever used as IntentSpec fields, after
   validation. The UI must say truthfully which tier answered. The API key
   lives in `.env` (git-ignored) and is never committed or logged.

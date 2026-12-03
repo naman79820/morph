@@ -17,6 +17,11 @@
          aria-labelledby="widget-<%= widget.id %>-title">
   <header class="widget-head">
     <h3 class="widget-title" id="widget-<%= widget.id %>-title"><%= widget.title %></h3>
+    <% note = placement&.feedback_note if intent_mode %>
+    <span class="widget-note" title="<%= note %>" aria-label="<%= note %>" <%= "hidden" unless note %>><%= note.to_s.split(" because").first.to_s.split(" to make").first %></span>
+    <button type="button" class="widget-pin" data-action="morph#togglePin" data-morph-widget-param="<%= widget.id %>"
+            aria-pressed="<%= placement&.pinned ? "true" : "false" %>" aria-label="Pin <%= widget.title %>"
+            title="Keep this widget for this kind of task">Pin</button>
     <button type="button" class="widget-dismiss" data-action="morph#dismiss" data-morph-widget-param="<%= widget.id %>"
             aria-label="Dismiss <%= widget.title %>" title="Dismiss for this kind of task">&times;</button>
   </header>

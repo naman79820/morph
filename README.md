@@ -10,14 +10,17 @@ operator is trying to do. Built for SNH'26, web track, problem SNH-WD-02
 > organisation. The app shows a "Synthetic demo data" label and the pinned
 > demo day on every page.
 
-**Status: work in progress (Task 4 of 7).** This build has the data model, the
+**Status: work in progress (Task 5 of 7).** This build has the data model, the
 seeded dataset with a planted incident, the dashboard of 20 widgets, the
 layout planner (`docs/planner.md`), the morph, and the intent engine
 (`docs/intent-engine.md`): type a goal in the command bar (Ctrl+K) and the
 dashboard becomes a workspace for it. A rules tier reads the goal first; on a
 hand-labelled fixture of 47 phrasings it gets 41 fully right. A language-model
 tier is used only for goals the rules are unsure about, and only if a key is
-set; the app works fully without one. The full README (problem, users, solution,
+set; the app works fully without one. Morph also learns from each anonymous
+visitor (`docs/feedback.md`): pinning, dismissing and reading widgets changes
+the layout the same goal gives next time, and the "Why this layout" inspector
+shows every widget's score and reason. The full README (problem, users, solution,
 architecture, impact) is written in Task 7.
 
 ## Run it

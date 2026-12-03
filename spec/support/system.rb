@@ -76,14 +76,20 @@ module MorphSystemHelpers
 
   # The plan the server should produce for a goal (a sample name or any
   # text), built the same way the controllers build it. Pass intent: to
-  # plan an edited intent instead.
-  def plan_for_goal(name, viewport: :desktop, pinned: [], dismissed: [], intent: nil)
+  # plan an edited intent instead, and visitor: to include that visitor's
+  # stored pins, dismissals and learned weights.
+  def plan_for_goal(name, viewport: :desktop, intent: nil, visitor: nil)
     resolution = understood(SampleIntents::ALL.key?(name.to_s) ? goal_text(name) : name)
     intent ||= resolution.intent
+    stored = visitor ? visitor.feedback_for(intent.task_type) : { weights: {}, pinned: [], dismissed: [] }
     LayoutPlanner.plan(intent: intent, registry: Widgets.registry, viewport: viewport,
-                       pinned: { intent.task_type => pinned }, dismissed: { intent.task_type => dismissed },
+                       weights: { intent.task_type => stored[:weights] },
+                       pinned: { intent.task_type => stored[:pinned] }, dismissed: { intent.task_type => stored[:dismissed] },
                        entity_labels: EntityLabels.lookup(intent.entities).labels)
   end
+
+  # The only visitor in a browser spec: the browser driving it.
+  def the_visitor = Visitor.sole
 
   # Waits until the morph controller has applied a plan for the goal and
   # finished reloading widget data. Takes a sample name or the goal text;

@@ -309,6 +309,54 @@
   }
   .widget-dismiss:hover { background: var(--surface-2); color: var(--ink); }
   .dashboard-grid[data-mode="intent"] .widget-dismiss { display: inline-flex; }
+  /* Pin: keep this widget for this kind of task. */
+  .widget-pin {
+    @apply -my-1 ml-auto shrink-0 rounded px-1.5 text-2xs font-semibold uppercase tracking-wide;
+    display: none;
+    color: var(--muted);
+    border: 1px solid transparent;
+  }
+  .widget-pin:hover { border-color: var(--line); color: var(--ink); }
+  .widget-pin[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+  .dashboard-grid[data-mode="intent"] .widget-pin { display: inline-flex; }
+  /* "Moved up": this widget's place changed because of the visitor's feedback. */
+  .widget-note {
+    @apply shrink-0 rounded px-1.5 text-2xs font-semibold;
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .widget-note[hidden] { display: none; }
+
+  /* ---- Inspector drawer: "Why this layout" --------------------------------- */
+  .inspector {
+    @apply m-0 ml-auto flex h-dvh max-h-none flex-col p-0;
+    /* 100%, not 100vw: vw includes the page's scrollbar and would overflow a phone. */
+    width: min(34rem, 100%);
+    max-width: 100%;
+    background: var(--surface);
+    color: var(--ink);
+    border: 0;
+    border-left: 1px solid var(--line);
+  }
+  .inspector:not([open]) { display: none; }
+  .inspector::backdrop { background: rgb(0 0 0 / 0.35); }
+  .inspector-head { @apply flex items-center justify-between gap-3 px-4 py-3; border-bottom: 1px solid var(--line); }
+  .inspector-head h2 { @apply text-lg font-semibold; }
+  .inspector-body { @apply min-h-0 flex-1 overflow-y-auto px-4 py-2 text-sm; }
+  .inspector-foot { @apply flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3; border-top: 1px solid var(--line); }
+  .btn-warn { color: var(--danger); }
+  .btn-warn:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+  .inspector-section { @apply py-2.5; border-bottom: 1px solid var(--line); }
+  .inspector-section:last-child { border-bottom: 0; }
+  .inspector-section h3 { @apply mb-1.5 text-2xs font-semibold uppercase tracking-wide; color: var(--muted); }
+  .inspector-facts li { @apply py-0.5; }
+  .inspector-fact-label { @apply text-xs font-semibold; color: var(--muted); }
+  .inspector-widget { @apply py-2; border-top: 1px solid var(--line); }
+  .inspector-widget:first-child { border-top: 0; }
+  .inspector-widget-head { @apply flex items-baseline gap-1; }
+  .inspector-score { @apply ml-auto text-base font-semibold; }
+  .inspector-parts { @apply text-xs; color: var(--ink-2); }
+  .inspector-reason { @apply mt-0.5 text-xs; color: var(--muted); }
   .widget-title { @apply truncate text-xs font-semibold uppercase tracking-wide; color: var(--muted); }
 
   /* The body is a size container: its content adapts to the space the
@@ -481,6 +529,7 @@
    ========================================================================== */
 
 /* Keep the header, bar and dock steady, above the moving widgets. */
+/* The inspector is in the top layer; it must not be captured as a moving part. */
 .app-header { view-transition-name: app-header; }
 .workspace-bar { view-transition-name: workspace-bar; }
 .dock { view-transition-name: dock; }

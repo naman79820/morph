@@ -135,13 +135,18 @@ checks against the positions the page really renders.
 
 ## Feedback inputs
 
-Learned weights (the soft signal, multiplying the score) stay empty until the
-feedback task. Pins (always placed) and dismissals (always parked, with the
-reason "You dismissed this for this kind of task") are live: restoring a
-widget from the dock pins it, and a widget's dismiss button dismisses it. The
-browser holds them in memory and sends them with each request; the feedback
-task will store them. All three apply per task type, so feedback on an
-investigation does not disturb a settlement report. The accessibility profile is accepted and carried
+Learned weights (the soft signal, multiplying the score), pins (always
+placed) and dismissals (always parked, with the reason "You dismissed this
+for this kind of task") are stored per visitor and passed in on every plan;
+`docs/feedback.md` explains how they are earned. All three apply per task
+type, so feedback on an investigation does not disturb a settlement report.
+
+When any feedback is present the planner also computes the plan without it
+and compares the two. A widget whose own feedback changed its place gets a
+`feedback_note`, such as "Moved up because you pinned it for investigations",
+which also leads its reason. Each placement and parked entry carries `parts`
+(task fit, entity match, urgency boost, learned weight), so the inspector can
+show how every score was reached. The accessibility profile is accepted and carried
 into the plan; what each profile changes is defined in Task 6.
 
 ## POST /morph

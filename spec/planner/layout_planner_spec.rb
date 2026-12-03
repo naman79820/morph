@@ -342,6 +342,56 @@ RSpec.describe LayoutPlanner do
     end
   end
 
+  describe "score parts and feedback notes" do
+    it "breaks every score into the parts of the formula" do
+      plan = plan_for("investigate_kaveri", weights: { investigate: { "bank_health" => 1.3, "kpi_failed" => 0.7 } })
+      (plan.placements + plan.parked).each do |entry|
+        parts = entry.parts
+        rebuilt = ((parts[:fit] + (0.3 * parts[:entity_match]) + parts[:urgency_boost]) * parts[:weight]).round(3)
+        expect(rebuilt).to eq(entry.score), entry.widget_id
+      end
+    end
+
+    it "has no parts or notes on the full dashboard, which is not scored" do
+      expect(plan_for(nil).placements.map { |p| [ p.parts, p.feedback_note, p.pinned ] }.uniq).to eq([ [ nil, nil, false ] ])
+    end
+
+    it "says so when a pin brings a widget in or moves it up" do
+      brought = plan_for("investigate_failures", pinned: { investigate: [ "latency_percentiles" ] }).placement("latency_percentiles")
+      expect(brought.feedback_note).to eq("Brought in because you pinned it for investigations")
+      expect(brought.pinned).to be(true)
+
+      # A real pin also raises the weight by 0.15, which is what lifts it past its neighbour.
+      raised = plan_for("investigate_failures", pinned: { investigate: [ "bank_health" ] },
+                                                weights: { investigate: { "bank_health" => 1.15 } }).placement("bank_health")
+      expect(raised.feedback_note).to eq("Moved up because you pinned it for investigations")
+
+      # A pin that changes nothing visible says nothing.
+      same = plan_for("investigate_failures", pinned: { investigate: [ "bank_health" ] }).placement("bank_health")
+      expect(same.feedback_note).to be_nil
+    end
+
+    it "says so when a learned weight moves a widget up or down" do
+      plan = plan_for("investigate_failures", weights: { investigate: { "bank_health" => 1.5, "failure_reasons" => 0.6 } })
+      expect(plan.placement("bank_health").feedback_note).to eq("Moved up because you have found it useful for investigations")
+      lowered = plan.placement("failure_reasons") || plan.parked_entry("failure_reasons")
+      expect(lowered.feedback_note).to match(/\A(Moved down|Parked) because you dismissed it before for investigations\z/)
+    end
+
+    it "tells a widget that lost its place to feedback why, and stays quiet about the rest" do
+      plan = plan_for("investigate_failures", pinned: { investigate: %w[latency_percentiles merchant_impact] })
+      displaced = plan.parked.select(&:feedback_note)
+      expect(displaced.map(&:feedback_note).uniq).to eq([ "Parked to make room for widgets you pinned or found useful for investigations" ])
+      untouched = plan.placements.reject(&:pinned)
+      expect(untouched.map(&:feedback_note).compact).to be_empty
+    end
+
+    it "adds no notes when there is no feedback" do
+      plan = plan_for("investigate_failures")
+      expect((plan.placements + plan.parked).map(&:feedback_note).compact).to be_empty
+    end
+  end
+
   describe "extensibility" do
     it "plans a widget registered in a spec with no change to the planner" do
       plan = described_class.plan(intent: SampleIntents.fetch("investigate_kaveri"),

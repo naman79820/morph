@@ -16,6 +16,10 @@
 #              first free gap reading left to right, top to bottom; then
 #              stretch widgets into any leftover gaps so every row is full
 #
+# Feedback (pins, dismissals, learned weights) arrives as plain inputs. When
+# any is present the planner also works out the plan without it, and notes
+# on each widget whose place the feedback changed.
+#
 # docs/planner.md walks through a worked example.
 class LayoutPlanner
   # Grid columns and how many widgets a goal workspace may show.
@@ -46,6 +50,13 @@ class LayoutPlanner
   # Step titles. Symptom and summary steps are named after their lead
   # widget instead, because what counts as "the symptom" depends on the goal.
   STEP_TITLES = { cause: "Root cause", context: "Related events", action: "Resolution", overview: "At a glance" }.freeze
+
+  # "for investigations": how a task type reads in a feedback note.
+  TASK_NOUNS = {
+    investigate: "investigations", report: "reports", resolve: "fixes and refunds",
+    compare: "comparisons", monitor: "monitoring"
+  }.freeze
+  SIZE_RANK = { compact: 0, standard: 1, expanded: 2 }.freeze
 
   TASK_PHRASES = {
     investigate: "investigating", report: "reporting", resolve: "resolving",
@@ -99,6 +110,10 @@ class LayoutPlanner
     steps = group_into_steps(chosen)
     steps.each { |_, members| assign_sizes(members) }
     placements, heading_rows, rows = pack(steps, headings: true, fill: true) { |c, lead| placed_reason(c, lead) }
+    parked_entries = (parked.map { |c| [ c, park_reason(c) ] } + overflow.map { |c| [ c, no_room_reason(c, chosen.size) ] })
+                     .sort_by { |c, _| c.rank }
+                     .map { |c, reason| LayoutPlan::Parked.new(widget_id: c.id, score: c.score, reason: reason, parts: parts(c), feedback_note: nil) }
+    placements, parked_entries = note_feedback(placements, parked_entries, candidates.index_by(&:id))
 
     LayoutPlan.new(
       intent: intent, viewport: @viewport, profile: @profile, density: :comfortable, columns: columns, rows: rows,
@@ -106,9 +121,7 @@ class LayoutPlanner
         LayoutPlan::Step.new(key: key, title: step_title(key, members), widget_ids: members.map(&:id), row: heading_rows[key])
       end,
       placements: placements,
-      parked: (parked.map { |c| [ c, park_reason(c) ] } + overflow.map { |c| [ c, no_room_reason(c, chosen.size) ] })
-                .sort_by { |c, _| c.rank }
-                .map { |c, reason| LayoutPlan::Parked.new(widget_id: c.id, score: c.score, reason: reason) }
+      parked: parked_entries
     )
   end
 
@@ -280,7 +293,8 @@ class LayoutPlanner
         LayoutPlan::Placement.new(
           widget_id: box.candidate.id, size: box.candidate.size, col: box.col, row: box.row,
           col_span: box.cols, row_span: box.rows, order: order, step: key,
-          score: box.candidate.score, reason: yield(box.candidate, index.zero?)
+          score: box.candidate.score, reason: yield(box.candidate, index.zero?),
+          parts: parts(box.candidate), pinned: box.candidate.pinned == true, feedback_note: nil
         )
       end
     end
@@ -349,6 +363,79 @@ class LayoutPlanner
     end
   end
 
+  # ---- Feedback notes -----------------------------------------------------------
+
+  def feedback?
+    @pinned.any? || @dismissed.any? || @weights.any? { |_, weight| weight.to_f != 1.0 }
+  end
+
+  # The score split into the formula's parts, for the inspector.
+  # nil on the full dashboard, which is not scored.
+  def parts(candidate)
+    return nil if candidate.fit.nil?
+    { fit: candidate.fit, entity_match: candidate.match.round(3), urgency_boost: candidate.boost, weight: candidate.weight }
+  end
+
+  # Compares this plan with the plan the same inputs give without any
+  # feedback. A widget whose own feedback changed its place gets a note
+  # ("Moved up because you pinned it for investigations"), which also
+  # leads its reason. Widgets that merely shifted to make room stay quiet,
+  # except a widget that lost its place altogether.
+  def note_feedback(placements, parked_entries, candidates)
+    return [ placements, parked_entries ] unless feedback?
+
+    baseline = self.class.new(intent: intent, registry: registry, viewport: @viewport, profile: @profile).plan
+    was = baseline.placements.index_by(&:widget_id)
+    # Positions among the widgets both plans show, so one widget arriving
+    # does not count as every later widget "moving".
+    order_before = baseline.placements.map(&:widget_id) & placements.map(&:widget_id)
+    order_now = placements.map(&:widget_id) & order_before
+
+    noted = placements.map do |placement|
+      with_note(placement, placed_note(placement, candidates[placement.widget_id], was, order_before, order_now))
+    end
+    parked_noted = parked_entries.map do |entry|
+      with_note(entry, was.key?(entry.widget_id) ? parked_note(candidates[entry.widget_id]) : nil)
+    end
+    [ noted, parked_noted ]
+  end
+
+  def with_note(entry, note)
+    note ? entry.with(feedback_note: note, reason: "#{note}. #{entry.reason}") : entry
+  end
+
+  def placed_note(placement, candidate, was, order_before, order_now)
+    cause = feedback_cause(candidate)
+    return nil unless cause
+
+    before = was[placement.widget_id]
+    return "Brought in because #{cause}" if before.nil?
+
+    moved = order_now.index(placement.widget_id) - order_before.index(placement.widget_id)
+    resized = SIZE_RANK[placement.size] - SIZE_RANK[before.size]
+    raised = candidate.pinned || candidate.weight > 1
+    if raised && (moved.negative? || resized.positive?) then "Moved up because #{cause}"
+    elsif !raised && (moved.positive? || resized.negative?) then "Moved down because #{cause}"
+    end
+  end
+
+  # A widget that would be shown without feedback but is now in the dock.
+  # (A dismissed widget already says so in its reason.)
+  def parked_note(candidate)
+    return nil if @dismissed.include?(candidate.id)
+    return "Parked because #{feedback_cause(candidate)}" if candidate.weight < 1
+
+    "Parked to make room for widgets you pinned or found useful for #{TASK_NOUNS[task]}"
+  end
+
+  # The visitor's own feedback on this widget, in words, or nil if none.
+  def feedback_cause(candidate)
+    if candidate.pinned then "you pinned it for #{TASK_NOUNS[task]}"
+    elsif candidate.weight > 1 then "you have found it useful for #{TASK_NOUNS[task]}"
+    elsif candidate.weight < 1 then "you dismissed it before for #{TASK_NOUNS[task]}"
+    end
+  end
+
   # ---- Reasons ----------------------------------------------------------------
 
   # One readable sentence or two: what the widget shows, then what earned
@@ -360,7 +447,7 @@ class LayoutPlanner
     earned << "filtered to #{entity_phrase(candidate.declaration)}" if candidate.match.positive?
     earned << "raised because the goal is urgent" if candidate.boost.positive?
     earned << "you have found it useful for this kind of task" if candidate.weight > 1
-    earned << "you have used it less for this kind of task" if candidate.weight < 1
+    earned << "you dismissed it before for this kind of task" if candidate.weight < 1
     earned << "the main view for this step" if lead
     sentence = earned.compact.join("; ")
     "#{candidate.declaration.purpose}. #{sentence[0].upcase}#{sentence[1..]}"

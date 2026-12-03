@@ -56,7 +56,8 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
 
         expect(page).to have_no_css(".dock-chip[data-widget-id='latency_percentiles']")
         expect(measured_layout).not_to eq(before_restore)
-        expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship, pinned: [ "latency_percentiles" ])))
+        expect(the_visitor.feedback_for(:investigate)).to include(pinned: [ "latency_percentiles" ], weights: { "latency_percentiles" => 1.15 })
+        expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship, visitor: the_visitor)))
         expect(page.evaluate_script("document.activeElement.id")).to eq("widget-latency_percentiles")
       end
 
@@ -69,7 +70,8 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
 
         expect(page).to have_no_css("#widget-failed_transactions", visible: :visible)
         expect(page).to have_css("#dock-reason-failed_transactions", visible: :all, text: "You dismissed this for this kind of task")
-        expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship, dismissed: [ "failed_transactions" ])))
+        expect(the_visitor.feedback_for(:investigate)).to include(dismissed: [ "failed_transactions" ], weights: { "failed_transactions" => 0.85 })
+        expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship, visitor: the_visitor)))
         expect(page.first(".step-heading .step-title").text).not_to eq("Failed transactions")
       end
 

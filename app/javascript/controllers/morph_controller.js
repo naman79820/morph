@@ -16,8 +16,9 @@ import { Controller } from "@hotwired/stimulus"
 // After a goal runs, what the engine understood is shown as editable
 // tokens. Changing a token sends the edited intent back and re-plans.
 //
-// Pins (restored widgets) and dismissals are held in memory per task type
-// and sent with each request; a later task stores them on the server.
+// Feedback (pin, dismiss, restore, token edits, dwell time) is sent to the
+// server, which stores it per visitor and uses it in every later plan. The
+// inspector drawer ("Why this layout") shows the plan's own numbers.
 
 const PHONE = window.matchMedia("(max-width: 640px)")
 const TABLET = window.matchMedia("(max-width: 1100px)")
@@ -25,6 +26,14 @@ const FRAME_TIMEOUT_MS = 5000
 const PENDING_AFTER_MS = 250 // rules answer faster than this; a model call does not
 const RECENT_KEY = "morph.recentGoals"
 const RECENT_LIMIT = 10
+
+// Dwell time: a widget's clock runs only while it is at least half on
+// screen, the tab is visible and the user has been active recently, and it
+// stops at a cap, so an idle tab teaches nothing.
+const DWELL_VISIBLE_SHARE = 0.5
+const DWELL_IDLE_AFTER_MS = 30000
+const DWELL_MAX_SECONDS = 60
+const URGENCY_LABELS = { low: "Low", normal: "Normal", high: "High" }
 
 const TASK_LABELS = { investigate: "Investigate", report: "Report", resolve: "Resolve", compare: "Compare", monitor: "Monitor" }
 const TIME_LABELS = { today: "Today", last_hour: "Last hour", yesterday: "Yesterday", last_7d: "Last 7 days", custom: "Custom range" }
@@ -37,16 +46,16 @@ const ENTITY_TOKENS = [
 
 export default class extends Controller {
   static targets = ["bar", "return", "form", "input", "pending", "message", "goals", "active", "understanding",
-                    "stepper", "grid", "dock", "dockList", "dockCount", "status",
+                    "stepper", "grid", "dock", "dockList", "dockCount", "status", "inspector", "inspectorBody",
                     "headingTemplate", "stepTemplate", "chipTemplate"]
-  static values = { goal: String, plan: Object, engine: Object, contextKey: String, options: Object, url: String, widgetUrl: String }
+  static values = { goal: String, plan: Object, engine: Object, contextKey: String, options: Object,
+                    url: String, widgetUrl: String, feedbackUrl: String, dwellUrl: String }
 
   connect() {
     this.goal = this.goalValue || null // the goal text behind the layout on screen, or null on the dashboard
     this.plan = this.planValue         // the plan currently on screen
     this.engine = this.engineValue     // how the goal was understood (tier, confidence, message)
-    this.pins = {}                     // task type -> Set of widget ids
-    this.dismissals = {}               // task type -> Set of widget ids
+    this.previousPlan = null           // the plan before this one, for "what changed"
     this.ticket = 0                    // increases with every morph; a stale response is dropped
     this.recentIndex = -1              // position while stepping through recent goals
 
@@ -59,8 +68,15 @@ export default class extends Controller {
       [window, "resize", () => this.measureBars()],
       [PHONE, "change", () => this.viewportChanged()],
       [TABLET, "change", () => this.viewportChanged()],
+      // Dwell time: note activity, and report before the page goes away.
+      [document, "pointermove", () => this.noteActivity(), { passive: true }],
+      [document, "pointerdown", () => this.noteActivity(), { passive: true }],
+      [window, "scroll", () => this.noteActivity(), { passive: true }],
+      [document, "visibilitychange", () => { if (document.visibilityState === "hidden") this.flushDwell() }],
+      [window, "pagehide", () => this.flushDwell()],
     ]
     this.listeners.forEach(([target, type, handler, options]) => target.addEventListener(type, handler, options))
+    this.startDwellTracking()
 
     this.rememberViewport()
     this.renderUnderstanding()
@@ -72,6 +88,9 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this.flushDwell()
+    clearInterval(this.dwellTimer)
+    this.dwellObserver?.disconnect()
     this.listeners.forEach(([target, type, handler, options]) => target.removeEventListener(type, handler, options))
   }
 
@@ -115,24 +134,54 @@ export default class extends Controller {
     this.morph(null, { focus: () => this.inputTarget.focus({ preventScroll: true }) })
   }
 
-  // A dock chip: bring the widget back by pinning it for this task type.
+  // A dock chip: bring the widget back. The server stores it as a pin for
+  // this task type, then the layout is planned again.
   restore(event) {
     const id = event.params.widget
-    const task = this.taskType()
-    if (!task) return
-    this.setFor(this.pins, task).add(id)
-    this.setFor(this.dismissals, task).delete(id)
-    this.morph({ intent: this.plan.intent }, { push: false, focus: () => this.widget(id)?.focus({ preventScroll: true }) })
+    this.giveFeedback("restore", id, () => this.widget(id)?.focus({ preventScroll: true }))
   }
 
   // A widget's dismiss button: park it for this task type.
   dismiss(event) {
     const id = event.params.widget
+    this.giveFeedback("dismiss", id, () => this.dockChip(id)?.focus({ preventScroll: true }))
+  }
+
+  // A widget's pin button: keep it (or stop keeping it) for this task type.
+  togglePin(event) {
+    const id = event.params.widget
+    const pinned = event.currentTarget.getAttribute("aria-pressed") === "true"
+    this.giveFeedback(pinned ? "unpin" : "pin", id, () => this.widget(id)?.querySelector(".widget-pin")?.focus({ preventScroll: true }))
+  }
+
+  // Stores one piece of feedback, then re-plans with it.
+  async giveFeedback(action, widgetId, focus) {
     const task = this.taskType()
     if (!task) return
-    this.setFor(this.dismissals, task).add(id)
-    this.setFor(this.pins, task).delete(id)
-    this.morph({ intent: this.plan.intent }, { push: false, focus: () => this.dockChip(id)?.focus({ preventScroll: true }) })
+    const stored = await this.send(this.feedbackUrlValue, "POST", { feedback_action: action, task_type: task, widget_id: widgetId, goal: this.goal })
+    if (stored) this.morph({ intent: this.plan.intent }, { push: false, focus })
+  }
+
+  // "Reset what Morph has learned": asks first, then forgets everything
+  // stored for this visitor and plans the current goal afresh.
+  async resetLearning() {
+    if (!window.confirm("Reset what Morph has learned? This clears your pins, dismissals and learned weights.")) return
+    this.dwellSeconds = {} // unsent dwell time is forgotten too
+    const cleared = await this.send(this.feedbackUrlValue, "DELETE")
+    if (!cleared) return
+    this.announceText("Morph has forgotten your pins, dismissals and learned weights.")
+    if (this.plan.intent) this.morph({ intent: this.plan.intent }, { push: false })
+  }
+
+  // ---- The inspector: "Why this layout" ---------------------------------------------
+
+  openInspector() {
+    this.renderInspector()
+    if (!this.inspectorTarget.open) this.inspectorTarget.showModal()
+  }
+
+  closeInspector() {
+    this.inspectorTarget.close()
   }
 
   // A token was changed: rebuild the intent from the tokens and re-plan.
@@ -150,6 +199,11 @@ export default class extends Controller {
       entities,
     }
     const edited = event.target.dataset.token
+    const before = edited === "time_range" ? this.plan.intent.time_range.preset : this.plan.intent[edited] ?? this.plan.intent.entities[edited]
+    this.send(this.feedbackUrlValue, "POST", {
+      feedback_action: "token_edit", task_type: intent.task_type, goal: this.goal,
+      token: edited, from: [before].flat().join(","), to: event.target.value,
+    })
     this.morph({ intent, edited: true }, {
       push: false,
       focus: () => this.understandingTarget.querySelector(`[data-token="${edited}"]`)?.focus({ preventScroll: true }),
@@ -172,7 +226,12 @@ export default class extends Controller {
       event.preventDefault()
       this.inputTarget.focus()
       this.inputTarget.select()
-    } else if (event.key === "Escape" && !event.defaultPrevented && this.goal) {
+    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "i") {
+      // Ctrl+I or Cmd+I opens (or closes) "Why this layout".
+      event.preventDefault()
+      if (this.inspectorTarget.open) this.closeInspector()
+      else this.openInspector()
+    } else if (event.key === "Escape" && !event.defaultPrevented && this.goal && !this.inspectorTarget.open) {
       this.returnToDashboard()
     }
   }
@@ -230,6 +289,9 @@ export default class extends Controller {
     // The goal text behind this layout: new text, the same text (edits,
     // pins), or none (the dashboard).
     const goal = request === null ? null : (request.goal || this.goal)
+    // A goal that was just typed, chosen or reached by back/forward is a
+    // new run for dwell time; a re-plan of the same goal is not.
+    if (request === null || request.goal) this.flushDwell({ newRun: true })
     // Re-planning an intent that was not edited keeps its "understood by" label.
     if (request?.intent && !request.edited) answer.engine = this.engine
     if (push) this.pushHistory(goal)
@@ -260,10 +322,7 @@ export default class extends Controller {
     // The full dashboard is always the desktop plan; CSS adapts it.
     const body = { viewport: request ? this.viewport() : "desktop" }
     if (request?.intent) {
-      const task = request.intent.task_type
       body.intent = request.intent
-      body.pinned = [...(this.pins[task] || [])]
-      body.dismissed = [...(this.dismissals[task] || [])]
     } else if (request?.goal) {
       body.goal = request.goal
     }
@@ -281,6 +340,7 @@ export default class extends Controller {
   applyPlan(plan, goal) {
     const workspace = Boolean(plan.intent)
     const goalChanged = goal !== this.goal
+    this.previousPlan = this.plan
     this.goal = goal
     this.plan = plan
     this.engine = plan.engine || {}
@@ -334,6 +394,7 @@ export default class extends Controller {
     this.measureBars()
     this.markCurrentStep()
     this.announce(plan, goal)
+    if (this.inspectorTarget.open) this.renderInspector()
   }
 
   // A widget that is on the grid in this plan.
@@ -352,6 +413,19 @@ export default class extends Controller {
       widget.style.removeProperty("--row")
     }
     widget.style.viewTransitionName = `widget-${widget.dataset.widgetId}`
+    widget.querySelector(".widget-pin")?.setAttribute("aria-pressed", String(Boolean(placement.pinned)))
+    this.showNote(widget, placement.feedback_note)
+  }
+
+  // The short "Moved up" label on a widget whose place the visitor's own
+  // feedback changed; the full sentence is its tooltip and accessible name.
+  showNote(widget, note) {
+    const badge = widget.querySelector(".widget-note")
+    if (!badge) return
+    badge.hidden = !note
+    badge.textContent = note ? note.split(" because")[0].split(" to make")[0] : ""
+    badge.title = note || ""
+    badge.setAttribute("aria-label", note || "")
   }
 
   // A widget that is in the dock in this plan. Its transition name moves to
@@ -551,9 +625,30 @@ export default class extends Controller {
     return this.plan.intent ? this.plan.intent.task_type : null
   }
 
-  setFor(store, task) {
-    store[task] ||= new Set()
-    return store[task]
+  // Sends JSON to a write endpoint with the page's CSRF token. Returns
+  // true on success; feedback failing must never break the page.
+  async send(url, method, body = null, { keepalive = false } = {}) {
+    try {
+      const response = await fetch(url, {
+        method, keepalive,
+        headers: {
+          "Content-Type": "application/json", Accept: "application/json",
+          "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')?.content || "",
+        },
+        body: body ? JSON.stringify(body) : null,
+      })
+      return response.ok
+    } catch (error) {
+      return false
+    }
+  }
+
+  titleOf(id) {
+    return this.widget(id)?.querySelector(".widget-title")?.textContent || id
+  }
+
+  announceText(text) {
+    this.statusTarget.textContent = text
   }
 
   widget(id) {
@@ -605,6 +700,196 @@ export default class extends Controller {
       if (button.dataset.step === key) button.setAttribute("aria-current", "step")
       else button.removeAttribute("aria-current")
     })
+  }
+
+  // ---- Dwell time -------------------------------------------------------------------
+
+  // Counts, second by second, how long each placed widget is really looked
+  // at during one run of a goal, and reports it to the server.
+  startDwellTracking() {
+    this.dwellSeconds = {}   // widget id -> seconds counted this run
+    this.dwellRun = this.newRunId()
+    this.onScreen = new Set()
+    this.lastActivity = Date.now()
+    this.dwellObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        const id = entry.target.dataset.widgetId
+        if (entry.intersectionRatio >= DWELL_VISIBLE_SHARE) this.onScreen.add(id)
+        else this.onScreen.delete(id)
+      })
+    }, { threshold: [0, DWELL_VISIBLE_SHARE, 1] })
+    this.gridTarget.querySelectorAll(".widget").forEach((widget) => this.dwellObserver.observe(widget))
+    this.dwellTimer = setInterval(() => this.countDwell(), 1000)
+  }
+
+  noteActivity() {
+    this.lastActivity = Date.now()
+  }
+
+  // One tick. Nothing is counted on the dashboard, in a hidden tab, or
+  // after 30 seconds without any sign of the user.
+  countDwell() {
+    if (!this.plan.intent || document.visibilityState !== "visible") return
+    if (Date.now() - this.lastActivity > DWELL_IDLE_AFTER_MS) return
+    this.onScreen.forEach((id) => {
+      const widget = this.widget(id)
+      if (!widget || widget.hidden) return
+      this.dwellSeconds[id] = Math.min(DWELL_MAX_SECONDS, (this.dwellSeconds[id] || 0) + 1)
+    })
+  }
+
+  // Reports the seconds counted so far for this run. With newRun the
+  // counters start again under a new run id.
+  flushDwell({ newRun = false } = {}) {
+    const task = this.taskType()
+    const widgets = Object.fromEntries(Object.entries(this.dwellSeconds || {}).filter(([, seconds]) => seconds > 0))
+    if (task && Object.keys(widgets).length > 0) {
+      this.send(this.dwellUrlValue, "POST", { task_type: task, run: this.dwellRun, goal: this.goal, widgets }, { keepalive: true })
+    }
+    if (newRun) {
+      this.dwellSeconds = {}
+      this.dwellRun = this.newRunId()
+    }
+  }
+
+  newRunId() {
+    return window.crypto?.randomUUID ? window.crypto.randomUUID() : `run-${Date.now()}-${Math.random().toString(16).slice(2)}`
+  }
+
+  // ---- Inspector content ----------------------------------------------------------
+
+  // Builds the drawer from the plan on screen. Every number shown is the
+  // planner's own, taken from the plan as the server sent it.
+  renderInspector() {
+    const plan = this.plan
+    const body = this.inspectorBodyTarget
+    if (!plan.intent) {
+      body.replaceChildren(
+        this.section("Goal", [this.line("No goal: this is the full dashboard, every widget at its default size.")]),
+        this.section("How a layout is decided", [this.line("Type a goal in the command bar. Each widget is then scored for that goal, and this panel shows the score, the step and the reason for every one.")])
+      )
+      return
+    }
+
+    const intent = plan.intent
+    const understood = [
+      this.fact("Task", TASK_LABELS[intent.task_type]),
+      this.fact("Time", TIME_LABELS[intent.time_range.preset]),
+      this.fact("Urgency", URGENCY_LABELS[intent.urgency]),
+    ]
+    ENTITY_TOKENS.forEach(({ kind, label }) => {
+      const names = (intent.entities[kind] || []).map((code) => this.optionLabel(kind, code))
+      if (names.length > 0) understood.push(this.fact(label, names.join(", ")))
+    })
+    const sure = typeof this.engine.confidence === "number" ? `${Math.round(this.engine.confidence * 100)}% sure` : "confidence not given"
+    understood.push(this.fact("Understood by", `${this.engine.label || "the server"}${this.engine.cached ? ", remembered answer" : ""} · ${sure}`))
+
+    const sections = [
+      this.section("Goal", [this.line(this.goal || "")]),
+      this.section("What was understood", [this.list(understood, "inspector-facts")]),
+      this.section("What changed from the previous layout", this.changes()),
+      this.section("How each score is worked out", [this.line("score = (task fit + 0.3 × entity match + urgency boost) × learned weight")]),
+    ]
+    plan.steps.forEach((step, index) => {
+      const rows = plan.placements.filter((placement) => placement.step === step.key).map((placement) => this.widgetRow(placement, placement.size))
+      sections.push(this.section(`Step ${index + 1}: ${step.title}`, [this.list(rows, "inspector-widgets")]))
+    })
+    sections.push(this.section(`In the dock (${plan.parked.length})`, [this.list(plan.parked.map((entry) => this.widgetRow(entry, null)), "inspector-widgets")]))
+    body.replaceChildren(...sections)
+  }
+
+  // One widget: its title, score, the score's parts and its reason.
+  widgetRow(entry, size) {
+    const item = document.createElement("li")
+    item.className = "inspector-widget"
+    item.dataset.widgetId = entry.widget_id
+    const head = document.createElement("p")
+    head.className = "inspector-widget-head"
+    const name = document.createElement("strong")
+    name.textContent = this.titleOf(entry.widget_id)
+    const score = document.createElement("span")
+    score.className = "inspector-score num"
+    score.dataset.part = "score"
+    score.textContent = entry.score.toFixed(2)
+    head.append(name, size ? ` · ${size}` : "", score)
+    item.append(head)
+
+    if (entry.parts) {
+      const parts = document.createElement("p")
+      parts.className = "inspector-parts num"
+      const part = (name, value, digits) => {
+        const span = document.createElement("span")
+        span.dataset.part = name
+        span.textContent = Number(value).toFixed(digits)
+        return span
+      }
+      parts.append("(", part("fit", entry.parts.fit, 2), " task fit + 0.3 × ", part("entity_match", entry.parts.entity_match, 2),
+                   " entity match + ", part("urgency_boost", entry.parts.urgency_boost, 2), " urgency) × ",
+                   part("weight", entry.parts.weight, 2), " learned weight")
+      item.append(parts)
+    }
+    const reason = document.createElement("p")
+    reason.className = "inspector-reason"
+    reason.textContent = entry.reason
+    item.append(reason)
+    return item
+  }
+
+  // What is different from the plan that was on screen before this one.
+  changes() {
+    const before = this.previousPlan
+    if (!before) return [this.line("This is the first layout since the page loaded.")]
+    const was = new Map(before.placements.map((placement) => [placement.widget_id, placement]))
+    const now = new Map(this.plan.placements.map((placement) => [placement.widget_id, placement]))
+    const names = (ids) => ids.map((id) => this.titleOf(id)).join(", ")
+    const shown = [...now.keys()].filter((id) => !was.has(id))
+    const parked = [...was.keys()].filter((id) => !now.has(id))
+    const common = [...now.keys()].filter((id) => was.has(id))
+    const orderBefore = [...was.keys()].filter((id) => now.has(id))
+    const moved = common.filter((id, index) => orderBefore[index] !== id)
+    const resized = common.filter((id) => was.get(id).size !== now.get(id).size)
+
+    const lines = []
+    if (shown.length > 0) lines.push(this.fact("Now shown", names(shown)))
+    if (parked.length > 0) lines.push(this.fact("Now in the dock", names(parked)))
+    if (moved.length > 0) lines.push(this.fact("Changed order", names(moved)))
+    if (resized.length > 0) lines.push(this.fact("Changed size", resized.map((id) => `${this.titleOf(id)} (${was.get(id).size} → ${now.get(id).size})`).join(", ")))
+    return lines.length > 0 ? [this.list(lines, "inspector-facts inspector-changes")] : [this.line("Nothing changed: the same widgets in the same places.")]
+  }
+
+  optionLabel(kind, code) {
+    return (this.optionsValue[kind] || []).find((option) => option.code === code)?.label || code
+  }
+
+  section(title, children) {
+    const section = document.createElement("section")
+    section.className = "inspector-section"
+    const heading = document.createElement("h3")
+    heading.textContent = title
+    section.append(heading, ...children)
+    return section
+  }
+
+  line(text) {
+    const paragraph = document.createElement("p")
+    paragraph.textContent = text
+    return paragraph
+  }
+
+  fact(label, value) {
+    const item = document.createElement("li")
+    const name = document.createElement("span")
+    name.className = "inspector-fact-label"
+    name.textContent = `${label}:`
+    item.append(name, ` ${value}`)
+    return item
+  }
+
+  list(items, className) {
+    const list = document.createElement("ul")
+    list.className = className
+    list.append(...items)
+    return list
   }
 
   // Tells screen-reader users what just changed.

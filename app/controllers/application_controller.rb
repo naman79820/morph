@@ -5,11 +5,31 @@ class ApplicationController < ActionController::Base
 
   private
 
-  # There is no login. An anonymous, signed cookie tells one browser from
-  # another (used for the language-model rate limit, and later for feedback).
+  # There is no login and no personal data. An anonymous, signed cookie
+  # holding a random token tells one browser from another.
   def visitor_id
     cookies.signed[:visitor_id] ||= { value: SecureRandom.uuid, expires: 1.year, httponly: true, same_site: :lax }
     cookies.signed[:visitor_id]
+  end
+
+  # The stored visitor for this browser, if they have given any feedback yet.
+  def current_visitor
+    @current_visitor ||= Visitor.find_by(token: visitor_id)
+  end
+
+  # The stored visitor, created on their first piece of feedback.
+  def current_visitor!
+    @current_visitor ||= current_visitor || Visitor.create_or_find_by!(token: visitor_id)
+  end
+
+  # This visitor's pins, dismissals and learned weights for a task type, in
+  # the shape the layout planner takes. Empty for a visitor with no feedback.
+  def planner_feedback(task_type)
+    return { weights: {}, pinned: {}, dismissed: {} } unless task_type && current_visitor
+
+    stored = current_visitor.feedback_for(task_type)
+    { weights: { task_type => stored[:weights] }, pinned: { task_type => stored[:pinned] },
+      dismissed: { task_type => stored[:dismissed] } }
   end
 
   # What the page and POST /morph say about how a goal was understood.

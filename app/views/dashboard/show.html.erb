@@ -9,6 +9,8 @@
         data-morph-engine-value="<%= (@engine || {}).to_json %>"
         data-morph-context-key-value="<%= @context_key %>"
         data-morph-options-value="<%= @token_options.to_json %>"
+        data-morph-feedback-url-value="<%= feedback_path %>"
+        data-morph-dwell-url-value="<%= feedback_dwell_path %>"
         data-morph-url-value="<%= morph_path %>"
         data-morph-widget-url-value="<%= widget_path("__ID__") %>">
     <h1 class="sr-only">Payments operations dashboard</h1>
@@ -32,6 +34,8 @@
           <button type="submit" class="btn">Go</button>
           <span class="command-pending" data-morph-target="pending" hidden>Working out what you mean…</span>
         </form>
+        <button type="button" class="btn inspector-open" data-action="morph#openInspector" aria-haspopup="dialog"
+                aria-keyshortcuts="Control+I" title="See how this layout was decided (Ctrl+I)">Why this layout</button>
       </div>
 
       <%# What the engine said: low confidence, an unknown name, or not understood. %>
@@ -98,6 +102,20 @@
     </details>
 
     <p class="sr-only" role="status" aria-live="polite" data-morph-target="status"></p>
+
+    <%# The inspector drawer. Its content is built by the morph controller
+        from the plan on screen, so its numbers are the planner's own. %>
+    <dialog class="inspector" data-morph-target="inspector" aria-labelledby="inspector-title">
+      <header class="inspector-head">
+        <h2 id="inspector-title">Why this layout</h2>
+        <button type="button" class="btn" data-action="morph#closeInspector">Close</button>
+      </header>
+      <div class="inspector-body" data-morph-target="inspectorBody"></div>
+      <footer class="inspector-foot">
+        <button type="button" class="btn btn-warn" data-action="morph#resetLearning">Reset what Morph has learned</button>
+        <span class="note">Clears your pins, dismissals and learned weights for every kind of task.</span>
+      </footer>
+    </dialog>
 
     <%# Markup the morph controller clones when a plan arrives as JSON. %>
     <template data-morph-target="headingTemplate"><%= render "step_heading", key: "", title: "", number: "", row: 1 %></template>

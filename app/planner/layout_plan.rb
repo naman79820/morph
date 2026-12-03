@@ -6,7 +6,9 @@
 #   density   :compact | :comfortable | :spacious
 #   steps     the step navigation, in order; `row` is the grid row of the
 #             step's heading (nil on the full dashboard, which has none)
-#   placements  widgets on the grid; col and row are 1-based
+#   placements  widgets on the grid; col and row are 1-based. `parts` is the
+#             score broken into the planner's formula; `feedback_note` says
+#             so when the visitor's own feedback changed the widget's place
 #   rows      how many grid rows the plan uses, headings included
 #   parked    widgets left in the dock, with the reason
 LayoutPlan = Data.define(:intent, :viewport, :profile, :density, :columns, :rows, :steps, :placements, :parked) do
@@ -25,5 +27,5 @@ end
 
 LayoutPlan::Step = Data.define(:key, :title, :widget_ids, :row)
 LayoutPlan::Placement = Data.define(:widget_id, :size, :col, :row, :col_span, :row_span,
-                                    :order, :step, :score, :reason)
-LayoutPlan::Parked = Data.define(:widget_id, :score, :reason)
+                                    :order, :step, :score, :reason, :parts, :pinned, :feedback_note)
+LayoutPlan::Parked = Data.define(:widget_id, :score, :reason, :parts, :feedback_note)

@@ -17,10 +17,6 @@ class IntentEngine
     edited: "Edited by you", none: "Not understood"
   }.freeze
 
-  # In-process memory for model answers and rate-limit counters. Enough for
-  # a single-process demo; it empties when the app restarts.
-  STORE = ActiveSupport::Cache::MemoryStore.new(size: 4.megabytes)
-
   # intent        IntentSpec, or nil when nothing was understood
   # tier          :rules | :llm | :rules_low_confidence | :none
   # labels        display names for the intent's entity codes
@@ -37,8 +33,9 @@ class IntentEngine
   def self.resolve(text, **options) = new(**options).resolve(text)
 
   # catalog and llm can be passed in by specs; visitor identifies the
-  # browser for the rate limit.
-  def initialize(catalog: EntityCatalog.from_database, llm: LlmClassifier.default, visitor: "anonymous", store: STORE)
+  # browser for the rate limit. Model answers and rate-limit counters live
+  # in Rails.cache, which in production is shared by every server process.
+  def initialize(catalog: EntityCatalog.from_database, llm: LlmClassifier.default, visitor: "anonymous", store: Rails.cache)
     @catalog = catalog
     @llm = llm
     @visitor = visitor

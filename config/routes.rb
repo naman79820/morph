@@ -7,6 +7,11 @@ Rails.application.routes.draw do
   # IntentSpec + viewport in, LayoutPlan out.
   post "morph" => "morph#create"
 
+  # What the visitor teaches Morph: pins, dismissals, dwell time, token edits.
+  post "feedback" => "feedback#create"
+  post "feedback/dwell" => "feedback#dwell"
+  delete "feedback" => "feedback#destroy"
+
   # One widget's body as a Turbo Frame, for a goal's entities and time range.
   get "widgets/:id" => "widgets#show", as: :widget
 end

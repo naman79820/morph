@@ -9,7 +9,7 @@ module SampleIntents
     },
     # The same investigation once an urgent alert has named the bank and method.
     "investigate_kaveri" => {
-      task_type: "investigate", goal_text: "Why are Kaveri Bank UPI payments failing?",
+      task_type: "investigate", goal_text: "Urgent: why are Kaveri Bank UPI payments failing?",
       entities: { banks: [ "kaveri" ], payment_methods: [ "upi" ] },
       time_range: { preset: "today" }, urgency: "high", confidence: 1.0, source: "sample"
     },

@@ -25,8 +25,10 @@ class DashboardController < ApplicationController
     @context_key = DashboardContext.key_for(intent)
     @demo_day = @context.day
     @forced_size = params[:size].presence_in(Widgets::SIZE_NAMES.map(&:to_s)) unless intent
+    stored = planner_feedback(intent&.task_type)
     @plan = LayoutPlanner.plan(
       intent: intent, registry: Widgets.registry,
+      weights: stored[:weights], pinned: stored[:pinned], dismissed: stored[:dismissed],
       # The full dashboard is always planned for desktop: its CSS adapts the
       # same spans to narrower screens without a new plan.
       viewport: intent ? viewport_from_cookie : :desktop,
