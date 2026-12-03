@@ -1,0 +1,15 @@
+<% top = rows.first %>
+<p class="summary"><strong class="num"><%= affected %></strong> merchants saw failures<% if top %>; most: <strong><%= top[:merchant].name %></strong> (<span class="num"><%= top[:failed] %></span>)<% end %></p>
+<table class="data w-detail">
+  <thead><tr><th scope="col">Merchant</th><th scope="col" class="num">Failed</th><th scope="col" class="num col-opt">Value</th><th scope="col" class="num col-wide">Fail rate</th></tr></thead>
+  <tbody>
+    <% rows.each do |row| %>
+      <tr>
+        <th scope="row"><%= row[:merchant].name %></th>
+        <td class="num"><%= row[:failed] %></td>
+        <td class="num col-opt"><%= inr(row[:value], compact: true) %></td>
+        <td class="num col-wide"><%= pct(row[:rate]) %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>

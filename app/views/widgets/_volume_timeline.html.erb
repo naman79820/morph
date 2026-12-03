@@ -1,0 +1,8 @@
+<p class="summary"><strong class="num"><%= count(total) %></strong> attempts today<% if peak_failed && peak_failed[:failed] > 0 %>; most failures in one 10 min: <strong class="num"><%= peak_failed[:failed] %></strong> at <span class="num"><%= clock(peak_failed[:at]) %></span><% end %></p>
+<div class="w-detail chart-fill">
+  <%= render Charts::Bars.new(label: "Payment attempts per 10 minutes, by outcome",
+        columns: buckets.map { |b| { label: "#{clock(b[:at])}: #{b[:success]} ok, #{b[:failed]} failed, #{b[:pending]} pending",
+                                     segments: [ { value: b[:success], tone: :faint }, { value: b[:pending], tone: :warn }, { value: b[:failed], tone: :danger } ] } },
+        x_labels: buckets.each_index.select { |i| (i % 18).zero? }.to_h { |i| [ i, clock(buckets[i][:at]) ] },
+        legend: { "Succeeded" => :faint, "Pending" => :warn, "Failed" => :danger }) %>
+</div>

@@ -1,0 +1,13 @@
+<p class="summary">
+  <% if worst_cell && worst_cell[:value].to_f > 0 %>
+    Worst: <strong><%= worst_bank.short_name %></strong>, <span class="num"><%= format("%02d:00", worst_cell[:hour]) %></span>, <strong class="num"><%= pct(worst_cell[:value]) %></strong> failed
+  <% else %>
+    No failures today
+  <% end %>
+</p>
+<div class="w-detail chart-fill">
+  <%= render Charts::Heatmap.new(label: "Failure rate by issuer bank and hour",
+        rows: rows.map { |r| { label: r[:bank].short_name,
+                               cells: r[:cells].map { |c| { value: c[:value], title: "#{r[:bank].short_name} #{format('%02d:00', c[:hour])}: #{c[:failed]} of #{c[:total]} failed" } } } },
+        column_labels: (0...hours).select { |h| (h % 3).zero? }.to_h { |h| [ h, format("%02d", h) ] }) %>
+</div>

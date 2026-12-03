@@ -1,0 +1,315 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Morph design system
+   A dense, calm operations console. One accent colour (teal) for
+   interaction, focus and the primary data series. Red / amber / green are
+   reserved for status. No gradients, glow or glass.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Inter";
+  src: url("inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace;
+
+  /* Type scale (rem): 11 / 12 / 13 / 15 / 18 / 24 / 32 px */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.05rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.2rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.35rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.85rem;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 2.25rem;
+
+  /* Colours resolve per theme through light-dark(), see :root below. */
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --color-ok: var(--ok);
+}
+
+/* Light and dark values side by side. color-scheme picks the column:
+   the system preference by default, or data-theme when the user chooses. */
+:root {
+  color-scheme: light dark;
+  --canvas: light-dark(#f4f5f7, #0c0f13);
+  --surface: light-dark(#ffffff, #141920);
+  --surface-2: light-dark(#f0f2f5, #1a2029);
+  --line: light-dark(#e0e4e9, #262e39);
+  --ink: light-dark(#11151a, #e7eaee);
+  --ink-2: light-dark(#38414c, #c0c7d0);
+  --muted: light-dark(#5f6976, #8b95a3);
+  --faint: light-dark(#c9d0d8, #3a4452);
+  --accent: light-dark(#0f766e, #2fb5a6);
+  --accent-soft: light-dark(#e1f2ef, #12302d);
+  --danger: light-dark(#b42318, #f2766b);
+  --warn: light-dark(#a15c07, #e9a23b);
+  --ok: light-dark(#0b7a4b, #4cc38a);
+
+  --gap: 0.75rem;
+  --row: 7.5rem;
+  --radius: 6px;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+@layer base {
+  html { background: var(--canvas); }
+  body {
+    @apply font-sans text-sm;
+    color: var(--ink);
+    background: var(--canvas);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+}
+
+/* Every figure lines up in columns. */
+.num, table.data td, .metric, .chart-yaxis, .chart-xaxis { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); font-size: var(--text-2xs); }
+
+@layer components {
+  .skip-link { @apply sr-only; }
+  .skip-link:focus { @apply not-sr-only fixed top-2 left-2 z-50 px-3 py-2; background: var(--surface); border: 1px solid var(--accent); }
+
+  /* ---- Header ----------------------------------------------------------- */
+  .app-header {
+    @apply sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2.5;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { @apply flex items-baseline gap-2.5; }
+  .brand-name { @apply text-lg font-semibold tracking-tight; }
+  .brand-sub { @apply text-xs; color: var(--muted); }
+  .header-meta { @apply flex flex-wrap items-center gap-2 text-xs; }
+  .synthetic-label {
+    @apply rounded px-2 py-0.5 text-2xs font-semibold uppercase tracking-wider;
+    color: var(--warn);
+    border: 1px solid currentColor;
+  }
+  .demo-day { color: var(--muted); }
+
+  .btn {
+    @apply inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-2);
+  }
+  .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .btn:disabled { color: var(--muted); cursor: not-allowed; border-style: dashed; }
+  .btn-quiet { background: transparent; }
+
+  .banner { @apply mb-3 rounded px-3 py-2 text-xs; background: var(--accent-soft); }
+  .banner a { color: var(--accent); text-decoration: underline; }
+  .empty-state { @apply mx-auto max-w-md px-4 py-24 text-center; }
+  .empty-state h1 { @apply mb-2 text-xl; }
+  .empty-state code { @apply rounded px-1.5 py-0.5; background: var(--surface-2); }
+
+  /* ---- Dashboard grid -----------------------------------------------------
+     12 columns on desktop, 6 on tablets, 1 on phones. Each widget spans
+     --cs columns and --rs rows of fixed height, set inline from its size
+     variant. grid-auto-flow: dense backfills gaps. */
+  .dashboard { @apply p-3 sm:p-4; }
+  .dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-rows: var(--row);
+    grid-auto-flow: row dense;
+    gap: var(--gap);
+  }
+  .widget {
+    grid-column: span var(--cs, 3);
+    grid-row: span var(--rs, 1);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 0.625rem 0.75rem 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  @media (max-width: 1100px) {
+    .dashboard-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .widget { grid-column: span 6; }
+    .widget[data-size="compact"] { grid-column: span 3; }
+  }
+  @media (max-width: 640px) {
+    .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+    .widget, .widget[data-size="compact"] { grid-column: span 1; }
+  }
+
+  .widget-head { @apply mb-1.5 flex items-baseline justify-between gap-2; }
+  .widget-title { @apply truncate text-xs font-semibold uppercase tracking-wide; color: var(--muted); }
+
+  /* The body is a size container: its content adapts to the space the
+     widget has been given, not to the viewport. */
+  .widget-body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    container: widget / size;
+  }
+
+  /* ---- Shared widget content ------------------------------------------ */
+  /* Headlines keep their height; only charts, tables and feeds flex. */
+  .summary, .kpi, .kv, .widget-body > .note { flex-shrink: 0; }
+  .summary { @apply text-sm; color: var(--ink-2); }
+  .summary strong { color: var(--ink); font-weight: 600; }
+  .note { @apply text-xs; color: var(--muted); }
+  .text-danger { color: var(--danger); }
+  .text-warn { color: var(--warn); }
+
+  .kpi { @apply flex items-end justify-between gap-3; }
+  .kpi-main { min-width: 0; }
+  .metric { @apply text-xl font-semibold tracking-tight; line-height: 1.1; }
+  .kpi-line { @apply mt-1 truncate text-xs; }
+  .kpi-spark { flex: 1; max-width: 9rem; height: 2rem; }
+  .delta { @apply font-semibold; }
+  .delta.is-good { color: var(--ok); }
+  .delta.is-bad { color: var(--danger); }
+
+  .kv { @apply grid gap-x-4 gap-y-1; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); }
+  .kv dt { @apply text-2xs uppercase tracking-wide; color: var(--muted); }
+  .kv dd { @apply text-sm font-medium; }
+
+  .chart-fill { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+  table.data { @apply w-full text-xs; border-collapse: collapse; }
+  table.data th, table.data td { @apply py-1 pr-2 text-left align-baseline; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  table.data th:last-child, table.data td:last-child { padding-right: 0; }
+  table.data thead th { @apply text-2xs font-medium uppercase tracking-wide; color: var(--muted); position: sticky; top: 0; background: var(--surface); }
+  table.data tbody th { font-weight: 500; }
+  table.data .num { text-align: right; }
+  .table-scroll { flex: 1; min-height: 0; overflow: auto; }
+
+  .dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 999px; margin-right: 0.4rem; vertical-align: 0.05rem; background: var(--ok); }
+  .dot[data-status="degraded"] { background: var(--warn); }
+  .dot[data-status="down"] { background: var(--danger); }
+
+  .pill { @apply rounded px-1.5 text-2xs font-semibold uppercase tracking-wide; border: 1px solid currentColor; color: var(--muted); }
+  .pill[data-tone="danger"] { color: var(--danger); }
+  .pill[data-tone="warn"] { color: var(--warn); }
+
+  .reason[data-category="bank"] { color: var(--danger); font-weight: 500; }
+
+  .feed { flex: 1; min-height: 0; overflow: auto; }
+  .feed-item { @apply flex gap-2 py-1.5; border-bottom: 1px solid var(--line); }
+  .feed-item:last-child { border-bottom: 0; }
+  .feed-time { @apply w-20 shrink-0 text-xs; color: var(--muted); }
+  .feed-text { min-width: 0; }
+  .feed-title { @apply text-xs font-medium; color: var(--ink); }
+  .kind { @apply mr-1 text-2xs font-semibold uppercase tracking-wide; color: var(--muted); }
+  .kind[data-kind="bank_status"] { color: var(--accent); }
+  .kind[data-kind="alert"] { color: var(--danger); }
+
+  .mini-list { @apply mt-1 text-xs; }
+  .mini-list li { @apply flex gap-2 py-0.5; color: var(--ink-2); }
+  .mini-list li .num:last-child { margin-left: auto; }
+
+  .actions { flex: 1; min-height: 0; overflow: auto; }
+  .actions li { @apply flex items-center justify-between gap-3 py-1.5; border-bottom: 1px solid var(--line); }
+
+  /* ---- Charts ------------------------------------------------------------ */
+  .tone-accent { color: var(--accent); }
+  .tone-danger { color: var(--danger); }
+  .tone-warn { color: var(--warn); }
+  .tone-ok { color: var(--ok); }
+  .tone-ink { color: var(--ink-2); }
+  .tone-muted { color: var(--muted); }
+  .tone-faint { color: var(--faint); }
+  rect[class^="tone-"] { fill: currentColor; }
+  path[class^="tone-"], .chart-spark path { stroke: currentColor; stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
+  path.is-dashed { stroke-dasharray: 4 3; }
+  .chart-grid { stroke: var(--line); stroke-width: 1; }
+
+  .chart-spark { width: 100%; height: 100%; overflow: visible; }
+
+  .chart-line, .chart-columns { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .chart-plot { position: relative; flex: 1; min-height: 2.5rem; margin-left: 2.25rem; }
+  .chart-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .chart-yaxis span { position: absolute; right: calc(100% + 0.35rem); transform: translateY(-50%); font-size: var(--text-2xs); color: var(--muted); white-space: nowrap; }
+  .chart-ymax { position: absolute; right: calc(100% + 0.35rem); top: 0; transform: translateY(-50%); font-size: var(--text-2xs); color: var(--muted); }
+  .chart-xaxis { position: relative; height: 1rem; margin-left: 2.25rem; font-size: var(--text-2xs); color: var(--muted); }
+  .chart-xaxis span { position: absolute; top: 0.15rem; transform: translateX(-50%); white-space: nowrap; }
+  .chart-legend { @apply mt-1 flex flex-wrap gap-x-3 text-2xs; color: var(--muted); }
+  .swatch { display: inline-block; width: 0.75rem; height: 0.2rem; margin-right: 0.3rem; vertical-align: 0.15rem; background: currentColor; }
+  .swatch.is-dashed { background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 5px); }
+
+  .chart-hbars li { display: grid; grid-template-columns: minmax(0, 11rem) minmax(2rem, 1fr) 3.75rem 3.75rem; align-items: center; gap: 0.5rem; padding: 0.15rem 0; }
+  .hbar-label { @apply truncate text-xs; color: var(--ink-2); }
+  .hbar { width: 100%; height: 0.55rem; background: var(--surface-2); border-radius: 2px; }
+  .hbar-value { @apply text-xs font-medium; text-align: right; }
+  .hbar-note { @apply truncate text-2xs; color: var(--muted); text-align: right; }
+
+  .chart-heatmap { flex: 1; min-height: 0; display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); grid-auto-rows: minmax(0.75rem, 1fr); column-gap: 0.4rem; }
+  .chart-heatmap svg { width: 100%; height: 100%; }
+  .chart-heatmap .chart-xaxis { margin-left: 0; }
+  .heat-label { @apply truncate text-xs; align-self: center; color: var(--ink-2); }
+}
+
+/* ==========================================================================
+   Size variants via container queries
+   Widgets do not know their size; they respond to the box they are given.
+     compact  (one grid row, short)  -> headline only (.w-detail hidden)
+     standard                        -> headline + detail
+     expanded (wide)                 -> extra columns (.col-wide) appear
+   ========================================================================== */
+
+/* Short containers (one-row widgets): headline only. */
+@container widget (max-height: 6rem) {
+  .w-detail { display: none !important; }
+  .summary { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
+
+/* Narrow containers: drop optional columns and the KPI sparkline. */
+@container widget (max-width: 24rem) {
+  .col-opt { display: none; }
+  .chart-hbars li { grid-template-columns: minmax(0, 1.4fr) minmax(2rem, 1fr) 3.75rem; }
+  .hbar-note { display: none; }
+}
+@container widget (max-width: 13rem) {
+  .kpi-spark { display: none; }
+}
+
+/* Wide containers only: extra columns and detail. */
+.col-wide { display: none; }
+@container widget (min-width: 38rem) {
+  .col-wide { display: revert; }
+  span.col-wide { display: inline; }
+  .metric { font-size: var(--text-2xl); line-height: var(--text-2xl--line-height); }
+  .kpi-spark { max-width: 16rem; height: 2.75rem; }
+  .summary { font-size: var(--text-base); }
+}
+/* Tall + wide KPI tiles (expanded) get a larger figure. */
+@container widget (min-width: 30rem) and (min-height: 10rem) {
+  .metric { font-size: var(--text-2xl); line-height: var(--text-2xl--line-height); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

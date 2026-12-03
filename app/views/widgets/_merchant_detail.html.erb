@@ -1,0 +1,21 @@
+<% if merchant %>
+  <p class="summary"><strong><%= merchant.name %></strong>: <strong class="num"><%= refunds_today %></strong> refunds today <span class="note"><%= merchant.category %>, <%= merchant.city %><%= " · most refund requests today" if chosen_by == :most_refunds %></span></p>
+  <dl class="kv w-detail">
+    <div><dt>Paid today</dt><dd class="num"><%= inr(gmv, compact: true) %></dd></div>
+    <div><dt>Success</dt><dd class="num"><%= pct(rate) %></dd></div>
+    <div><dt>Refunds today</dt><dd class="num"><%= refunds_today %> <span class="note">(<%= pct(refund_ratio) %>)</span></dd></div>
+    <div class="col-opt"><dt>Open refunds</dt><dd class="num"><%= open_refunds %></dd></div>
+  </dl>
+  <div class="w-detail">
+    <% if last_settlement %>
+      <p class="note">Last settlement (<%= last_settlement.business_date.strftime("%-d %b") %>): <strong class="num"><%= inr(last_settlement.net_paise) %></strong> <span class="pill" data-tone="<%= last_settlement.held? ? 'warn' : 'muted' %>"><%= last_settlement.status %></span><% if last_settlement.held? %> <span><%= last_settlement.hold_reason %></span><% end %></p>
+    <% end %>
+    <ul class="mini-list col-opt">
+      <% recent_refunds.each do |refund| %>
+        <li><span class="num"><%= clock(refund.requested_at) %></span> <%= refund.reason %> <span class="num"><%= inr(refund.amount_paise) %></span></li>
+      <% end %>
+    </ul>
+  </div>
+<% else %>
+  <p class="summary note">No merchant data</p>
+<% end %>

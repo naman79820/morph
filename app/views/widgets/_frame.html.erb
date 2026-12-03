@@ -1,0 +1,18 @@
+<%# Shared frame for every widget. The planner (Task 2) changes only the
+    data-size attribute and the --cs/--rs/--col/--row custom properties;
+    container queries in the stylesheet adapt the content to the space. %>
+<% cols, rows = widget.span %>
+<article id="widget-<%= widget.id %>"
+         class="widget"
+         data-widget-id="<%= widget.id %>"
+         data-size="<%= widget.size %>"
+         data-stage="<%= widget.declaration.stage %>"
+         style="--cs: <%= cols %>; --rs: <%= rows %>; view-transition-name: widget-<%= widget.id %>;"
+         aria-labelledby="widget-<%= widget.id %>-title">
+  <header class="widget-head">
+    <h2 class="widget-title" id="widget-<%= widget.id %>-title"><%= widget.title %></h2>
+  </header>
+  <div class="widget-body">
+    <%= render partial: widget.partial, locals: widget.locals.merge(context: widget.context) %>
+  </div>
+</article>

@@ -1,0 +1,19 @@
+<% content_for :title, "Morph · Payments operations" %>
+<% if @seeded %>
+  <main id="main" class="dashboard">
+    <h1 class="sr-only">Payments operations dashboard</h1>
+    <% if @forced_size %>
+      <p class="banner">Previewing every widget at the <strong><%= @forced_size %></strong> size. <%= link_to "Back to the dashboard", root_path %></p>
+    <% end %>
+    <div class="dashboard-grid" id="dashboard-grid">
+      <% @widgets.each do |widget| %>
+        <%= render widget %>
+      <% end %>
+    </div>
+  </main>
+<% else %>
+  <main id="main" class="empty-state">
+    <h1>No demo data yet</h1>
+    <p>Seed the synthetic dataset, then reload: <code>bin/rails db:seed</code></p>
+  </main>
+<% end %>

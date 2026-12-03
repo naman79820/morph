@@ -1,0 +1,29 @@
+<figure class="chart-line" aria-label="<%= chart.label %>">
+  <div class="chart-plot">
+    <div class="chart-yaxis" aria-hidden="true">
+      <% chart.y_ticks.each do |top, text| %>
+        <span style="top: <%= top.round(2) %>%"><%= text %></span>
+      <% end %>
+    </div>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="<%= chart.label %>">
+      <% chart.y_ticks.each do |top, _| %>
+        <line class="chart-grid" x1="0" x2="100" y1="<%= top.round(2) %>" y2="<%= top.round(2) %>" vector-effect="non-scaling-stroke" />
+      <% end %>
+      <% chart.series.each do |series| %>
+        <path class="tone-<%= series.tone %><%= ' is-dashed' if series.dashed %>" d="<%= chart.path(series) %>" fill="none" vector-effect="non-scaling-stroke" />
+      <% end %>
+    </svg>
+  </div>
+  <div class="chart-xaxis" aria-hidden="true">
+    <% chart.x_labels.each do |index, text| %>
+      <span style="left: <%= chart.x_percent(index).round(2) %>%"><%= text %></span>
+    <% end %>
+  </div>
+  <% if chart.series.size > 1 %>
+    <figcaption class="chart-legend">
+      <% chart.series.each do |series| %>
+        <span><i class="swatch tone-<%= series.tone %><%= ' is-dashed' if series.dashed %>"></i><%= series.name %></span>
+      <% end %>
+    </figcaption>
+  <% end %>
+</figure>

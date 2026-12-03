@@ -1,0 +1,37 @@
+<% if chart.orientation == :horizontal %>
+  <ol class="chart-hbars" aria-label="<%= chart.label %>">
+    <% chart.items.each do |item| %>
+      <li>
+        <span class="hbar-label" title="<%= item.label %>"><%= item.label %></span>
+        <svg class="hbar" preserveAspectRatio="none" aria-hidden="true"><rect class="tone-<%= item.tone %>" x="0" y="0" height="100%" width="<%= chart.percent(item.value).round(2) %>%" /></svg>
+        <span class="hbar-value num"><%= item.display %></span>
+        <% if item.note %><span class="hbar-note num"><%= item.note %></span><% end %>
+      </li>
+    <% end %>
+  </ol>
+<% else %>
+  <figure class="chart-columns" aria-label="<%= chart.label %>">
+    <div class="chart-plot">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="<%= chart.label %>">
+        <line class="chart-grid" x1="0" x2="100" y1="0" y2="0" vector-effect="non-scaling-stroke" />
+        <line class="chart-grid" x1="0" x2="100" y1="50" y2="50" vector-effect="non-scaling-stroke" />
+        <% chart.columns.each_index do |i| %>
+          <% chart.stack(i).each do |rect| %>
+            <rect class="tone-<%= rect[:tone] %>" x="<%= rect[:x] %>" y="<%= rect[:y] %>" width="<%= rect[:width] %>" height="<%= rect[:height] %>"><title><%= chart.columns[i].label %></title></rect>
+          <% end %>
+        <% end %>
+      </svg>
+      <span class="chart-ymax num" aria-hidden="true"><%= chart.max %></span>
+    </div>
+    <div class="chart-xaxis" aria-hidden="true">
+      <% chart.x_labels.each do |index, text| %>
+        <span style="left: <%= chart.x_percent(index).round(2) %>%"><%= text %></span>
+      <% end %>
+    </div>
+    <% if chart.legend.any? %>
+      <figcaption class="chart-legend">
+        <% chart.legend.each do |name, tone| %><span><i class="swatch tone-<%= tone %>"></i><%= name %></span><% end %>
+      </figcaption>
+    <% end %>
+  </figure>
+<% end %>

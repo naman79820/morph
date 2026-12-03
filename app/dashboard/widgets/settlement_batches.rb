@@ -1,0 +1,19 @@
+module Widgets
+  # Per-merchant settlements for the latest batch, held ones first.
+  class SettlementBatches < Base
+    declare id: "settlement_batches", title: "Settlements by merchant", stage: :summary,
+            serves: { report: 1.0, resolve: 0.5, compare: 0.6, monitor: 0.3, investigate: 0.1 },
+            entities: %i[merchants], reads: %i[settlements merchants],
+            sizes: { compact: [ 3, 1 ], standard: [ 8, 2 ], expanded: [ 12, 3 ] }
+
+    private
+
+    def load(ctx)
+      business_date = ctx.day - 1
+      scope = Settlement.where(business_date: business_date).includes(:merchant)
+      scope = scope.where(merchant: Merchant.where(code: ctx.entities[:merchants])) if ctx.entities[:merchants].present?
+      rows = scope.to_a.sort_by { |s| [ s.held? ? 0 : 1, -s.net_paise ] }
+      { rows: rows, business_date: business_date, held: rows.count(&:held?) }
+    end
+  end
+end

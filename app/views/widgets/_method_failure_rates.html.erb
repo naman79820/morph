@@ -1,0 +1,11 @@
+<p class="summary">Highest: <strong><%= peak_method == "upi" ? "UPI" : peak_method.to_s.humanize %></strong> at <strong class="num"><%= pct(peak_rate) %></strong><% if peak_at %>, <span class="num"><%= clock(peak_at) %></span><% end %></p>
+<div class="w-detail chart-fill">
+  <%= render Charts::Line.new(label: "Failure rate per 30 minutes by payment method",
+        series: [
+          { name: "UPI", values: series["upi"], tone: :accent },
+          { name: "Cards", values: series["card"], tone: :ink },
+          { name: "Netbanking", values: series["netbanking"], tone: :muted, dashed: true }
+        ],
+        x_labels: series["upi"].each_index.select { |i| i.positive? && (i % 6).zero? }.to_h { |i| [ i, clock(context.bucket_start(i, bucket)) ] },
+        y_format: ->(v) { "#{v.round}%" }) %>
+</div>

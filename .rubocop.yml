@@ -1,0 +1,31 @@
+# Omakase Ruby styling for Rails, plus RSpec cops for the spec suite.
+inherit_gem: { rubocop-rails-omakase: rubocop.yml }
+
+plugins:
+  - rubocop-rspec
+
+AllCops:
+  NewCops: enable
+  Exclude:
+    - "db/schema.rb"
+    - "db/*_schema.rb"
+    - "bin/**/*"
+    - "node_modules/**/*"
+    - "vendor/**/*"
+    - "tmp/**/*"
+
+# Specs here read as small stories about the data; a few of them check
+# several related facts at once on purpose.
+RSpec/MultipleExpectations:
+  Max: 5
+RSpec/ExampleLength:
+  Max: 15
+RSpec/DescribeClass:
+  Exclude:
+    - "spec/requests/**/*"
+    - "spec/system/**/*"
+    - "spec/models/incident_spec.rb"
+    - "spec/models/validations_spec.rb"
+    - "spec/dashboard/charts/charts_spec.rb"
+RSpec/MultipleMemoizedHelpers:
+  Max: 6

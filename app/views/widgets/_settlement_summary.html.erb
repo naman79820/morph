@@ -1,0 +1,10 @@
+<p class="summary">Net <strong class="num"><%= inr(net, compact: true) %></strong> for <%= business_date.strftime("%-d %b") %><% if held_net.positive? %>; <strong class="text-warn num"><%= inr(held_net, compact: true) %></strong> held<% end %></p>
+<dl class="kv w-detail">
+  <div><dt>Gross</dt><dd class="num"><%= inr(gross) %></dd></div>
+  <div><dt>Fees</dt><dd class="num">−<%= inr(fees) %></dd></div>
+  <div><dt>Refunds</dt><dd class="num">−<%= inr(refunds) %></dd></div>
+  <div><dt>Net</dt><dd class="num"><strong><%= inr(net) %></strong></dd></div>
+  <div><dt>Settled</dt><dd class="num"><%= by_status["settled"].to_i %> merchants</dd></div>
+  <div><dt>Held</dt><dd class="num"><%= by_status["held"].to_i %> merchants</dd></div>
+  <div class="col-wide"><dt>Today so far</dt><dd class="num"><%= inr(today_gross, compact: true) %> gross</dd></div>
+</dl>

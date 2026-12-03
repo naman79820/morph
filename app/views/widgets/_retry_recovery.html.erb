@@ -1,0 +1,14 @@
+<% recovered_pct = failed.zero? ? nil : 100.0 * recovered / failed %>
+<div class="kpi">
+  <div class="kpi-main">
+    <p class="metric num"><%= pct(recovered_pct, digits: 0) %></p>
+    <p class="kpi-line note"><span class="num"><%= count(recovered) %></span> of <span class="num"><%= count(failed) %></span> failed payments recovered on retry</p>
+  </div>
+</div>
+<div class="w-detail">
+  <%= render Charts::Bars.new(label: "Recovered on retry, by method",
+        items: by_method.map { |m| { label: m[:method] == "upi" ? "UPI" : m[:method].humanize, value: m[:recovered],
+                                     display: "#{m[:recovered]} / #{m[:failed]}", tone: :accent } },
+        max: by_method.map { |m| m[:failed] }.max) %>
+  <p class="note">Retried by the customer: <span class="num"><%= count(retried) %></span></p>
+</div>

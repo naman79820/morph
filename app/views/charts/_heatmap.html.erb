@@ -1,0 +1,17 @@
+<figure class="chart-heatmap" aria-label="<%= chart.label %>" style="--heat-cols: <%= chart.columns %>">
+  <% chart.rows.each do |row| %>
+    <span class="heat-label"><%= row.label %></span>
+    <svg viewBox="0 0 <%= chart.columns %> 1" preserveAspectRatio="none" role="img" aria-label="<%= row.label %>">
+      <% row.cells.each_with_index do |cell, i| %>
+        <% next if cell.value.nil? %>
+        <rect class="tone-<%= chart.tone %>" x="<%= i + 0.06 %>" y="0.06" width="0.88" height="0.88" fill-opacity="<%= chart.opacity(cell.value) %>"><title><%= cell.title %></title></rect>
+      <% end %>
+    </svg>
+  <% end %>
+  <span></span>
+  <div class="chart-xaxis" aria-hidden="true">
+    <% chart.column_labels.each do |index, text| %>
+      <span style="left: <%= chart.column_percent(index).round(2) %>%"><%= text %></span>
+    <% end %>
+  </div>
+</figure>

@@ -1,0 +1,7 @@
+<% top = rows.first %>
+<p class="summary"><% if top %><strong><%= top[:merchant].name %></strong> leads with <strong class="num"><%= inr(top[:gmv], compact: true) %></strong><% end %><span class="note"> · <%= merchant_count %> merchants paid today</span></p>
+<div class="w-detail">
+  <%= render Charts::Bars.new(label: "Successful payment value by merchant today",
+        items: rows.map { |r| { label: r[:merchant].name, value: r[:gmv], display: inr(r[:gmv], compact: true),
+                                tone: :accent, note: pct(r[:rate]) } }) %>
+</div>

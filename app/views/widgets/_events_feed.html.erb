@@ -1,0 +1,12 @@
+<p class="summary"><strong class="num"><%= today_count %></strong> events today</p>
+<ol class="feed w-detail">
+  <% events.each do |event| %>
+    <li class="feed-item">
+      <span class="feed-time num"><%= stamp(event.occurred_at, day: context.day) %></span>
+      <div class="feed-text">
+        <p class="feed-title"><span class="kind" data-kind="<%= event.kind %>"><%= event.kind.humanize %></span> <%= event.title %></p>
+        <p class="note"><%= event.source %><% if event.body.present? %><span class="col-opt"> · <%= event.body %></span><% end %></p>
+      </div>
+    </li>
+  <% end %>
+</ol>

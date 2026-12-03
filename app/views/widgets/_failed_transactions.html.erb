@@ -1,0 +1,31 @@
+<p class="summary"><strong class="num"><%= count(total) %></strong> failed today, <strong class="num"><%= count(bank_side) %></strong> on the bank side</p>
+<div class="table-scroll w-detail">
+  <table class="data">
+    <thead>
+      <tr>
+        <th scope="col" class="num">Time</th>
+        <th scope="col" class="col-wide">Reference</th>
+        <th scope="col" class="col-opt">Merchant</th>
+        <th scope="col">Bank</th>
+        <th scope="col" class="col-opt">Method</th>
+        <th scope="col">Reason</th>
+        <th scope="col" class="num col-opt">Amount</th>
+        <th scope="col" class="num col-wide">Latency</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% rows.each do |t| %>
+        <tr>
+          <td class="num"><%= clock(t.occurred_at) %></td>
+          <td class="col-wide mono"><%= t.reference %></td>
+          <td class="col-opt"><%= t.merchant.name %></td>
+          <td><%= t.bank.short_name %></td>
+          <td class="col-opt"><%= t.payment_method == "upi" ? "UPI" : t.payment_method.humanize %></td>
+          <td><span class="reason" data-category="<%= t.failure_reason.category %>"><%= t.failure_reason.label %></span></td>
+          <td class="num col-opt"><%= inr(t.amount_paise) %></td>
+          <td class="num col-wide"><%= latency(t.latency_ms) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>

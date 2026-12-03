@@ -1,0 +1,12 @@
+<p class="summary"><strong class="num"><%= open_count %></strong> open<% if critical_open > 0 %>, <strong class="text-danger num"><%= critical_open %> critical</strong><% end %></p>
+<ul class="feed w-detail">
+  <% alerts.each do |alert| %>
+    <li class="feed-item">
+      <span class="pill" data-tone="<%= { 'critical' => 'danger', 'warning' => 'warn', 'info' => 'muted' }[alert.severity] %>"><%= alert.severity %></span>
+      <div class="feed-text">
+        <p class="feed-title"><%= alert.title %></p>
+        <p class="note num"><%= stamp(alert.triggered_at, day: context.day) %> · <%= alert.status %><span class="col-opt"> · observed <%= figure(alert.observed) %> vs <%= figure(alert.threshold) %></span></p>
+      </div>
+    </li>
+  <% end %>
+</ul>

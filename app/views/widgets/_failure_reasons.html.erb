@@ -1,0 +1,7 @@
+<% top = rows.first %>
+<p class="summary"><% if top %><strong><%= top[:label] %></strong>: <span class="num"><%= top[:count] %></span> of <span class="num"><%= total %></span><% else %>No failures today<% end %></p>
+<div class="w-detail">
+  <%= render Charts::Bars.new(label: "Failed payments by reason today",
+        items: rows.first(8).map { |r| { label: r[:label], value: r[:count], tone: r[:category] == "bank" ? :danger : :muted,
+                                         note: r[:category] } }) %>
+</div>

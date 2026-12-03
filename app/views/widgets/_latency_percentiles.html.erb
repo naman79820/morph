@@ -1,0 +1,10 @@
+<p class="summary">Median <strong class="num"><%= latency(day_p50) %></strong><% if peak_at %>; p95 peaked at <strong class="num"><%= latency(peak_p95) %></strong>, <span class="num"><%= clock(peak_at) %></span><% end %></p>
+<div class="w-detail chart-fill">
+  <%= render Charts::Line.new(label: "Payment latency p50 and p95 per 30 minutes, seconds",
+        series: [
+          { name: "p95", values: p95.map { |v| v && v / 1000.0 }, tone: :accent },
+          { name: "p50", values: p50.map { |v| v && v / 1000.0 }, tone: :muted }
+        ],
+        x_labels: p95.each_index.select { |i| i.positive? && (i % 6).zero? }.to_h { |i| [ i, clock(context.bucket_start(i, bucket)) ] },
+        y_format: ->(v) { "#{v.round} s" }) %>
+</div>
