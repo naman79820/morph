@@ -10,6 +10,7 @@ class Visitor < ApplicationRecord
   # Uniqueness is enforced by the database index, which lets
   # create_or_find_by! cope with two first requests arriving together.
   validates :token, presence: true
+  validates :profile, inclusion: { in: LayoutPlanner::PROFILES.map(&:to_s) }
 
   # What the layout planner needs for one task type:
   # { weights: { widget_id => Float }, pinned: [widget_id], dismissed: [widget_id] }

@@ -10,7 +10,7 @@ operator is trying to do. Built for SNH'26, web track, problem SNH-WD-02
 > organisation. The app shows a "Synthetic demo data" label and the pinned
 > demo day on every page.
 
-**Status: work in progress (Task 5 of 7).** This build has the data model, the
+**Status: work in progress (Task 6 of 7).** This build has the data model, the
 seeded dataset with a planted incident, the dashboard of 20 widgets, the
 layout planner (`docs/planner.md`), the morph, and the intent engine
 (`docs/intent-engine.md`): type a goal in the command bar (Ctrl+K) and the
@@ -20,7 +20,24 @@ tier is used only for goals the rules are unsure about, and only if a key is
 set; the app works fully without one. Morph also learns from each anonymous
 visitor (`docs/feedback.md`): pinning, dismissing and reading widgets changes
 the layout the same goal gives next time, and the "Why this layout" inspector
-shows every widget's score and reason. The full README (problem, users, solution,
+shows every widget's score and reason. An alert or the visitor's recent
+activity can suggest a goal nobody typed; on a phone a goal becomes one step
+at a time; and five accessibility profiles change the plan as well as the
+styling (`docs/accessibility.md`).
+
+### Accessibility: what was tested
+
+- Automated axe-core checks on the dashboard, the flagship workspace and the
+  inspector, in each of five profiles and both themes (30 checks), reporting
+  no violations.
+- The flagship flow completed with the keyboard alone in an automated browser
+  test, with every control reachable by Tab and a visible focus ring.
+- Not tested: screen readers, magnifiers or other assistive technology, and
+  no testing with people who use them. Automated checks find only some
+  accessibility problems.
+
+This project does not claim conformance to WCAG or any other accessibility
+standard. The full README (problem, users, solution,
 architecture, impact) is written in Task 7.
 
 ## Run it
@@ -46,6 +63,7 @@ bin/rubocop               # lint
 | Tailwind CSS 4, esbuild | CSS and JS bundling | MIT |
 | Inter (via `@fontsource-variable/inter`) | Typeface, self-hosted in `app/assets/fonts` | SIL OFL 1.1 |
 | RSpec, Capybara, Selenium, WebMock, RuboCop | Tests and linting | MIT |
+| axe-core (via `axe-core-rspec`, `axe-core-capybara`) | Automated accessibility checks in the test suite | MPL 2.0 |
 | Groq API, model `openai/gpt-oss-20b` | Optional second tier of the intent engine: reads goals the rules are unsure about | Groq terms; model Apache 2.0 |
 
 No chart library is used; the four chart types are server-rendered SVG written

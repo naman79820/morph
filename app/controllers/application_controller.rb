@@ -32,6 +32,12 @@ class ApplicationController < ActionController::Base
       dismissed: { task_type => stored[:dismissed] } }
   end
 
+  # The accessibility profile this visitor chose, or the default.
+  def visitor_profile
+    (current_visitor&.profile || "default").to_sym
+  end
+  helper_method :visitor_profile
+
   # What the page and POST /morph say about how a goal was understood.
   def engine_json(resolution, provider)
     {

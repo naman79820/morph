@@ -20,8 +20,19 @@ import { Controller } from "@hotwired/stimulus"
 // server, which stores it per visitor and uses it in every later plan. The
 // inspector drawer ("Why this layout") shows the plan's own numbers.
 
-const PHONE = window.matchMedia("(max-width: 640px)")
-const TABLET = window.matchMedia("(max-width: 1100px)")
+// Viewport classes go by the width the grid really has, not the window's:
+// with the inspector docked beside it, a wide window still gets the
+// 6-column plan. The same numbers are in the stylesheet (@container page).
+const PHONE_MAX = 640
+const TABLET_MAX = 1100
+// The inspector docks beside the layout only on windows wider than this.
+const DOCK_INSPECTOR_ABOVE = 1100
+// An alert never moves the page under the user's hands: wait for this
+// long without typing, clicking or scrolling.
+const ALERT_PAUSE_MS = 3000
+// Profiles in which an alert must ask before changing the layout.
+const ASK_FIRST_PROFILES = ["simplified", "reduced_motion"]
+const TASK_ACTIVITY = { investigate: "investigating a problem", report: "preparing a report", resolve: "fixing something or handling refunds", compare: "comparing things", monitor: "keeping watch" }
 const FRAME_TIMEOUT_MS = 5000
 const PENDING_AFTER_MS = 250 // rules answer faster than this; a model call does not
 const RECENT_KEY = "morph.recentGoals"
@@ -47,9 +58,12 @@ const ENTITY_TOKENS = [
 export default class extends Controller {
   static targets = ["bar", "return", "form", "input", "pending", "message", "goals", "active", "understanding",
                     "stepper", "grid", "dock", "dockList", "dockCount", "status", "inspector", "inspectorBody",
+                    "pager", "pagerText", "pagerBar", "previous", "next",
+                    "alertBanner", "alertText", "alertNow", "alertLater", "alertUndo", "alertClose",
+                    "suggestion", "suggestionText",
                     "headingTemplate", "stepTemplate", "chipTemplate"]
   static values = { goal: String, plan: Object, engine: Object, contextKey: String, options: Object,
-                    url: String, widgetUrl: String, feedbackUrl: String, dwellUrl: String }
+                    url: String, widgetUrl: String, feedbackUrl: String, dwellUrl: String, alertUrl: String }
 
   connect() {
     this.goal = this.goalValue || null // the goal text behind the layout on screen, or null on the dashboard
@@ -58,6 +72,9 @@ export default class extends Controller {
     this.previousPlan = null           // the plan before this one, for "what changed"
     this.ticket = 0                    // increases with every morph; a stale response is dropped
     this.recentIndex = -1              // position while stepping through recent goals
+    this.currentStep = this.plan.steps[0]?.key // the step on screen in a stepped flow
+    this.viewportClass = this.viewport()
+    this.declinedSuggestions = new Set() // task types the user said no to
 
     this.listeners = [
       // Turbo Drive is switched off (see application.js), so the history
@@ -66,8 +83,9 @@ export default class extends Controller {
       [document, "keydown", (event) => this.onKeydown(event)],
       [window, "scroll", () => this.markCurrentStep(), { passive: true }],
       [window, "resize", () => this.measureBars()],
-      [PHONE, "change", () => this.viewportChanged()],
-      [TABLET, "change", () => this.viewportChanged()],
+      [window, "morph:profile", () => this.profileChanged()],
+      [document, "keydown", () => this.noteActivity(), { passive: true }],
+      [document, "input", () => this.noteActivity(), { passive: true }],
       // Dwell time: note activity, and report before the page goes away.
       [document, "pointermove", () => this.noteActivity(), { passive: true }],
       [document, "pointerdown", () => this.noteActivity(), { passive: true }],
@@ -77,6 +95,13 @@ export default class extends Controller {
     ]
     this.listeners.forEach(([target, type, handler, options]) => target.addEventListener(type, handler, options))
     this.startDwellTracking()
+    // Re-plan when the space for the grid crosses a breakpoint (the window
+    // was resized, or the inspector was docked or closed).
+    this.sizeObserver = new ResizeObserver(() => {
+      if (this.viewport() !== this.viewportClass) this.viewportChanged()
+    })
+    this.sizeObserver.observe(this.gridTarget)
+    document.documentElement.dataset.motion = this.plan.motion
 
     this.rememberViewport()
     this.renderUnderstanding()
@@ -88,6 +113,8 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this.sizeObserver?.disconnect()
+    clearInterval(this.alertTimer)
     this.flushDwell()
     clearInterval(this.dwellTimer)
     this.dwellObserver?.disconnect()
@@ -102,7 +129,7 @@ export default class extends Controller {
     const goal = this.inputTarget.value.trim()
     if (!goal) return
     this.rememberGoal(goal)
-    this.morph({ goal })
+    this.morph({ goal }, { focus: () => this.focusFirstStep() })
   }
 
   // A suggested goal. It is a real link, so it still works without
@@ -113,7 +140,7 @@ export default class extends Controller {
     const goal = event.params.goal
     this.inputTarget.value = goal
     this.rememberGoal(goal)
-    this.morph({ goal }, { focus: () => this.inputTarget.focus({ preventScroll: true }) })
+    this.morph({ goal }, { focus: () => this.focusFirstStep() })
   }
 
   // Up and Down in the command bar step through recent goals.
@@ -158,8 +185,10 @@ export default class extends Controller {
   async giveFeedback(action, widgetId, focus) {
     const task = this.taskType()
     if (!task) return
-    const stored = await this.send(this.feedbackUrlValue, "POST", { feedback_action: action, task_type: task, widget_id: widgetId, goal: this.goal })
-    if (stored) this.morph({ intent: this.plan.intent }, { push: false, focus })
+    const stored = await this.sendJson(this.feedbackUrlValue, "POST", { feedback_action: action, task_type: task, widget_id: widgetId, goal: this.goal })
+    if (!stored.ok) return
+    await this.morph({ intent: this.plan.intent }, { push: false, focus })
+    if (stored.data?.suggestion) this.offerSuggestion(stored.data.suggestion.task_type)
   }
 
   // "Reset what Morph has learned": asks first, then forgets everything
@@ -175,13 +204,130 @@ export default class extends Controller {
 
   // ---- The inspector: "Why this layout" ---------------------------------------------
 
+  // On a wide window the inspector docks beside the layout and stays open
+  // while you work, so pinning or dismissing a widget updates its scores
+  // live. The layout is re-planned for the space left (the size observer
+  // sees the grid shrink). On narrower windows it is a modal drawer.
   openInspector() {
     this.renderInspector()
-    if (!this.inspectorTarget.open) this.inspectorTarget.showModal()
+    if (this.inspectorTarget.open) return
+    if (window.innerWidth > DOCK_INSPECTOR_ABOVE) {
+      this.element.dataset.inspector = "docked"
+      this.inspectorTarget.show()
+    } else {
+      this.inspectorTarget.showModal()
+    }
   }
 
   closeInspector() {
+    delete this.element.dataset.inspector
     this.inspectorTarget.close()
+  }
+
+  toggleInspector() {
+    if (this.inspectorTarget.open) this.closeInspector()
+    else this.openInspector()
+  }
+
+  // ---- Alerts: a morph the user did not ask for ---------------------------------------
+
+  // The "Simulate alert" button. The alert is announced at once; the
+  // layout changes only when the user pauses, or says so. In profiles that
+  // ask first it never changes by itself.
+  async simulateAlert() {
+    const response = await this.sendJson(this.alertUrlValue, "POST")
+    if (!response.ok || !response.data?.intent) return
+    this.pendingAlert = response.data
+    this.undoRequest = null
+    const asks = ASK_FIRST_PROFILES.includes(document.documentElement.dataset.profile)
+    this.alertTextTarget.textContent = asks
+      ? `${response.data.alert.title}. Switch to an investigation layout?`
+      : `${response.data.alert.title}. The layout will switch to an investigation when you pause.`
+    this.showAlertButtons({ now: true, later: true })
+    this.alertBannerTarget.hidden = false
+    this.measureBars()
+    clearInterval(this.alertTimer)
+    if (!asks) this.alertTimer = setInterval(() => { if (this.userPaused()) this.acceptAlert() }, 250)
+  }
+
+  // True when the user is not typing and has not acted for a few seconds.
+  userPaused() {
+    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName) &&
+                   Date.now() - this.lastActivity < ALERT_PAUSE_MS
+    return !typing && Date.now() - this.lastActivity >= ALERT_PAUSE_MS
+  }
+
+  acceptAlert() {
+    clearInterval(this.alertTimer)
+    if (!this.pendingAlert) return
+    const alert = this.pendingAlert
+    this.pendingAlert = null
+    // What to go back to: the goal that was on screen, or the dashboard.
+    this.undoRequest = this.plan.intent ? { intent: this.plan.intent, engine: this.engine, goal: this.goal } : null
+    this.undoAvailable = true
+    this.alertTextTarget.textContent = `${alert.alert.title}. The layout changed to investigate it.`
+    this.showAlertButtons({ undo: true, close: true })
+    this.morph({ intent: alert.intent, goal: alert.intent.goal_text, relabel: true }, {
+      push: false, focus: () => this.alertUndoTarget.focus({ preventScroll: true }),
+    })
+  }
+
+  declineAlert() {
+    clearInterval(this.alertTimer)
+    this.pendingAlert = null
+    this.closeAlert()
+  }
+
+  // Undo: back to exactly the layout that was there before the alert.
+  undoAlert() {
+    if (!this.undoAvailable) return
+    this.undoAvailable = false
+    const back = this.undoRequest
+    this.closeAlert()
+    if (back) {
+      this.inputTarget.value = back.goal || ""
+      this.morph({ intent: back.intent, goal: back.goal, keepEngine: back.engine }, { push: false, focus: () => this.inputTarget.focus({ preventScroll: true }) })
+    } else {
+      this.morph(null, { push: false, focus: () => this.inputTarget.focus({ preventScroll: true }) })
+    }
+  }
+
+  closeAlert() {
+    this.alertBannerTarget.hidden = true
+    this.measureBars()
+  }
+
+  showAlertButtons({ now = false, later = false, undo = false, close = false }) {
+    this.alertNowTarget.hidden = !now
+    this.alertLaterTarget.hidden = !later
+    this.alertUndoTarget.hidden = !undo
+    this.alertCloseTarget.hidden = !close
+  }
+
+  // ---- A suggestion from recent activity -------------------------------------------------
+
+  // The server noticed that recent actions point at another task. Offer
+  // it; never switch without being asked.
+  offerSuggestion(task) {
+    if (!this.plan.intent || task === this.plan.intent.task_type || this.declinedSuggestions.has(task)) return
+    this.suggestedTask = task
+    const names = ["banks", "merchants"].flatMap((kind) => (this.plan.intent.entities[kind] || []).map((code) => this.optionLabel(kind, code)))
+    const about = names.length > 0 ? ` at ${names.join(" and ")}` : ""
+    this.suggestionTextTarget.textContent = `It looks like you are ${TASK_ACTIVITY[task]}${about}. Switch to a layout for that?`
+    this.suggestionTarget.hidden = false
+    this.measureBars()
+  }
+
+  acceptSuggestion() {
+    const intent = { ...this.plan.intent, task_type: this.suggestedTask, source: "inferred", confidence: 0.6 }
+    this.suggestionTarget.hidden = true
+    this.morph({ intent, relabel: true }, { push: false, focus: () => this.focusFirstStep() })
+  }
+
+  declineSuggestion() {
+    this.declinedSuggestions.add(this.suggestedTask)
+    this.suggestionTarget.hidden = true
+    this.measureBars()
   }
 
   // A token was changed: rebuild the intent from the tokens and re-plan.
@@ -212,12 +358,65 @@ export default class extends Controller {
 
   // A step in the step navigation: scroll to its heading and focus it.
   goToStep(event) {
-    const heading = this.gridTarget.querySelector(`#step-${event.params.step}`)
+    this.moveToStep(event.params.step)
+  }
+
+  nextStep() {
+    this.moveToStep(this.neighbourStep(1))
+  }
+
+  previousStep() {
+    this.moveToStep(this.neighbourStep(-1))
+  }
+
+  // The step before or after the current one, or undefined at either end.
+  neighbourStep(offset) {
+    const keys = this.plan.steps.map((step) => step.key)
+    return keys[keys.indexOf(this.currentStep) + offset]
+  }
+
+  // Brings a step to the user: in a stepped flow it replaces the step on
+  // screen, otherwise the page scrolls to it. Focus moves to its heading.
+  moveToStep(key) {
+    if (!key || !this.plan.intent) return
+    if (this.plan.flow === "stepped") {
+      this.showStep(key)
+      window.scrollTo(0, 0)
+    }
+    const heading = this.gridTarget.querySelector(`#step-${key}`)
     if (!heading) return
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    heading.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" })
+    if (this.plan.flow !== "stepped") {
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches || this.plan.motion === "none"
+      heading.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" })
+      // While the page is still scrolling there, the scroll tracker must
+      // not move "the current step" back to wherever the page has got to.
+      this.ignoreScrollUntil = Date.now() + 1000
+    }
     heading.focus({ preventScroll: true })
-    this.setCurrentStep(event.params.step)
+    this.setCurrentStep(key)
+    this.announceText(`Step ${this.plan.steps.findIndex((step) => step.key === key) + 1} of ${this.plan.steps.length}: ${heading.querySelector(".step-title").textContent}.`)
+  }
+
+  // In a stepped flow: put one step on screen and take the rest off.
+  // The plan numbered each step's rows from 1 for exactly this.
+  showStep(key) {
+    this.currentStep = key
+    const step = this.plan.steps.find((candidate) => candidate.key === key)
+    this.gridTarget.querySelectorAll(".step-heading, .widget").forEach((element) => {
+      element.toggleAttribute("data-off-step", element.dataset.step !== key && !element.hidden)
+    })
+    this.gridTarget.style.gridTemplateRows = this.rowsTemplate(step.rows, [1])
+    const number = this.plan.steps.indexOf(step) + 1
+    this.pagerTextTarget.textContent = `Step ${number} of ${this.plan.steps.length}`
+    this.pagerBarTarget.max = this.plan.steps.length
+    this.pagerBarTarget.value = number
+    this.previousTarget.disabled = number === 1
+    this.nextTarget.disabled = number === this.plan.steps.length
+    this.setCurrentStep(key)
+  }
+
+  focusFirstStep() {
+    this.gridTarget.querySelector(".step-heading:not([data-off-step])")?.focus({ preventScroll: true })
   }
 
   onKeydown(event) {
@@ -229,10 +428,19 @@ export default class extends Controller {
     } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "i") {
       // Ctrl+I or Cmd+I opens (or closes) "Why this layout".
       event.preventDefault()
-      if (this.inspectorTarget.open) this.closeInspector()
-      else this.openInspector()
-    } else if (event.key === "Escape" && !event.defaultPrevented && this.goal && !this.inspectorTarget.open) {
-      this.returnToDashboard()
+      this.toggleInspector()
+    } else if ((event.ctrlKey || event.metaKey) && event.key === ".") {
+      // Ctrl+. and Ctrl+, step forward and back through the goal's steps.
+      event.preventDefault()
+      this.nextStep()
+    } else if ((event.ctrlKey || event.metaKey) && event.key === ",") {
+      event.preventDefault()
+      this.previousStep()
+    } else if (event.key === "Escape" && !event.defaultPrevented) {
+      // Escape closes the docked inspector if focus is in it; otherwise it
+      // leaves the goal. (A modal drawer handles Escape itself.)
+      if (this.inspectorTarget.open && this.inspectorTarget.contains(document.activeElement)) this.closeInspector()
+      else if (this.goal && !this.inspectorTarget.matches(":modal")) this.returnToDashboard()
     }
   }
 
@@ -246,9 +454,16 @@ export default class extends Controller {
   // Crossing a breakpoint: a workspace is re-planned for the new viewport.
   // The full dashboard needs no new plan; its CSS adapts by itself.
   viewportChanged() {
+    this.viewportClass = this.viewport()
     this.rememberViewport()
     this.measureBars()
-    if (this.goal) this.morph({ intent: this.plan.intent }, { push: false, animate: false })
+    if (this.plan.intent) this.morph({ intent: this.plan.intent }, { push: false, animate: false })
+  }
+
+  // The accessibility profile changed: it changes the plan, so plan again.
+  profileChanged() {
+    this.currentStep = null // a profile can reorder the steps: start again at the first
+    if (this.plan.intent) this.morph({ intent: this.plan.intent }, { push: false })
   }
 
   // ---- The morph ---------------------------------------------------------------
@@ -293,7 +508,8 @@ export default class extends Controller {
     // new run for dwell time; a re-plan of the same goal is not.
     if (request === null || request.goal) this.flushDwell({ newRun: true })
     // Re-planning an intent that was not edited keeps its "understood by" label.
-    if (request?.intent && !request.edited) answer.engine = this.engine
+    if (request?.keepEngine) answer.engine = request.keepEngine
+    else if (request?.intent && !request.edited && !request.relabel) answer.engine = this.engine
     if (push) this.pushHistory(goal)
     const update = () => {
       this.applyPlan(answer, goal)
@@ -320,7 +536,7 @@ export default class extends Controller {
 
   async fetchPlan(request) {
     // The full dashboard is always the desktop plan; CSS adapts it.
-    const body = { viewport: request ? this.viewport() : "desktop" }
+    const body = { viewport: request ? this.viewport() : "desktop", profile: document.documentElement.dataset.profile || "default" }
     if (request?.intent) {
       body.intent = request.intent
     } else if (request?.goal) {
@@ -352,9 +568,11 @@ export default class extends Controller {
     grid.dataset.goal = goal || ""
     grid.dataset.viewport = plan.viewport
     grid.dataset.density = plan.density
+    grid.dataset.flow = plan.flow
+    document.documentElement.dataset.motion = plan.motion
     if (workspace) {
       grid.style.setProperty("--columns", plan.columns)
-      grid.style.gridTemplateRows = this.templateRows(plan)
+      grid.style.gridTemplateRows = this.rowsTemplate(plan.rows, plan.steps.map((step) => step.row))
     } else {
       grid.style.removeProperty("--columns")
       grid.style.gridTemplateRows = ""
@@ -378,6 +596,15 @@ export default class extends Controller {
     })
     grid.querySelectorAll(".step-heading").forEach((heading) => heading.remove())
     this.reorder(grid, children)
+
+    // One step at a time, if the plan says so: stay on the step the user
+    // was reading when the same goal is re-planned, else start at the first.
+    const stepped = workspace && plan.flow === "stepped"
+    const keys = plan.steps.map((step) => step.key)
+    if (goalChanged || !keys.includes(this.currentStep)) this.currentStep = keys[0]
+    this.pagerTarget.hidden = !stepped
+    if (stepped) this.showStep(this.currentStep)
+    else grid.querySelectorAll("[data-off-step]").forEach((element) => element.removeAttribute("data-off-step"))
 
     this.renderStepper(workspace ? plan.steps : [])
     this.renderDock(plan.parked, widgets)
@@ -413,6 +640,11 @@ export default class extends Controller {
       widget.style.removeProperty("--row")
     }
     widget.style.viewTransitionName = `widget-${widget.dataset.widgetId}`
+    // Heading level: under a step heading in a workspace, directly under
+    // the page heading on the dashboard.
+    const title = widget.querySelector(".widget-title")
+    if (workspace) title?.removeAttribute("aria-level")
+    else title?.setAttribute("aria-level", "2")
     widget.querySelector(".widget-pin")?.setAttribute("aria-pressed", String(Boolean(placement.pinned)))
     this.showNote(widget, placement.feedback_note)
   }
@@ -447,9 +679,9 @@ export default class extends Controller {
 
   // Heading rows take their natural height; every other row is one unit.
   // Mirrors DashboardHelper#grid_style on the server.
-  templateRows(plan) {
-    const headingRows = new Set(plan.steps.map((step) => step.row))
-    return Array.from({ length: plan.rows }, (_, i) => (headingRows.has(i + 1) ? "auto" : "var(--row-h)")).join(" ")
+  rowsTemplate(count, headingRows) {
+    const headings = new Set(headingRows)
+    return Array.from({ length: count }, (_, i) => (headings.has(i + 1) ? "auto" : "var(--row-h)")).join(" ")
   }
 
   buildHeading(step, number) {
@@ -612,8 +844,9 @@ export default class extends Controller {
   // ---- Small helpers -------------------------------------------------------------
 
   viewport() {
-    if (PHONE.matches) return "phone"
-    return TABLET.matches ? "tablet" : "desktop"
+    const width = this.gridTarget.clientWidth
+    if (width <= PHONE_MAX) return "phone"
+    return width <= TABLET_MAX ? "tablet" : "desktop"
   }
 
   // The server reads this cookie to plan a reloaded goal for the right viewport.
@@ -627,7 +860,12 @@ export default class extends Controller {
 
   // Sends JSON to a write endpoint with the page's CSRF token. Returns
   // true on success; feedback failing must never break the page.
-  async send(url, method, body = null, { keepalive = false } = {}) {
+  async send(url, method, body = null, options = {}) {
+    return (await this.sendJson(url, method, body, options)).ok
+  }
+
+  // The same, also returning any JSON the server answered with.
+  async sendJson(url, method, body = null, { keepalive = false } = {}) {
     try {
       const response = await fetch(url, {
         method, keepalive,
@@ -637,9 +875,10 @@ export default class extends Controller {
         },
         body: body ? JSON.stringify(body) : null,
       })
-      return response.ok
+      const json = response.headers.get("Content-Type")?.includes("json") && response.status !== 204
+      return { ok: response.ok, data: json ? await response.json() : null }
     } catch (error) {
-      return false
+      return { ok: false, data: null }
     }
   }
 
@@ -688,6 +927,7 @@ export default class extends Controller {
 
   // Highlights the step whose heading was last scrolled past.
   markCurrentStep() {
+    if (this.plan.flow === "stepped" || Date.now() < (this.ignoreScrollUntil || 0)) return
     const headings = [...this.gridTarget.querySelectorAll(".step-heading")]
     if (headings.length === 0) return
     const line = this.barTarget.getBoundingClientRect().bottom + 32
@@ -696,6 +936,7 @@ export default class extends Controller {
   }
 
   setCurrentStep(key) {
+    this.currentStep = key
     this.stepperTarget.querySelectorAll("button").forEach((button) => {
       if (button.dataset.step === key) button.setAttribute("aria-current", "step")
       else button.removeAttribute("aria-current")
@@ -894,8 +1135,14 @@ export default class extends Controller {
 
   // Tells screen-reader users what just changed.
   announce(plan, goal) {
-    this.statusTarget.textContent = goal
-      ? `Layout changed for the goal: ${goal}. ${plan.steps.length} steps, ${plan.placements.length} widgets shown, ${plan.parked.length} in the dock.`
-      : "Back to the full dashboard."
+    if (!plan.intent) {
+      this.statusTarget.textContent = "Layout changed. The full dashboard, 20 widgets."
+      return
+    }
+    const steps = `${plan.steps.length} ${plan.steps.length === 1 ? "step" : "steps"}`
+    const shown = plan.flow === "stepped" ? ", one step at a time" : ""
+    const current = plan.steps.find((step) => step.key === this.currentStep) || plan.steps[0]
+    this.statusTarget.textContent =
+      `Layout changed. ${steps}, ${plan.placements.length} widgets${shown}. Step ${plan.steps.indexOf(current) + 1}: ${current.title}.`
   }
 }

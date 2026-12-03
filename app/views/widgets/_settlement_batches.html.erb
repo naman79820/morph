@@ -1,5 +1,5 @@
 <p class="summary"><strong class="num"><%= rows.size %></strong> payouts for <%= business_date.strftime("%-d %b") %><% if held > 0 %>, <strong class="text-warn num"><%= held %> held</strong><% end %></p>
-<div class="table-scroll w-detail">
+<div class="table-scroll w-detail" tabindex="0" role="group" aria-label="Settlements table, scrollable">
   <table class="data">
     <thead><tr><th scope="col">Merchant</th><th scope="col" class="num col-opt">Gross</th><th scope="col" class="num col-wide">Fees</th><th scope="col" class="num col-wide">Refunds</th><th scope="col" class="num">Net</th><th scope="col">Status</th><th scope="col" class="col-wide">UTR / reason</th></tr></thead>
     <tbody>

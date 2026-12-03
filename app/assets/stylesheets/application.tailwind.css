@@ -164,18 +164,28 @@
   }
   .widget[hidden] { display: none; }
   .widget:focus-visible { outline-offset: 0; }
-  @media (max-width: 1100px) {
+  /* The full dashboard adapts to the width the grid really has (a
+     container query, not a media query), so it also reflows when the
+     inspector is docked beside it. The morph controller uses the same
+     two numbers to pick the viewport class it asks a plan for. */
+  .grid-frame { container: page / inline-size; }
+  @container page (max-width: 1100px) {
     .dashboard-grid[data-mode="dashboard"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .dashboard-grid[data-mode="dashboard"] > .widget { grid-column: span 6; }
     .dashboard-grid[data-mode="dashboard"] > .widget[data-size="compact"] { grid-column: span 3; }
   }
-  @media (max-width: 640px) {
-    /* The header scrolls away on phones; only the bar stays stuck. */
-    .app-header { position: static; }
+  @container page (max-width: 640px) {
     .dashboard-grid[data-mode="dashboard"] { grid-template-columns: minmax(0, 1fr); }
     .dashboard-grid[data-mode="dashboard"] > .widget,
     .dashboard-grid[data-mode="dashboard"] > .widget[data-size="compact"] { grid-column: span 1; }
   }
+  @media (max-width: 640px) {
+    /* The header scrolls away on phones; only the bar stays stuck. */
+    .app-header { position: static; }
+  }
+  .dashboard-grid[data-density="spacious"] { --gap: 1.25rem; }
+  /* One step at a time: everything outside the current step is off screen. */
+  .dashboard-grid > [data-off-step] { display: none; }
 
   /* A step's heading has a grid row to itself. scroll-margin keeps it
      clear of the sticky header and bar when the stepper scrolls to it. */
@@ -214,8 +224,9 @@
   }
   .chip:hover { border-color: var(--accent); color: var(--accent); }
   /* The command bar: where goals are typed. Ctrl+K focuses it. */
-  .bar-row { @apply flex items-center gap-3; }
-  .command-bar { @apply flex min-w-0 flex-1 items-center gap-2; }
+  /* The row wraps on narrow screens, so the input keeps a usable width. */
+  .bar-row { @apply flex flex-wrap items-center gap-x-3 gap-y-2; }
+  .command-bar { @apply flex min-w-0 items-center gap-2; flex: 1 1 18rem; }
   .command-input {
     @apply min-w-0 flex-1 rounded px-3 py-1.5 text-sm;
     max-width: 44rem;
@@ -265,6 +276,32 @@
   .step-button:hover { border-color: var(--line); }
   .step-button[aria-current="step"] { background: var(--accent-soft); color: var(--ink); border-color: var(--accent); }
   .step-button[aria-current="step"] .step-number { background: var(--accent); color: var(--surface); }
+
+  /* Previous / progress / next, shown when the plan's flow is stepped. */
+  .pager { @apply flex w-full items-center gap-3; }
+  .pager[hidden] { display: none; }
+  .pager-progress { @apply flex min-w-0 flex-1 items-center gap-2 text-xs font-medium; }
+  .pager-progress progress { @apply h-1.5 min-w-0 flex-1; accent-color: var(--accent); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+  .btn-primary:hover:not(:disabled) { color: var(--surface); filter: brightness(1.1); }
+  .btn:disabled { opacity: 0.6; }
+
+  /* Notices in the bar: an alert that arrived, or a suggestion. */
+  .notice {
+    @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded px-3 py-2 text-sm;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+  }
+  .notice[hidden] { display: none; }
+  .notice-alert { border-color: var(--warn); background: var(--surface); }
+  .notice-text { @apply min-w-0 flex-1; }
+  .notice-actions { @apply flex flex-wrap gap-2; }
+  .notice-actions [hidden] { display: none; }
+
+  /* The accessibility profile selector in the header. */
+  .profile-picker { @apply inline-flex items-center gap-1.5 rounded py-0.5 pl-2 text-xs; border: 1px solid var(--line); }
+  .profile-label { @apply text-2xs font-semibold uppercase tracking-wide; color: var(--muted); }
+  .profile-picker select { @apply rounded-r py-0.5 pr-1 text-xs font-medium; background: var(--surface); color: var(--ink); border: 0; }
 
   /* ---- Dock: parked widgets ----------------------------------------------- */
   .dock {
@@ -339,6 +376,15 @@
     border-left: 1px solid var(--line);
   }
   .inspector:not([open]) { display: none; }
+  /* Docked (wide windows): a side panel beside the layout, not over it.
+     The page keeps working while it is open. */
+  .dashboard[data-inspector="docked"] { padding-right: calc(min(34rem, 100%) + 1rem); }
+  .dashboard[data-inspector="docked"] .inspector {
+    position: fixed;
+    inset: var(--header-h) 0 0 auto;
+    height: auto;
+    z-index: 20;
+  }
   .inspector::backdrop { background: rgb(0 0 0 / 0.35); }
   .inspector-head { @apply flex items-center justify-between gap-3 px-4 py-3; border-bottom: 1px solid var(--line); }
   .inspector-head h2 { @apply text-lg font-semibold; }
@@ -549,6 +595,48 @@
   height: 100%;
   object-fit: none;
   object-position: left top;
+}
+
+/* The plan can ask for no motion (the reduced-motion and simplified
+   profiles): boxes jump to their new place and cross-fade quickly. */
+:root[data-motion="none"]::view-transition-group(*) { animation: none; }
+:root[data-motion="none"]::view-transition-old(*),
+:root[data-motion="none"]::view-transition-new(*) { animation-duration: 120ms; }
+
+/* ==========================================================================
+   Accessibility profiles (data-profile on <html>, chosen in the header)
+   The layout plan changes with the profile on the server; these rules are
+   the interface side: text size, target size, focus ring and contrast.
+   All sizes are in rem, so a larger root font scales the whole interface,
+   grid rows included.
+   ========================================================================== */
+:root { --target: 1.5rem; --focus-w: 2px; }
+/* Larger targets make every widget's header taller, so these two profiles
+   also get a taller grid row; a one-row tile still fits its figure. */
+:root[data-profile="low_vision"] { font-size: 125%; --target: 2.75rem; --focus-w: 3px; --row-h: 9rem; }
+:root[data-profile="simplified"] { font-size: 112.5%; --target: 2.75rem; --focus-w: 3px; --row-h: 9rem; }
+:root[data-profile="keyboard_only"] { --target: 2rem; --focus-w: 3px; }
+
+:focus-visible { outline-width: var(--focus-w); }
+.btn, .chip, .dock-chip, .step-button, .widget-pin, .widget-dismiss, .command-input,
+.token select, .profile-picker select, .dock summary { min-height: var(--target); }
+.widget-dismiss, .widget-pin { min-width: var(--target); }
+
+/* Stronger text and borders: the low-vision profile, and anyone whose
+   system asks for more contrast, whatever profile they are in. */
+:root[data-profile="low_vision"] {
+  --muted: light-dark(#3a424d, #c3cad3);
+  --ink-2: light-dark(#1d232b, #dfe3e8);
+  --line: light-dark(#7b8591, #6d7886);
+  --faint: light-dark(#8e98a4, #6d7886);
+}
+@media (prefers-contrast: more) {
+  :root {
+    --muted: light-dark(#3a424d, #c3cad3);
+    --ink-2: light-dark(#1d232b, #dfe3e8);
+    --line: light-dark(#7b8591, #6d7886);
+    --faint: light-dark(#8e98a4, #6d7886);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

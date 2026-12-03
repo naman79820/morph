@@ -173,7 +173,8 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
     resize_window(390)
     expect(page).to have_css("#dashboard-grid[data-viewport='phone'][data-state='idle']")
     expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship, viewport: :phone)))
-    expect(page).to have_css("article.widget", count: 6, visible: :visible)
+    first_step = plan_for_goal(flagship, viewport: :phone).steps.first
+    expect(page).to have_css("article.widget", count: first_step.widget_ids.size, visible: :visible)
 
     resize_window(900)
     expect(page).to have_css("#dashboard-grid[data-viewport='tablet'][data-state='idle']")

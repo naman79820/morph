@@ -1,5 +1,5 @@
 <p class="summary"><strong class="num"><%= open_count %></strong> open<% if critical_open > 0 %>, <strong class="text-danger num"><%= critical_open %> critical</strong><% end %></p>
-<ul class="feed w-detail">
+<ul class="feed w-detail" tabindex="0" aria-label="Alerts, scrollable">
   <% alerts.each do |alert| %>
     <li class="feed-item">
       <span class="pill" data-tone="<%= { 'critical' => 'danger', 'warning' => 'warn', 'info' => 'muted' }[alert.severity] %>"><%= alert.severity %></span>

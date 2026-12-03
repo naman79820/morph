@@ -14,7 +14,8 @@ class IntentEngine
   # Which tier answered, as shown on screen.
   TIER_LABELS = {
     rules: "Rules", llm: "Language model", rules_low_confidence: "Rules, low confidence",
-    edited: "Edited by you", none: "Not understood"
+    edited: "Edited by you", inferred_alert: "Inferred from an alert",
+    inferred_activity: "Inferred from your recent activity", none: "Not understood"
   }.freeze
 
   # intent        IntentSpec, or nil when nothing was understood

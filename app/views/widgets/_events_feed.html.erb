@@ -1,5 +1,5 @@
 <p class="summary"><strong class="num"><%= today_count %></strong> events <%= context.period %></p>
-<ol class="feed w-detail">
+<ol class="feed w-detail" tabindex="0" aria-label="Events, newest first, scrollable">
   <% events.each do |event| %>
     <li class="feed-item">
       <span class="feed-time num"><%= stamp(event.occurred_at, day: context.day) %></span>

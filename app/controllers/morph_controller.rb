@@ -29,7 +29,8 @@ class MorphController < ApplicationController
     body = request.request_parameters
     errors = []
     viewport = choice(body["viewport"], LayoutPlanner::VIEWPORTS.keys, "viewport", errors)
-    profile = choice(body.fetch("profile", "default"), LayoutPlanner::PROFILES, "profile", errors)
+    # The visitor's stored accessibility profile, unless the request names one.
+    profile = choice(body.fetch("profile", visitor_profile.to_s), LayoutPlanner::PROFILES, "profile", errors)
     pinned = widget_ids(body["pinned"], "pinned", errors)
     dismissed = widget_ids(body["dismissed"], "dismissed", errors)
     errors << "goal must be text" unless body["goal"].nil? || body["goal"].is_a?(String)
@@ -71,9 +72,15 @@ class MorphController < ApplicationController
     intent = IntentSpec.from_h(raw)
     lookup = EntityLabels.lookup(intent.entities)
     errors.concat(lookup.errors)
-    edited = { tier: :edited, label: IntentEngine::TIER_LABELS[:edited], cached: false,
-               confidence: intent.confidence, message: nil, unrecognised: [] }
-    [ intent, lookup.labels, edited ]
+    # An intent the system inferred (from an alert, or from recent
+    # activity) is labelled as inferred; anything else was edited by hand.
+    tier = if intent.source != :inferred then :edited
+    elsif intent.goal_text.to_s.start_with?("Alert:") then :inferred_alert
+    else :inferred_activity
+    end
+    described = { tier: tier, label: IntentEngine::TIER_LABELS[tier], cached: false,
+                  confidence: intent.confidence, message: nil, unrecognised: [] }
+    [ intent, lookup.labels, described ]
   rescue IntentSpec::Invalid => e
     errors.concat(e.errors.map { |message| "intent: #{message}" })
     [ nil, {}, nil ]

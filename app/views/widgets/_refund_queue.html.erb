@@ -1,5 +1,5 @@
 <p class="summary"><strong class="num"><%= count %></strong> open, <strong class="num"><%= inr(amount, compact: true) %></strong><span class="note"> · <%= by_kind["auto_reversal"].to_i %> auto-reversals</span></p>
-<div class="table-scroll w-detail">
+<div class="table-scroll w-detail" tabindex="0" role="group" aria-label="Refund queue table, scrollable">
   <table class="data">
     <thead><tr><th scope="col">Merchant</th><th scope="col" class="num">Amount</th><th scope="col" class="col-opt">Type</th><th scope="col" class="col-wide">Bank</th><th scope="col" class="num">Age</th></tr></thead>
     <tbody>

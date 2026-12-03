@@ -13,10 +13,11 @@
          data-stage="<%= widget.declaration.stage %>"
          data-step="<%= placement&.step %>"
          <%= "hidden" if parked %>
+         <%= "data-off-step" if local_assigns[:off_step] %>
          style="<%= "--col: #{placement.col}; --row: #{placement.row}; " if explicit %>--cs: <%= cols %>; --rs: <%= rows %>; view-transition-name: <%= parked ? "none" : "widget-#{widget.id}" %>;"
          aria-labelledby="widget-<%= widget.id %>-title">
   <header class="widget-head">
-    <h3 class="widget-title" id="widget-<%= widget.id %>-title"><%= widget.title %></h3>
+    <h3 class="widget-title" id="widget-<%= widget.id %>-title" <%= %(aria-level="2").html_safe unless intent_mode %>><%= widget.title %></h3>
     <% note = placement&.feedback_note if intent_mode %>
     <span class="widget-note" title="<%= note %>" aria-label="<%= note %>" <%= "hidden" unless note %>><%= note.to_s.split(" because").first.to_s.split(" to make").first %></span>
     <button type="button" class="widget-pin" data-action="morph#togglePin" data-morph-widget-param="<%= widget.id %>"

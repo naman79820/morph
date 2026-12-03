@@ -61,6 +61,7 @@ RSpec.describe "Feedback and adaptation in the browser", type: :system do
     expect(measured_layout).not_to eq(original)
 
     click_button "Why this layout"
+    expect(page).to have_css("#dashboard-grid[data-viewport='tablet'][data-state='idle']") # the docked panel took the space
     dismiss_confirm { click_button "Reset what Morph has learned" }
     expect(WidgetFeedback.count).to eq(1) # declined: nothing forgotten
 
@@ -70,6 +71,7 @@ RSpec.describe "Feedback and adaptation in the browser", type: :system do
     expect(page).to have_css("#widget-failed_transactions", visible: :visible)
     wait_for_goal(flagship)
     click_button "Close"
+    expect(page).to have_css("#dashboard-grid[data-viewport='desktop'][data-state='idle']")
 
     expect(measured_layout).to eq(original)
     expect([ WidgetFeedback.count, Interaction.count ]).to eq([ 0, 0 ])

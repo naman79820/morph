@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-profile="<%= visitor_profile %>">
   <head>
     <title><%= content_for(:title) || "Morph" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -33,6 +33,16 @@
         <% if @demo_day %>
           <span class="demo-day num">Demo day: <%= @demo_day.strftime("%-d %b %Y") %>, synthetic data · to <%= format("%02d:00", Demo::CUTOFF_HOUR) %> IST</span>
         <% end %>
+        <label class="profile-picker" data-controller="profile" data-profile-url-value="<%= profile_path %>">
+          <span class="profile-label">Accessibility</span>
+          <select data-action="change->profile#choose" data-profile-target="select" aria-describedby="profile-hint">
+            <% { default: "Default", low_vision: "Low vision", keyboard_only: "Keyboard only",
+                 reduced_motion: "Reduced motion", simplified: "Simplified" }.each do |value, label| %>
+              <option value="<%= value %>" <%= "selected" if visitor_profile == value %>><%= label %></option>
+            <% end %>
+          </select>
+          <span class="sr-only" id="profile-hint">Changes the layout and controls to suit how you use the page.</span>
+        </label>
         <button type="button" class="btn btn-quiet" data-controller="theme" data-action="theme#toggle" data-theme-target="button" aria-pressed="false">
           Theme: <span data-theme-target="label">system</span>
         </button>

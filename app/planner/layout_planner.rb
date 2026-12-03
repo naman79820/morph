@@ -16,22 +16,51 @@
 #              first free gap reading left to right, top to bottom; then
 #              stretch widgets into any leftover gaps so every row is full
 #
+# The accessibility profile and the viewport adjust these moves (budget,
+# smallest size, density, which steps, and whether the goal is shown one
+# step at a time). The plan states the flow and the motion; the browser
+# only obeys.
+#
 # Feedback (pins, dismissals, learned weights) arrives as plain inputs. When
 # any is present the planner also works out the plan without it, and notes
 # on each widget whose place the feedback changed.
 #
 # docs/planner.md walks through a worked example.
 class LayoutPlanner
-  # Grid columns and how many widgets a goal workspace may show.
+  # Grid columns per viewport class.
   VIEWPORTS = {
-    desktop: { columns: 12, budget: 10 },
-    tablet: { columns: 6, budget: 8 },
-    phone: { columns: 1, budget: 6 }
+    desktop: { columns: 12 },
+    tablet: { columns: 6 },
+    phone: { columns: 1 }
   }.freeze
 
-  # Accepted and carried into the plan today. Task 6 defines what each
-  # profile changes (budget, sizes, density, step order).
-  PROFILES = %i[default low_vision keyboard_only reduced_motion simplified].freeze
+  # What each accessibility profile changes in the plan. A profile removes
+  # content only when fewer, larger things help that user: low vision and
+  # simplified do; keyboard-only and reduced motion keep the default plan
+  # and differ in the interface (and in the motion the plan asks for).
+  #
+  #   budget      how many widgets a goal workspace may show, per viewport
+  #   smallest    the smallest size variant a widget may be given
+  #   density     how much air the layout gets
+  #   stepped_on  viewports where the goal is shown one step at a time
+  #   motion      :move (widgets travel) or :none (a cross-fade at most)
+  #   answer_first  show only the task's own flow, without the context
+  #                 stage, and with the cause before the symptom
+  DEFAULT_RULES = {
+    budget: { desktop: 10, tablet: 8, phone: 6 }, smallest: :compact, density: :comfortable,
+    stepped_on: %i[phone], motion: :move, answer_first: false
+  }.freeze
+  PROFILE_RULES = {
+    default: DEFAULT_RULES,
+    keyboard_only: DEFAULT_RULES,
+    reduced_motion: DEFAULT_RULES.merge(motion: :none),
+    low_vision: DEFAULT_RULES.merge(budget: { desktop: 6, tablet: 5, phone: 4 }, smallest: :standard,
+                                    density: :spacious, stepped_on: %i[desktop tablet phone]),
+    simplified: DEFAULT_RULES.merge(budget: { desktop: 5, tablet: 4, phone: 3 }, smallest: :standard,
+                                    density: :spacious, stepped_on: %i[desktop tablet phone],
+                                    motion: :none, answer_first: true)
+  }.freeze
+  PROFILES = PROFILE_RULES.keys.freeze
 
   ENTITY_WEIGHT = 0.3        # how much naming a bank or merchant counts
   RELEVANCE_THRESHOLD = 0.5  # below this score a widget is parked
@@ -106,19 +135,23 @@ class LayoutPlanner
     candidates = registry.declarations.each_with_index.map { |declaration, position| score(declaration, position) }
     eligible, parked = candidates.partition { |c| park_reason(c).nil? }
     assign_steps(eligible)
+    eligible, left_out = eligible.partition { |c| !left_out?(c) }
     chosen, overflow = select(eligible)
     steps = group_into_steps(chosen)
     steps.each { |_, members| assign_sizes(members) }
-    placements, heading_rows, rows = pack(steps, headings: true, fill: true) { |c, lead| placed_reason(c, lead) }
-    parked_entries = (parked.map { |c| [ c, park_reason(c) ] } + overflow.map { |c| [ c, no_room_reason(c, chosen.size) ] })
+    placements, heading_rows, step_rows, rows = pack(steps, headings: true, fill: true, restart: stepped?) { |c, lead| placed_reason(c, lead) }
+    parked_entries = (parked.map { |c| [ c, park_reason(c) ] } + left_out.map { |c| [ c, left_out_reason(c) ] } +
+                      overflow.map { |c| [ c, no_room_reason(c, chosen.size) ] })
                      .sort_by { |c, _| c.rank }
                      .map { |c, reason| LayoutPlan::Parked.new(widget_id: c.id, score: c.score, reason: reason, parts: parts(c), feedback_note: nil) }
     placements, parked_entries = note_feedback(placements, parked_entries, candidates.index_by(&:id))
 
     LayoutPlan.new(
-      intent: intent, viewport: @viewport, profile: @profile, density: :comfortable, columns: columns, rows: rows,
+      intent: intent, viewport: @viewport, profile: @profile, density: rules[:density], columns: columns, rows: rows,
+      flow: stepped? ? :stepped : :scroll, motion: rules[:motion],
       steps: steps.map do |key, members|
-        LayoutPlan::Step.new(key: key, title: step_title(key, members), widget_ids: members.map(&:id), row: heading_rows[key])
+        LayoutPlan::Step.new(key: key, title: step_title(key, members), widget_ids: members.map(&:id),
+                             row: heading_rows[key], rows: step_rows[key])
       end,
       placements: placements,
       parked: parked_entries
@@ -130,7 +163,9 @@ class LayoutPlanner
   attr_reader :intent, :registry
 
   def columns = VIEWPORTS[@viewport][:columns]
-  def budget = VIEWPORTS[@viewport][:budget]
+  def rules = PROFILE_RULES.fetch(@profile)
+  def budget = rules[:budget].fetch(@viewport)
+  def stepped? = rules[:stepped_on].include?(@viewport)
   def task = intent.task_type
 
   # Picks this task type's entry out of a per-task-type input.
@@ -149,10 +184,11 @@ class LayoutPlanner
     end
     # No heading row and no stretching: this has to match what the browser's
     # own auto-placement does with the same spans.
-    placements, _, rows = pack({ dashboard: members }, headings: false, fill: false) { "Part of the full dashboard" }
+    placements, _, _, rows = pack({ dashboard: members }, headings: false, fill: false, restart: false) { "Part of the full dashboard" }
     LayoutPlan.new(
       intent: nil, viewport: @viewport, profile: @profile, density: :compact, columns: columns, rows: rows,
-      steps: [ LayoutPlan::Step.new(key: :dashboard, title: "Dashboard", widget_ids: members.map(&:id), row: nil) ],
+      flow: :scroll, motion: rules[:motion],
+      steps: [ LayoutPlan::Step.new(key: :dashboard, title: "Dashboard", widget_ids: members.map(&:id), row: nil, rows: rows) ],
       placements: placements,
       parked: []
     )
@@ -199,8 +235,28 @@ class LayoutPlanner
   # The stages for this task type, in order: its own flow if it has one,
   # then every other stage in the general order.
   def stage_order
-    listed = STAGE_ORDER.fetch(task, [])
-    listed + (GENERAL_ORDER - listed)
+    own_flow + (GENERAL_ORDER - own_flow)
+  end
+
+  # The task type's own flow. With answer_first (the simplified profile) it
+  # loses the context stage and leads with the cause: the answer, then the
+  # evidence, then what to do.
+  def own_flow
+    flow = STAGE_ORDER.fetch(task, [])
+    return flow unless rules[:answer_first]
+
+    flow = (flow.presence || GENERAL_ORDER) - [ :context ]
+    flow.include?(:cause) ? [ :cause ] + (flow - [ :cause ]) : flow
+  end
+
+  # With answer_first, a widget whose step is outside that short flow is
+  # left out (unless the visitor pinned it).
+  def left_out?(candidate)
+    rules[:answer_first] && !candidate.pinned && own_flow.exclude?(candidate.step)
+  end
+
+  def left_out_reason(candidate)
+    "#{candidate.declaration.purpose}. Left out to keep this view simple"
   end
 
   # Each widget joins the step named after its stage. Overview widgets (the
@@ -224,7 +280,7 @@ class LayoutPlanner
   def select(eligible)
     ranked = eligible.sort_by(&:rank)
     chosen = ranked.select(&:pinned)
-    step_leads = STAGE_ORDER.fetch(task, []).filter_map { |key| ranked.find { |c| c.step == key } }
+    step_leads = own_flow.filter_map { |key| ranked.find { |c| c.step == key } }
     (step_leads + ranked).each do |c|
       chosen << c if chosen.size < budget && !chosen.include?(c)
     end
@@ -252,7 +308,7 @@ class LayoutPlanner
     members.each_with_index do |c, index|
       c.size = if index.zero? then :expanded
       elsif c.score >= STANDARD_THRESHOLD then :standard
-      else :compact
+      else rules[:smallest] # compact, or standard for profiles that need larger things
       end
     end
   end
@@ -274,13 +330,18 @@ class LayoutPlanner
 
   # Places every widget on the grid, step by step down the page. With
   # headings, each step first takes one full-width row for its heading.
-  # Returns [placements, { step key => heading row }, rows used].
+  # With restart (a stepped flow, where only one step is on screen) every
+  # step's rows start again at 1.
+  # Returns [placements, { step => heading row }, { step => rows it uses }, rows the grid needs].
   # The block supplies each placement's reason.
-  def pack(steps, headings:, fill:)
+  def pack(steps, headings:, fill:, restart:)
     next_row = 1
     order = 0
     heading_rows = {}
+    step_rows = {}
     placements = steps.flat_map do |key, members|
+      next_row = 1 if restart
+      first_row = next_row
       if headings
         heading_rows[key] = next_row
         next_row += 1
@@ -288,6 +349,7 @@ class LayoutPlanner
       boxes = first_fit(members, next_row)
       fill_rows(boxes, next_row) if fill
       next_row = boxes.map { |box| box.row + box.rows }.max
+      step_rows[key] = next_row - first_row
       boxes.each_with_index.map do |box, index|
         order += 1
         LayoutPlan::Placement.new(
@@ -298,7 +360,7 @@ class LayoutPlanner
         )
       end
     end
-    [ placements, heading_rows, next_row - 1 ]
+    [ placements, heading_rows, step_rows, restart ? step_rows.values.max.to_i : next_row - 1 ]
   end
 
   # First fit: each widget, best first, takes the first gap it fits,

@@ -31,7 +31,7 @@ class DashboardController < ApplicationController
       weights: stored[:weights], pinned: stored[:pinned], dismissed: stored[:dismissed],
       # The full dashboard is always planned for desktop: its CSS adapts the
       # same spans to narrower screens without a new plan.
-      viewport: intent ? viewport_from_cookie : :desktop,
+      viewport: intent ? viewport_from_cookie : :desktop, profile: visitor_profile,
       entity_labels: labels
     )
     @slots = slots_for(@plan)

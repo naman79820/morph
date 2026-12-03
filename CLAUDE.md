@@ -25,6 +25,7 @@ All commands run from the repo root. Development happens in WSL2 Ubuntu
 | See how the engine reads one goal | `bin/rails "intent:explain[why is kaveri upi failing]"` |
 | Build assets once | `yarn build && yarn build:css` |
 | Capture the flagship morph screenshots (needs `bin/dev` running) | `bundle exec ruby script/screenshots.rb` |
+| Capture each profile and the phone flow (needs `bin/dev` running) | `bundle exec ruby script/profile_screenshots.rb` |
 | Production image | `docker build -t morph .` |
 
 System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
@@ -64,6 +65,10 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
   `FeedbackRecorder` (stores and logs), models `Visitor`, `WidgetFeedback`,
   `Interaction`. Every plan reads the visitor's stored pins, dismissals and
   weights. See `docs/feedback.md`.
+- `app/intent/alert_intent.rb` and `app/feedback/suggestion_detector.rb`: the
+  two sources of inferred intent (an alert; recent activity). Both pure.
+  `LayoutPlanner::PROFILE_RULES` holds what each accessibility profile
+  changes in the plan. See `docs/accessibility.md`.
 - `app/controllers/dashboard_controller.rb`: renders the dashboard, or with
   `?goal=<typed text>` runs the engine and renders that plan server-side
   (viewport class comes from the `morph_viewport` cookie the browser sets).
@@ -92,7 +97,15 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
   the plan accounts for (`Step#row`).
 - Browser specs wait on `#dashboard-grid[data-state='idle']`; use the helpers
   in `spec/support/system.rb` (`choose_goal`, `measured_layout`).
-- Write endpoints (`/feedback`) keep CSRF protection, validate input and are
+- A profile removes content only when fewer, larger things help that user:
+  keyboard-only and reduced motion must keep the default placements (a spec
+  enforces it). OS preferences apply in every profile and never pick one.
+- The plan, not the browser, says whether a goal is stepped and whether
+  widgets may move (`flow`, `motion`).
+- Inferred intent never surprises: an alert waits for a pause (or asks, in
+  the ask-first profiles) and offers Undo; a suggestion is only an offer.
+- Never claim conformance to an accessibility standard. Say what was tested.
+- Write endpoints (`/feedback`, `/profile`, `/alerts/simulate`) keep CSRF protection, validate input and are
   rate limited. `POST /morph` skips CSRF only because it changes nothing.
 - "Reset what Morph has learned" must only delete feedback tables; other data
   stored against a visitor (Task 7 timer runs) has to survive it.

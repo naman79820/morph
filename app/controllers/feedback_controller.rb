@@ -35,7 +35,7 @@ class FeedbackController < ApplicationController
     else
       return render_errors([ "feedback_action must be one of: #{(WIDGET_ACTIONS + [ 'token_edit' ]).join(', ')}" ])
     end
-    head :no_content
+    respond_with_suggestion(task)
   end
 
   def dwell
@@ -51,7 +51,7 @@ class FeedbackController < ApplicationController
     # Never trust the browser's clock beyond the cap.
     seconds = widgets.transform_values { |s| s.clamp(0, FeedbackRules::DWELL_MAX_SECONDS) }
     recorder.dwell(task_type: task, run: body["run"], seconds_by_widget: seconds, goal: body["goal"])
-    head :no_content
+    respond_with_suggestion(task)
   end
 
   def destroy
@@ -62,6 +62,14 @@ class FeedbackController < ApplicationController
   private
 
   def recorder = FeedbackRecorder.new(current_visitor!)
+
+  # 204 normally. If the visitor's recent actions point at another task,
+  # the response names it so the page can offer (never force) a switch.
+  def respond_with_suggestion(current_task)
+    recent = current_visitor!.interactions.where(created_at: SuggestionDetector::WINDOW.ago..)
+    task = SuggestionDetector.suggest(interactions: recent, registry: Widgets.registry, current_task: current_task)
+    task ? render(json: { suggestion: { task_type: task } }) : head(:no_content)
+  end
 
   def task_type(body)
     body["task_type"].to_s.presence_in(Widgets::TASK_TYPES.map(&:to_s))

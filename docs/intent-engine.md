@@ -103,6 +103,14 @@ The cache and the rate-limit counters live in `Rails.cache`, which in
 production is the database-backed Solid Cache, shared by every server
 process.
 
+## Inferred intent
+
+A goal can also come from an alert (`AlertIntent`) or from the visitor's
+recent activity (`SuggestionDetector`). Both give an IntentSpec with source
+`inferred`, shown as "Inferred from an alert" or "Inferred from your recent
+activity". See `docs/accessibility.md` for the rules and for how the page
+avoids surprising the user.
+
 ## In the browser
 
 The command bar (Ctrl+K or Cmd+K, or click it) posts the text to `POST /morph`.

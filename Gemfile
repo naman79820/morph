@@ -63,6 +63,9 @@ group :test do
   gem "selenium-webdriver"
   # Stubs HTTP in the language-model adapter specs; no real calls in tests
   gem "webmock", require: false
+  # Automated accessibility checks (axe-core) in browser specs
+  gem "axe-core-capybara"
+  gem "axe-core-rspec"
 end
 
 group :development do

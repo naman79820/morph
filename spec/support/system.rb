@@ -1,4 +1,5 @@
 require "capybara/rspec"
+require "axe-rspec"
 
 Capybara.default_max_wait_time = 6
 # Icon-only buttons (a widget's dismiss button) are found by their aria-label.
@@ -45,7 +46,7 @@ module MorphSystemHelpers
       const colStarts = starts(cols), rowStarts = starts(rows);
       const colEnds = colStarts.map((start, i) => start + cols[i]), rowEnds = rowStarts.map((start, i) => start + rows[i]);
       const nearest = (list, value) => list.reduce((best, v, i) => (Math.abs(v - value) < Math.abs(list[best] - value) ? i : best), 0);
-      return [...grid.querySelectorAll("article.widget:not([hidden])")].map((widget) => {
+      return [...grid.querySelectorAll("article.widget:not([hidden]):not([data-off-step])")].map((widget) => {
         const r = widget.getBoundingClientRect();
         const col = nearest(colStarts, r.left - box.left), row = nearest(rowStarts, r.top - box.top);
         return {
@@ -61,8 +62,12 @@ module MorphSystemHelpers
     page.evaluate_script(MEASURE_WORKSPACE).map { |widget| widget.transform_keys(&:to_sym) }
   end
 
-  def planned_layout(plan)
-    plan.placements.map { |p| { id: p.widget_id, col: p.col, row: p.row, col_span: p.col_span, row_span: p.row_span } }
+  # Where the plan puts each widget. In a stepped flow only one step is on
+  # screen, so this is that step's widgets (the first, unless told otherwise).
+  def planned_layout(plan, step: nil)
+    step ||= plan.steps.first.key if plan.flow == :stepped
+    placements = step ? plan.placements.select { |p| p.step == step } : plan.placements
+    placements.map { |p| { id: p.widget_id, col: p.col, row: p.row, col_span: p.col_span, row_span: p.row_span } }
   end
 
   # The text of a suggested goal, by its sample name.
@@ -78,11 +83,12 @@ module MorphSystemHelpers
   # text), built the same way the controllers build it. Pass intent: to
   # plan an edited intent instead, and visitor: to include that visitor's
   # stored pins, dismissals and learned weights.
-  def plan_for_goal(name, viewport: :desktop, intent: nil, visitor: nil)
+  def plan_for_goal(name, viewport: :desktop, intent: nil, visitor: nil, profile: nil)
     resolution = understood(SampleIntents::ALL.key?(name.to_s) ? goal_text(name) : name)
     intent ||= resolution.intent
     stored = visitor ? visitor.feedback_for(intent.task_type) : { weights: {}, pinned: [], dismissed: [] }
     LayoutPlanner.plan(intent: intent, registry: Widgets.registry, viewport: viewport,
+                       profile: profile || visitor&.profile || :default,
                        weights: { intent.task_type => stored[:weights] },
                        pinned: { intent.task_type => stored[:pinned] }, dismissed: { intent.task_type => stored[:dismissed] },
                        entity_labels: EntityLabels.lookup(intent.entities).labels)
@@ -113,6 +119,33 @@ module MorphSystemHelpers
 
   def resize_window(width, height = 1000)
     page.driver.browser.manage.window.resize_to(width, height)
+  end
+
+  # Chooses an accessibility profile in the header and waits for the new plan.
+  def choose_profile(label)
+    select label, from: "Accessibility"
+    expect(page).to have_css("html[data-profile='#{label.parameterize(separator: '_')}']")
+    expect(page).to have_css("#dashboard-grid[data-state='idle']")
+  end
+
+  def focused(attribute = "id") = page.evaluate_script("document.activeElement.#{attribute}")
+
+  # Presses Tab until focus reaches an element matching the selector, as a
+  # keyboard user would. Fails if it is never reached (or focus is trapped).
+  def tab_to(selector, limit: 120)
+    limit.times do
+      page.driver.browser.action.send_keys(:tab).perform
+      return true if page.evaluate_script("document.activeElement.matches(#{selector.to_json})")
+    end
+    raise "Tab never reached #{selector} in #{limit} presses; focus is on #{focused('outerHTML').to_s.first(120)}"
+  end
+
+  def press(*keys) = page.driver.browser.action.send_keys(*keys).perform
+
+  def press_with_control(key)
+    page.driver.browser.action.key_down(:control).send_keys(key).key_up(:control).perform
+    page.driver.browser.action.release_actions # make sure Control is up before anything else is typed
+    sleep 0.1
   end
 end
 

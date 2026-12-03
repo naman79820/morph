@@ -12,6 +12,12 @@ Rails.application.routes.draw do
   post "feedback/dwell" => "feedback#dwell"
   delete "feedback" => "feedback#destroy"
 
+  # The visitor's accessibility profile.
+  patch "profile" => "profiles#update"
+
+  # Fires the seeded alert again, as a labelled simulation.
+  post "alerts/simulate" => "alerts#simulate"
+
   # One widget's body as a Turbo Frame, for a goal's entities and time range.
   get "widgets/:id" => "widgets#show", as: :widget
 end

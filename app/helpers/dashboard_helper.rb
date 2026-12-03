@@ -5,8 +5,11 @@ module DashboardHelper
   def grid_style(plan)
     return nil unless plan.intent
 
-    heading_rows = plan.steps.map(&:row)
-    rows = (1..plan.rows).map { |row| heading_rows.include?(row) ? "auto" : "var(--row-h)" }
+    # In a stepped flow only the first step is on screen at first, and its
+    # heading is always row 1.
+    heading_rows = plan.flow == :stepped ? [ 1 ] : plan.steps.map(&:row)
+    count = plan.flow == :stepped ? plan.steps.first.rows : plan.rows
+    rows = (1..count).map { |row| heading_rows.include?(row) ? "auto" : "var(--row-h)" }
     "--columns: #{plan.columns}; grid-template-rows: #{rows.join(' ')};"
   end
 end

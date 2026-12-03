@@ -158,8 +158,11 @@ RSpec.describe LayoutPlanner do
           subject(:plan) { plan_for(name, viewport: viewport) }
 
           it "never overlaps two placements" do
+            # In a stepped flow each step has the grid to itself, so rows
+            # are only compared within a step.
             cells = plan.placements.flat_map do |p|
               (p.row...(p.row + p.row_span)).to_a.product((p.col...(p.col + p.col_span)).to_a)
+                                            .map { |cell| plan.flow == :stepped ? [ p.step, *cell ] : cell }
             end
             expect(cells.uniq.size).to eq(cells.size)
           end
@@ -339,6 +342,112 @@ RSpec.describe LayoutPlanner do
     it "ignores pins and dismissals made for another task type" do
       plan = plan_for("investigate_failures", dismissed: { report: [ "failed_transactions" ] }, pinned: { report: [ "settlement_summary" ] })
       expect(plan.placements).to eq(plan_for("investigate_failures").placements)
+    end
+  end
+
+  describe "accessibility profiles" do
+    def placements(profile, viewport: :desktop, name: "investigate_failures")
+      plan_for(name, viewport: viewport, profile: profile).placements.map { |p| [ p.widget_id, p.size, p.col, p.row, p.col_span, p.row_span ] }
+    end
+
+    it "keeps exactly the default placements for keyboard-only and reduced motion, on every goal and viewport" do
+      SampleIntents.names.product(described_class::VIEWPORTS.keys).each do |name, viewport|
+        %i[keyboard_only reduced_motion].each do |profile|
+          expect(placements(profile, viewport: viewport, name: name)).to eq(placements(:default, viewport: viewport, name: name)),
+                                                                         "#{profile} #{name} #{viewport}"
+        end
+      end
+    end
+
+    it "asks for no motion in the reduced-motion and simplified profiles only" do
+      motions = described_class::PROFILES.to_h { |profile| [ profile, plan_for("investigate_failures", profile: profile).motion ] }
+      expect(motions).to eq(default: :move, keyboard_only: :move, low_vision: :move, reduced_motion: :none, simplified: :none)
+    end
+
+    it "gives low vision a measurably different plan: fewer, larger widgets" do
+      default = plan_for("investigate_failures")
+      plan = plan_for("investigate_failures", profile: :low_vision)
+
+      expect(placements(:low_vision)).not_to eq(placements(:default))
+      expect([ default.placements.size, plan.placements.size ]).to eq([ 10, 6 ])
+      expect(plan.placements.map(&:size)).not_to include(:compact)
+      expect(%i[desktop tablet phone].map { |v| plan_for("investigate_failures", viewport: v, profile: :low_vision).placements.size }).to eq([ 6, 5, 4 ])
+    end
+
+    it "gives low vision more air and one step at a time, through the same steps as default" do
+      default = plan_for("investigate_failures")
+      plan = plan_for("investigate_failures", profile: :low_vision)
+
+      expect([ plan.density, plan.flow ]).to eq(%i[spacious stepped])
+      expect(plan.steps.map(&:key)).to eq(default.steps.map(&:key))
+    end
+
+    it "gives simplified a measurably different plan: at most five larger widgets, one step at a time" do
+      plan = plan_for("investigate_failures", profile: :simplified)
+
+      expect(placements(:simplified)).not_to eq(placements(:default))
+      expect(placements(:simplified)).not_to eq(placements(:low_vision))
+      expect(plan.placements.size).to eq(5)
+      expect(plan.placements.map(&:size)).not_to include(:compact)
+      expect([ plan.density, plan.flow ]).to eq(%i[spacious stepped])
+    end
+
+    it "gives simplified the answer first and no context step" do
+      plan = plan_for("investigate_failures", profile: :simplified)
+
+      expect(plan_for("investigate_failures").steps.map(&:key)).to eq(%i[symptom cause context action])
+      expect(plan.steps.map(&:key)).to eq(%i[cause symptom action])
+      expect(plan.steps.map(&:title)).to eq([ "Root cause", "Failed transactions", "Resolution" ])
+      expect(plan.parked_entry("events_feed").reason).to eq("Lists deploys, bank notices and config changes in time order. Left out to keep this view simple")
+    end
+
+    it "still places a pinned widget that the simplified profile would leave out" do
+      plan = plan_for("investigate_failures", profile: :simplified, pinned: { investigate: [ "events_feed" ] })
+      expect(plan.placement("events_feed").step).to eq(:context)
+      expect(plan.steps.map(&:key)).to eq(%i[cause symptom action context]) # after the simplified flow, not inside it
+    end
+
+    it "never uses a smaller budget than the profile's on any viewport, and never leaves gaps" do
+      described_class::PROFILES.product(described_class::VIEWPORTS.keys).each do |profile, viewport|
+        plan = plan_for("investigate_kaveri", viewport: viewport, profile: profile)
+        budget = described_class::PROFILE_RULES[profile][:budget][viewport]
+        expect(plan.placements.size).to be <= budget
+        expect((plan.placements.map(&:widget_id) + plan.parked.map(&:widget_id)).sort).to eq(registry.ids.sort)
+      end
+    end
+  end
+
+  describe "the stepped flow" do
+    it "is stepped on phones and scrolls on wider screens, in the default profile" do
+      flows = %i[desktop tablet phone].map { |viewport| plan_for("investigate_failures", viewport: viewport).flow }
+      expect(flows).to eq(%i[scroll scroll stepped])
+      expect(plan_for(nil, viewport: :phone).flow).to eq(:scroll) # the full dashboard is never stepped
+    end
+
+    it "numbers each step's rows from 1, heading first, so one step fills the grid alone" do
+      plan = plan_for("investigate_failures", viewport: :phone)
+      plan.steps.each do |step|
+        members = plan.placements.select { |p| p.step == step.key }
+        expect(step.row).to eq(1)
+        expect(members.map(&:row).min).to eq(2)
+        expect(step.rows).to eq(members.map { |p| p.row + p.row_span - 1 }.max)
+      end
+      expect(plan.rows).to eq(plan.steps.map(&:rows).max)
+    end
+
+    it "puts each step's lead widget first" do
+      plan = plan_for("investigate_failures", viewport: :phone)
+      plan.steps.each do |step|
+        first = plan.placements.select { |p| p.step == step.key }.min_by(&:row)
+        expect(first.widget_id).to eq(step.widget_ids.first)
+        expect(first.size).to eq(:expanded)
+      end
+    end
+
+    it "keeps one running row count down the page when the flow scrolls" do
+      plan = plan_for("investigate_failures")
+      expect(plan.steps.map(&:row)).to eq(plan.steps.map(&:row).sort.uniq)
+      expect(plan.steps.sum(&:rows)).to eq(plan.rows)
     end
   end
 

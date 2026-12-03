@@ -9,6 +9,7 @@
         data-morph-engine-value="<%= (@engine || {}).to_json %>"
         data-morph-context-key-value="<%= @context_key %>"
         data-morph-options-value="<%= @token_options.to_json %>"
+        data-morph-alert-url-value="<%= alerts_simulate_path %>"
         data-morph-feedback-url-value="<%= feedback_path %>"
         data-morph-dwell-url-value="<%= feedback_dwell_path %>"
         data-morph-url-value="<%= morph_path %>"
@@ -34,8 +35,31 @@
           <button type="submit" class="btn">Go</button>
           <span class="command-pending" data-morph-target="pending" hidden>Working out what you mean…</span>
         </form>
-        <button type="button" class="btn inspector-open" data-action="morph#openInspector" aria-haspopup="dialog"
+        <button type="button" class="btn inspector-open" data-action="morph#toggleInspector" aria-haspopup="dialog"
                 aria-keyshortcuts="Control+I" title="See how this layout was decided (Ctrl+I)">Why this layout</button>
+        <button type="button" class="btn simulate-alert" data-action="morph#simulateAlert"
+                title="Demonstration only: replays the seeded Kaveri Bank alert. No real alert fires.">Simulate alert</button>
+      </div>
+
+      <%# An alert arrived (from the labelled simulation). It announces itself
+          at once, but the layout only changes when the user pauses or says so. %>
+      <div class="notice notice-alert" role="alert" data-morph-target="alertBanner" hidden>
+        <p class="notice-text"><span class="pill" data-tone="warn">Simulated alert</span> <span data-morph-target="alertText"></span></p>
+        <div class="notice-actions">
+          <button type="button" class="btn btn-primary" data-morph-target="alertNow" data-action="morph#acceptAlert">Switch now</button>
+          <button type="button" class="btn" data-morph-target="alertLater" data-action="morph#declineAlert">Not now</button>
+          <button type="button" class="btn btn-primary" data-morph-target="alertUndo" data-action="morph#undoAlert" hidden>Undo</button>
+          <button type="button" class="btn" data-morph-target="alertClose" data-action="morph#closeAlert" hidden>Keep this layout</button>
+        </div>
+      </div>
+
+      <%# A suggestion from recent activity. It is only ever an offer. %>
+      <div class="notice" role="status" data-morph-target="suggestion" hidden>
+        <p class="notice-text"><span data-morph-target="suggestionText"></span></p>
+        <div class="notice-actions">
+          <button type="button" class="btn btn-primary" data-action="morph#acceptSuggestion">Switch</button>
+          <button type="button" class="btn" data-action="morph#declineSuggestion">No thanks</button>
+        </div>
       </div>
 
       <%# What the engine said: low confidence, an unknown name, or not understood. %>
@@ -63,6 +87,17 @@
             <% end %>
           </ol>
         </nav>
+        <%# One step at a time (phones, and some profiles): previous, progress, next. %>
+        <div class="pager" data-morph-target="pager" <%= "hidden" unless intent_mode && @plan.flow == :stepped %>>
+          <button type="button" class="btn" data-morph-target="previous" data-action="morph#previousStep"
+                  aria-keyshortcuts="Control+," title="Previous step (Ctrl+,)">Previous</button>
+          <span class="pager-progress">
+            <span data-morph-target="pagerText">Step 1 of <%= @plan.steps.size %></span>
+            <progress data-morph-target="pagerBar" max="<%= @plan.steps.size %>" value="1" aria-label="Progress through the steps"></progress>
+          </span>
+          <button type="button" class="btn btn-primary" data-morph-target="next" data-action="morph#nextStep"
+                  aria-keyshortcuts="Control+." title="Next step (Ctrl+.)">Next</button>
+        </div>
       </div>
     </div>
 
@@ -70,15 +105,20 @@
       <p class="banner">Previewing every widget at the <strong><%= @forced_size %></strong> size. <%= link_to "Back to the dashboard", root_path %></p>
     <% end %>
 
+    <%# The frame is a size container: the grid's column count follows the
+        space it really has (less when the inspector is docked beside it). %>
+    <div class="grid-frame">
     <div class="dashboard-grid" id="dashboard-grid" data-morph-target="grid"
          data-mode="<%= intent_mode ? 'intent' : 'dashboard' %>" data-goal="<%= @goal %>"
          data-viewport="<%= @plan.viewport %>" data-density="<%= @plan.density %>" data-state="idle"
+         data-flow="<%= @plan.flow %>"
          style="<%= grid_style(@plan) %>">
       <% if intent_mode %>
         <% @plan.steps.each.with_index(1) do |step, number| %>
-          <%= render "step_heading", key: step.key, title: step.title, number: number, row: step.row %>
+          <% off_step = @plan.flow == :stepped && number > 1 %>
+          <%= render "step_heading", key: step.key, title: step.title, number: number, row: step.row, off_step: off_step %>
           <% @slots.select { |slot| slot.placement&.step == step.key }.each do |slot| %>
-            <%= render "widgets/frame", widget: slot.widget, placement: slot.placement, parked: nil, intent_mode: true, context_key: context_key %>
+            <%= render "widgets/frame", widget: slot.widget, placement: slot.placement, parked: nil, intent_mode: true, context_key: context_key, off_step: off_step %>
           <% end %>
         <% end %>
         <% @slots.select(&:parked).each do |slot| %>
@@ -89,6 +129,8 @@
           <%= render "widgets/frame", widget: slot.widget, placement: slot.placement, parked: nil, intent_mode: false, context_key: context_key %>
         <% end %>
       <% end %>
+    </div>
+
     </div>
 
     <%# The dock: parked widgets as chips. Selecting one brings it back. %>
@@ -110,7 +152,7 @@
         <h2 id="inspector-title">Why this layout</h2>
         <button type="button" class="btn" data-action="morph#closeInspector">Close</button>
       </header>
-      <div class="inspector-body" data-morph-target="inspectorBody"></div>
+      <div class="inspector-body" data-morph-target="inspectorBody" tabindex="0" role="group" aria-label="How this layout was decided, scrollable"></div>
       <footer class="inspector-foot">
         <button type="button" class="btn btn-warn" data-action="morph#resetLearning">Reset what Morph has learned</button>
         <span class="note">Clears your pins, dismissals and learned weights for every kind of task.</span>

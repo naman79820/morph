@@ -200,9 +200,9 @@ RSpec.describe "Feedback", type: :request do
     end
   end
 
-  it "stores no personal data: a visitor is only a random token" do
+  it "stores no personal data: a visitor is only a random token and a chosen profile" do
     give("pin", "alerts")
-    expect(Visitor.column_names).to match_array(%w[id token created_at updated_at])
+    expect(Visitor.column_names).to match_array(%w[id token profile created_at updated_at])
     expect(Visitor.sole.token).to match(/\A[0-9a-f-]{36}\z/)
   end
 end

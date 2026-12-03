@@ -133,6 +133,23 @@ column wide. With no intent at all the planner returns the default plan: all
 20 widgets at their default sizes in dashboard order, which a browser spec
 checks against the positions the page really renders.
 
+## Profiles, the stepped flow and motion
+
+The accessibility profile and the viewport adjust the four moves, through one
+table (`PROFILE_RULES`): the widget budget, the smallest size a widget may be
+given, the density, which steps there are, and whether the goal is shown one
+step at a time. The plan states the result as `flow` (`scroll` or `stepped`)
+and `motion` (`move` or `none`); the browser does not decide either.
+
+- Default: stepped on phones only. In a stepped plan each step's rows are
+  numbered from 1, heading first, because only one step is on screen.
+- Low vision: fewer, larger widgets, none compact, one step at a time.
+- Simplified: at most five widgets, only the task's own flow without the
+  context stage, and the cause before the symptom.
+- Keyboard-only and reduced motion: exactly the default placements.
+
+`docs/accessibility.md` has the full table and the principle behind it.
+
 ## Feedback inputs
 
 Learned weights (the soft signal, multiplying the score), pins (always
