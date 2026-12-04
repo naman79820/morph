@@ -46,6 +46,18 @@ const DWELL_IDLE_AFTER_MS = 30000
 const DWELL_MAX_SECONDS = 60
 const URGENCY_LABELS = { low: "Low", normal: "Normal", high: "High" }
 
+// The choreography of a morph, in milliseconds. The whole sequence stays
+// under about 900 ms; any one widget travels for TRAVEL_MS.
+const TRAVEL_MS = 400         // one widget, from where it was to where it lands
+const STEP_STAGGER_MS = 40    // each step leaves this much after the one before
+const WIDGET_STAGGER_MS = 15  // and each widget within a step this much after its neighbour
+const MAX_STAGGER_MS = 160
+const DOCK_MS = 340           // a parked widget flying into its dock chip (or back out)
+const ENTER_MS = 240          // something new appearing in place
+const UNCOVER_MS = 300        // charts being revealed once widgets have landed (matches the stylesheet)
+const COUNT_MS = 300          // a big figure counting up to its value
+const TRAVEL_EASING = "cubic-bezier(0.22, 0.9, 0.24, 1)"
+
 const TASK_LABELS = { investigate: "Investigate", report: "Report", resolve: "Resolve", compare: "Compare", monitor: "Monitor" }
 const TIME_LABELS = { today: "Today", last_hour: "Last hour", yesterday: "Yesterday", last_7d: "Last 7 days", custom: "Custom range" }
 const ENTITY_TOKENS = [
@@ -58,7 +70,7 @@ const ENTITY_TOKENS = [
 export default class extends Controller {
   static targets = ["bar", "return", "form", "input", "pending", "message", "goals", "active", "understanding",
                     "stepper", "grid", "dock", "dockList", "dockCount", "status", "inspector", "inspectorBody",
-                    "pager", "pagerText", "pagerBar", "previous", "next",
+                    "pager", "pagerText", "pagerCount", "pagerBar", "previous", "next", "barToggle", "barToggleText",
                     "alertBanner", "alertText", "alertNow", "alertLater", "alertUndo", "alertClose",
                     "suggestion", "suggestionText",
                     "headingTemplate", "stepTemplate", "chipTemplate"]
@@ -75,6 +87,8 @@ export default class extends Controller {
     this.currentStep = this.plan.steps[0]?.key // the step on screen in a stepped flow
     this.viewportClass = this.viewport()
     this.declinedSuggestions = new Set() // task types the user said no to
+    this.flights = []                    // snapshot animations of the morph in progress
+    this.rememberFigures()
 
     this.listeners = [
       // Turbo Drive is switched off (see application.js), so the history
@@ -84,6 +98,7 @@ export default class extends Controller {
       [window, "scroll", () => this.markCurrentStep(), { passive: true }],
       [window, "resize", () => this.measureBars()],
       [window, "morph:profile", () => this.profileChanged()],
+      [document.documentElement, "click", (event) => this.clickThrough(event), true],
       [document, "keydown", () => this.noteActivity(), { passive: true }],
       [document, "input", () => this.noteActivity(), { passive: true }],
       // Dwell time: note activity, and report before the page goes away.
@@ -113,6 +128,7 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this.settle()
     this.sizeObserver?.disconnect()
     clearInterval(this.alertTimer)
     this.flushDwell()
@@ -356,6 +372,16 @@ export default class extends Controller {
     })
   }
 
+  // Phones: the bar is one compact row; this opens and closes the rest
+  // (the command bar, the tokens, the step navigation).
+  toggleBar() {
+    const open = this.element.dataset.bar !== "open"
+    if (open) this.element.dataset.bar = "open"
+    else delete this.element.dataset.bar
+    this.barToggleTarget.setAttribute("aria-expanded", String(open))
+    this.measureBars()
+  }
+
   // A step in the step navigation: scroll to its heading and focus it.
   goToStep(event) {
     this.moveToStep(event.params.step)
@@ -407,7 +433,7 @@ export default class extends Controller {
     })
     this.gridTarget.style.gridTemplateRows = this.rowsTemplate(step.rows, [1])
     const number = this.plan.steps.indexOf(step) + 1
-    this.pagerTextTarget.textContent = `Step ${number} of ${this.plan.steps.length}`
+    this.pagerCountTarget.textContent = `${number} of ${this.plan.steps.length}`
     this.pagerBarTarget.max = this.plan.steps.length
     this.pagerBarTarget.value = number
     this.previousTarget.disabled = number === 1
@@ -516,12 +542,43 @@ export default class extends Controller {
       focus?.()
     }
 
+    // Whatever the last morph left running (landing effects, counting
+    // figures) is finished off first, so nothing is left half-done.
+    this.settle()
+    const fresh = goal !== this.goal // a different goal, as opposed to a re-plan of the same one
+
     if (animate && document.startViewTransition) {
       this.setState("moving")
+      // Motion is choreographed only when it is wanted: not in the
+      // profiles that ask for none, and not against the system preference.
+      const flight = answer.motion !== "none" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      const before = flight ? this.rects() : null
+      let moves = []
+      if (flight) {
+        document.documentElement.dataset.flight = ""
+        this.nameSnapshots(before)
+      }
+      const transition = document.startViewTransition(() => {
+        update()
+        if (flight) {
+          const after = this.rects()
+          this.nameSnapshots(before, after)
+          moves = this.choreograph(before, after, answer, fresh)
+          this.startLanding(moves)
+        }
+      })
+      this.transition = transition
+      // The snapshots exist once the transition is ready; animate them then.
+      transition.ready.then(() => this.fly(moves)).catch(() => {})
       try {
-        await document.startViewTransition(update).finished
+        await transition.finished
       } catch (error) {
         // A newer transition skipped this one; the DOM is already updated.
+      }
+      if (ticket === this.ticket) {
+        this.transition = null
+        this.land()
+        delete document.documentElement.dataset.flight
       }
     } else {
       update()
@@ -585,8 +642,9 @@ export default class extends Controller {
     const children = []
     plan.steps.forEach((step, index) => {
       if (workspace) children.push(this.buildHeading(step, index + 1))
-      step.widget_ids.forEach((id) => {
+      step.widget_ids.forEach((id, position) => {
         this.place(widgets.get(id), placements.get(id), workspace)
+        widgets.get(id).toggleAttribute("data-lead", workspace && position === 0) // the step's main view
         children.push(widgets.get(id))
       })
     })
@@ -609,6 +667,9 @@ export default class extends Controller {
     this.renderStepper(workspace ? plan.steps : [])
     this.renderDock(plan.parked, widgets)
     this.renderUnderstanding()
+    this.barToggleTextTarget.textContent = goal || ""
+    if (workspace) this.element.classList.add("has-run") // the first-screen line has done its job
+    if (workspace && goalChanged) this.markUnderstood()
     this.showMessage(this.engine.message)
     this.goalsTarget.hidden = workspace
     this.activeTarget.hidden = !workspace
@@ -832,6 +893,7 @@ export default class extends Controller {
         const timer = setTimeout(resolve, FRAME_TIMEOUT_MS)
         frame.addEventListener("turbo:frame-load", () => {
           frame.dataset.context = key
+          this.figureLoaded(placement.widget_id)
           clearTimeout(timer)
           resolve()
         }, { once: true })
@@ -941,6 +1003,303 @@ export default class extends Controller {
       if (button.dataset.step === key) button.setAttribute("aria-current", "step")
       else button.removeAttribute("aria-current")
     })
+  }
+
+  // ---- Staying clickable during a morph ---------------------------------------------
+  //
+  // While a view transition runs, the browser sends every pointer event to
+  // the page root: nothing underneath can be clicked. So a click during a
+  // morph is passed on by hand. The control under the pointer is found
+  // from its box, the rest of the motion is skipped (the layout is already
+  // final underneath), and the control is activated. The stagger therefore
+  // never makes anyone wait.
+  clickThrough(event) {
+    if (!this.transition || event.target !== document.documentElement) return
+    const control = this.controlAt(event.clientX, event.clientY)
+    if (!control) return
+    event.preventDefault()
+    event.stopPropagation()
+    this.transition.skipTransition()
+    control.focus({ preventScroll: true })
+    control.click()
+  }
+
+  // The control at a point on screen. Planes are searched front to back,
+  // and within a plane the later element wins, as it would be on top.
+  controlAt(x, y) {
+    const planes = [this.inspectorTarget.open ? this.inspectorTarget : null, document.querySelector(".app-header"),
+                    this.barTarget, this.dockTarget, this.gridTarget].filter(Boolean)
+    for (const plane of planes) {
+      const hit = [...plane.querySelectorAll("a[href], button:not([disabled]), input, select, summary")].reverse().find((control) => {
+        const box = control.getBoundingClientRect()
+        return box.width > 0 && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+      })
+      if (hit) return hit
+      const box = plane.getBoundingClientRect()
+      // A plane in front swallows a click on its own empty space.
+      if (plane !== this.gridTarget && box.width > 0 && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return null
+    }
+    return null
+  }
+
+  // ---- Choreography: how a morph moves ---------------------------------------------
+  //
+  // The browser's view transition gives every widget, dock chip and step
+  // heading its own snapshot. This choreography animates those snapshots
+  // with transform and opacity only:
+  //
+  //   travel  a thing that exists before and after flies from its old box
+  //           to its new one (a parked widget and its dock chip share one
+  //           name, so "into the dock" is a travel too)
+  //   enter   a thing that is new fades up into place
+  //   exit    a thing that is gone fades away
+  //
+  // Widgets leave in step order, a little apart, so the eye can follow.
+
+  // Where every named thing is on screen right now, by its transition name.
+  rects() {
+    const found = new Map()
+    const add = (name, element, kind) => {
+      const box = element.getBoundingClientRect()
+      const seen = box.bottom > 0 && box.top < window.innerHeight
+      if (box.width > 0 && box.height > 0) found.set(name, { box, kind, seen, element, id: element.dataset.widgetId || element.dataset.step })
+    }
+    this.gridTarget.querySelectorAll(".widget:not([hidden]):not([data-off-step])").forEach((el) => add(`widget-${el.dataset.widgetId}`, el, "widget"))
+    this.dockListTarget.querySelectorAll(".dock-chip").forEach((el) => add(`widget-${el.dataset.widgetId}`, el, "chip"))
+    this.gridTarget.querySelectorAll(".step-heading:not([data-off-step])").forEach((el) => add(`step-${el.dataset.step}`, el, "heading"))
+    return found
+  }
+
+  // The browser takes a picture of every element that has a transition
+  // name, and that is the costly part of starting a morph. So only things
+  // that are on screen before or after keep their name; a widget far below
+  // the fold at both ends is left out and simply is where it is.
+  nameSnapshots(before, after = null) {
+    const now = after || before
+    now.forEach((thing, name) => {
+      const wasSeen = before.get(name)?.seen
+      thing.element.style.viewTransitionName = wasSeen || (after ? thing.seen : false) ? name : "none"
+    })
+  }
+
+  // Works out each thing's move from where it was (before) to where it is
+  // now (after). Returns a list of { name, kind, from, to, delay, duration }.
+  choreograph(before, after, plan, fresh) {
+    // When each widget leaves: by step, then by place within the step.
+    const departure = new Map()
+    plan.steps.forEach((step, stepIndex) => {
+      departure.set(`step-${step.key}`, Math.min(MAX_STAGGER_MS, stepIndex * STEP_STAGGER_MS))
+      step.widget_ids.forEach((id, index) => {
+        // On the dashboard there are no steps: a quick ripple in reading order.
+        const wait = plan.intent ? stepIndex * STEP_STAGGER_MS + index * WIDGET_STAGGER_MS : index * 9
+        departure.set(`widget-${id}`, Math.min(MAX_STAGGER_MS, wait))
+      })
+    })
+    plan.parked.forEach((entry, index) => departure.set(`widget-${entry.widget_id}`, Math.min(160, 40 + index * 8)))
+
+    const moves = []
+    new Set([...before.keys(), ...after.keys()]).forEach((name) => {
+      // A picture exists only for what was on screen at that end.
+      const from = before.get(name)?.seen ? before.get(name) : null
+      const to = after.get(name) && (after.get(name).seen || from) ? after.get(name) : null
+      if (!from && !to) return
+      const delay = departure.get(name) || 0
+      // Something that was, or will be, off screen comes from that side or
+      // leaves towards it, so even a fade says where the thing went.
+      const elsewhere = (from ? after : before).get(name)
+      const here = (from || to).box
+      const drift = elsewhere ? Math.sign(elsewhere.box.top - here.top) * 56 : 0
+      if (from && to) {
+        const still = Math.abs(from.box.left - to.box.left) < 1 && Math.abs(from.box.top - to.box.top) < 1 &&
+                      Math.abs(from.box.width - to.box.width) < 1 && Math.abs(from.box.height - to.box.height) < 1
+        const docking = from.kind !== to.kind // widget to chip, or chip to widget
+        moves.push({ name, kind: still ? "stay" : "travel", from: from.box, to: to.box, lifted: !docking && to.kind === "widget",
+                     delay, duration: docking ? DOCK_MS : TRAVEL_MS, id: to.id, lands: to.kind === "widget" })
+      } else if (to) {
+        // Headings arrive as their step's first widget is landing.
+        const wait = to.kind === "heading" ? delay + TRAVEL_MS - ENTER_MS : delay
+        moves.push({ name, kind: "enter", drift: drift || 10, delay: Math.max(0, wait), duration: drift ? TRAVEL_MS : ENTER_MS,
+                     id: to.id, lands: to.kind === "widget", isNew: true })
+      } else {
+        moves.push({ name, kind: "exit", drift: drift || -6, delay: 0, duration: drift ? 220 : 180 })
+      }
+    })
+    return moves
+  }
+
+  // Animates the snapshots. Runs when the view transition is ready.
+  fly(moves) {
+    const root = document.documentElement
+    const run = (part, name, keyframes, timing) => {
+      try {
+        // Kept, so they can be cancelled: an animation on a snapshot is
+        // bound to the snapshot's NAME, and would otherwise carry on into
+        // the next morph's snapshot of the same widget.
+        this.flights.push(root.animate(keyframes, { pseudoElement: `::view-transition-${part}(${name})`, fill: "both", ...timing }))
+      } catch (error) {
+        // No snapshot by that name (it was off screen): nothing to animate.
+      }
+    }
+    moves.forEach((move) => {
+      const timing = { delay: move.delay, duration: move.duration, easing: TRAVEL_EASING }
+      if (move.kind === "travel") {
+        // The box already has its new size and place; start it at the old
+        // ones and let it come home. One transform, nothing else.
+        const start = `translate(${move.from.left}px, ${move.from.top}px) scale(${move.from.width / move.to.width}, ${move.from.height / move.to.height})`
+        run("group", move.name, [{ transform: start, offset: 0 }], { ...timing, fill: "backwards" })
+        // Lift off the grid and tilt a little at the top of the arc.
+        if (move.lifted) run("image-pair", move.name, [{ transform: "none" }, { transform: "translateZ(70px) rotateX(2.5deg)", offset: 0.4 }, { transform: "none" }], timing)
+        run("old", move.name, [{ opacity: 1 }, { opacity: 0, offset: 0.55 }, { opacity: 0 }], timing)
+        run("new", move.name, [{ opacity: 0 }, { opacity: 1, offset: 0.6 }, { opacity: 1 }], timing)
+      } else if (move.kind === "stay") {
+        run("old", move.name, [{ opacity: 0 }, { opacity: 0 }], { duration: 1 })
+      } else if (move.kind === "enter") {
+        run("new", move.name, [{ opacity: 0 }, { opacity: 1, offset: 0.7 }, { opacity: 1 }], timing)
+        run("image-pair", move.name, [{ transform: `translateY(${move.drift}px)` }, { transform: "none" }], timing)
+      } else {
+        run("old", move.name, [{ opacity: 1 }, { opacity: 0 }], timing)
+        run("image-pair", move.name, [{ transform: "none" }, { transform: `translateY(${move.drift}px)` }], timing)
+      }
+    })
+  }
+
+  // The draw-in: charts are uncovered and bars grow (both in the stylesheet,
+  // timed by --land). Only a widget that was not on screen before does
+  // this, and it starts as the widget starts to appear, so nothing is ever
+  // seen blank. A widget that travels was already on screen: it keeps its
+  // charts and its figures exactly as they were, all the way.
+  startLanding(moves) {
+    const arriving = moves.filter((move) => move.lands && move.isNew)
+    arriving.forEach((move) => {
+      const widget = this.widget(move.id)
+      if (!widget) return
+      widget.style.setProperty("--land", move.delay)
+      widget.classList.add("is-landing")
+    })
+    const last = Math.max(0, ...arriving.map((move) => move.delay))
+    if (arriving.length) this.landingTimer = this.after(last + UNCOVER_MS + 60, () => this.endLanding())
+  }
+
+  // ---- Counting figures ----------------------------------------------------------
+  //
+  // A large KPI figure counts only when its value really changed: when a
+  // widget's content has been reloaded for a goal's bank, merchant or time
+  // range and the number is different. It counts from the old value.
+  rememberFigures() {
+    this.figures = new Map()
+    this.gridTarget.querySelectorAll("article.widget").forEach((widget) => {
+      const figure = widget.querySelector(".metric")
+      if (figure) this.figures.set(widget.dataset.widgetId, figure.textContent.trim())
+    })
+  }
+
+  figureLoaded(id) {
+    const figure = this.widget(id)?.querySelector(".metric")
+    if (!figure) return
+    const now = figure.textContent.trim()
+    const was = this.figures.get(id)
+    this.figures.set(id, now)
+    if (was === undefined || was === now || !this.motionWanted()) return
+    const from = was.match(/\d[\d,]*(\.\d+)?/)
+    this.countUp(figure, from ? parseFloat(from[0].replace(/,/g, "")) : 0)
+  }
+
+  // No travel, counting or draw-in in the reduced-motion and simplified
+  // profiles, when the system asks for reduced motion, or while typing.
+  motionWanted() {
+    const field = document.activeElement
+    const typing = ["INPUT", "TEXTAREA"].includes(field?.tagName) && field.value !== ""
+    return document.documentElement.dataset.motion !== "none" && !typing &&
+           !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  }
+
+  // Runs something after a delay, measured on the animation clock so it
+  // keeps time with the choreography. Returns a handle with cancel().
+  after(ms, action) {
+    const timer = this.element.animate([{ opacity: 1 }, { opacity: 1 }], { duration: ms })
+    timer.finished.then(action).catch(() => {}) // cancelled: do nothing
+    return timer
+  }
+
+  // Counts a big figure from its old value to its new one. Only the display
+  // counts: screen readers get the final value throughout, because the
+  // changing text is aria-hidden and the real value sits beside it,
+  // visually hidden.
+  countUp(figure, from) {
+    const final = figure.textContent.trim()
+    const match = final.match(/\d[\d,]*(\.\d+)?/)
+    if (!match) return
+    const target = parseFloat(match[0].replace(/,/g, ""))
+    const decimals = (match[1] || ".").length - 1
+    const grouped = match[0].includes(",")
+    const format = (value) => (grouped
+      ? value.toLocaleString("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+      : value.toFixed(decimals))
+    const [prefix, suffix] = [final.slice(0, match.index), final.slice(match.index + match[0].length)]
+
+    const spoken = document.createElement("span")
+    spoken.className = "sr-only"
+    spoken.textContent = final
+    const shown = document.createElement("span")
+    shown.setAttribute("aria-hidden", "true")
+    shown.textContent = `${prefix}${format(from)}${suffix}`
+    figure.replaceChildren(spoken, shown)
+    figure.closest(".widget")?.classList.add("is-counting")
+
+    // An animation that changes nothing, used as the clock, so the count
+    // keeps time with the rest of the choreography and can be cancelled.
+    const clock = figure.animate([{ opacity: 1 }, { opacity: 1 }], { duration: COUNT_MS, fill: "both" })
+    const count = { figure, final, clock }
+    this.counts = [...(this.counts || []), count]
+    const tick = () => {
+      if (!this.counts.includes(count)) return
+      const progress = clock.effect.getComputedTiming().progress ?? 0
+      // Touch the page only when the digits change.
+      const text = `${prefix}${format(from + (target - from) * (1 - (1 - progress) ** 3))}${suffix}`
+      if (text !== shown.textContent) shown.textContent = text
+      if (clock.playState === "finished" || !figure.isConnected) this.finishCount(count)
+      else requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }
+
+  finishCount(count) {
+    this.counts = this.counts.filter((other) => other !== count)
+    count.clock.cancel()
+    if (count.figure.isConnected) count.figure.textContent = count.final
+    count.figure.closest(".widget")?.classList.remove("is-counting")
+  }
+
+  // Ends every landing effect at once: figures show their final values,
+  // covers and markers are gone. Called when the effects have run their
+  // course, and before any new morph, so nothing is ever left half-done.
+  settle() {
+    this.land()
+    this.endLanding()
+    this.understoodTimer?.cancel()
+    this.element.classList.remove("is-understood")
+  }
+
+  // Cancels every snapshot animation of the morph that is ending.
+  land() {
+    this.flights.forEach((animation) => animation.cancel())
+    this.flights = []
+  }
+
+  endLanding() {
+    this.landingTimer?.cancel()
+    ;(this.counts || []).forEach((count) => this.finishCount(count))
+    this.gridTarget.querySelectorAll(".is-landing").forEach((widget) => widget.classList.remove("is-landing"))
+  }
+
+  // The goal was understood: the command bar's edge sweeps across and the
+  // tokens and steps arrive one after another (the stylesheet does both).
+  markUnderstood() {
+    ;[this.understandingTarget, this.stepperTarget].forEach((list) => {
+      [...list.children].forEach((child, index) => child.style.setProperty("--i", index))
+    })
+    this.element.classList.add("is-understood")
+    this.understoodTimer = this.after(1000, () => this.element.classList.remove("is-understood"))
   }
 
   // ---- Dwell time -------------------------------------------------------------------
@@ -1054,6 +1413,18 @@ export default class extends Controller {
     score.textContent = entry.score.toFixed(2)
     head.append(name, size ? ` · ${size}` : "", score)
     item.append(head)
+    // A bar for the score, which glides when feedback changes it. It
+    // starts at the length it last had, then moves to the new one.
+    const bar = document.createElement("span")
+    bar.className = "score-bar"
+    bar.setAttribute("aria-hidden", "true")
+    const fill = document.createElement("i")
+    const length = Math.min(1, entry.score / 2).toFixed(3)
+    fill.style.setProperty("--v", this.barLengths?.[entry.widget_id] ?? length)
+    requestAnimationFrame(() => fill.style.setProperty("--v", length))
+    this.barLengths = { ...this.barLengths, [entry.widget_id]: length }
+    bar.append(fill)
+    item.append(bar)
 
     if (entry.parts) {
       const parts = document.createElement("p")

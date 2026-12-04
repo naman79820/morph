@@ -23,7 +23,10 @@ the layout the same goal gives next time, and the "Why this layout" inspector
 shows every widget's score and reason. An alert or the visitor's recent
 activity can suggest a goal nobody typed; on a phone a goal becomes one step
 at a time; and five accessibility profiles change the plan as well as the
-styling (`docs/accessibility.md`).
+styling (`docs/accessibility.md`). The morph itself is choreographed with
+the browser's View Transitions API and CSS transforms, no animation or 3D
+library (`docs/motion.md`, with measured frame rates and a full-speed capture
+in `docs/screenshots/morph-full-speed.gif`).
 
 ### Accessibility: what was tested
 
@@ -61,7 +64,8 @@ bin/rubocop               # lint
 | Ruby on Rails 8.1, Turbo, Stimulus | Application framework, Hotwire front end | MIT |
 | PostgreSQL | Database | PostgreSQL |
 | Tailwind CSS 4, esbuild | CSS and JS bundling | MIT |
-| Inter (via `@fontsource-variable/inter`) | Typeface, self-hosted in `app/assets/fonts` | SIL OFL 1.1 |
+| Inter (via `@fontsource-variable/inter`) | Text typeface, self-hosted in `app/assets/fonts` | SIL OFL 1.1 |
+| Space Grotesk (via `@fontsource-variable/space-grotesk` 5.3.0) | Display typeface for headings and large figures, self-hosted in `app/assets/fonts` with its licence file | SIL OFL 1.1 |
 | RSpec, Capybara, Selenium, WebMock, RuboCop | Tests and linting | MIT |
 | axe-core (via `axe-core-rspec`, `axe-core-capybara`) | Automated accessibility checks in the test suite | MPL 2.0 |
 | Groq API, model `openai/gpt-oss-20b` | Optional second tier of the intent engine: reads goals the rules are unsure about | Groq terms; model Apache 2.0 |

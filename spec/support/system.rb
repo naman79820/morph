@@ -94,8 +94,10 @@ module MorphSystemHelpers
                        entity_labels: EntityLabels.lookup(intent.entities).labels)
   end
 
-  # The only visitor in a browser spec: the browser driving it.
-  def the_visitor = Visitor.sole
+  # The visitor driving this browser spec: the one most recently active.
+  # (A late dwell report from the previous example's page can create
+  # another row a moment after this example starts.)
+  def the_visitor = Visitor.order(:updated_at).last
 
   # Waits until the morph controller has applied a plan for the goal and
   # finished reloading widget data. Takes a sample name or the goal text;
@@ -103,6 +105,9 @@ module MorphSystemHelpers
   def wait_for_goal(name)
     text = SampleIntents::ALL.key?(name.to_s) ? goal_text(name) : name
     expect(page).to have_css(%(#dashboard-grid[data-goal="#{text}"][data-state="idle"]))
+    # ...and until the arrival effects (tokens and steps appearing in turn,
+    # charts being uncovered, figures counting up) have finished.
+    expect(page).to have_no_css(".dashboard.is-understood, .widget.is-landing, .widget.is-counting")
   end
 
   # Clicks a suggested goal.

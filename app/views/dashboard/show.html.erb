@@ -2,7 +2,7 @@
 <% content_for :title, intent_mode ? "#{@goal} · Morph" : "Morph · Payments operations" %>
 <% if @seeded %>
   <% context_key = @context_key %>
-  <main id="main" class="dashboard" data-mode="<%= intent_mode ? 'intent' : 'dashboard' %>"
+  <main id="main" class="dashboard<%= " has-run" if intent_mode %>" data-mode="<%= intent_mode ? 'intent' : 'dashboard' %>"
         data-controller="morph"
         data-morph-goal-value="<%= @goal %>"
         data-morph-plan-value="<%= @plan.to_json %>"
@@ -20,9 +20,19 @@
         goals on the dashboard, and in a workspace what was understood (as
         editable tokens) and the step navigation. %>
     <div class="workspace-bar" data-morph-target="bar">
+      <%# The first screen: one line saying what this is for. It gives way
+          to the compact bar once a goal has run. %>
+      <div class="hero">
+        <p class="hero-line">What are you <em>trying to do?</em></p>
+        <p class="hero-sub">Type a goal, or try one below. The dashboard reorganises itself around it: the widgets you need move forward, the rest step aside.</p>
+      </div>
+
       <div class="bar-row">
-        <%= link_to "← Dashboard", root_path, class: "btn return-link", title: "Back to the full dashboard (Esc)",
-              data: { action: "morph#returnToDashboard", morph_target: "return" }, aria: { current: (intent_mode ? nil : "page") } %>
+        <%= link_to root_path, class: "btn return-link", title: "Back to the full dashboard (Esc)",
+              data: { action: "morph#returnToDashboard", morph_target: "return" }, aria: { current: (intent_mode ? nil : "page") } do %><span aria-hidden="true">←</span> <span class="return-text">Dashboard</span><% end %>
+        <%# Phones only: the goal, as a button that opens the rest of the bar. %>
+        <button type="button" class="bar-toggle" data-action="morph#toggleBar" data-morph-target="barToggle"
+                aria-expanded="false" aria-controls="goal-details"><span class="sr-only">Goal and its controls: </span><span class="bar-toggle-text" data-morph-target="barToggleText"><%= @goal %></span></button>
 
         <form class="command-bar" role="search" action="<%= root_path %>" method="get"
               data-action="submit->morph#submitGoal" data-morph-target="form">
@@ -39,6 +49,17 @@
                 aria-keyshortcuts="Control+I" title="See how this layout was decided (Ctrl+I)">Why this layout</button>
         <button type="button" class="btn simulate-alert" data-action="morph#simulateAlert"
                 title="Demonstration only: replays the seeded Kaveri Bank alert. No real alert fires.">Simulate alert</button>
+        <%# One step at a time (phones, and some profiles): previous, progress, next. %>
+        <div class="pager" data-morph-target="pager" <%= "hidden" unless intent_mode && @plan.flow == :stepped %>>
+          <button type="button" class="btn" data-morph-target="previous" data-action="morph#previousStep"
+                  aria-keyshortcuts="Control+," title="Previous step (Ctrl+,)"><span class="pager-arrow" aria-hidden="true">‹</span><span class="pager-word">Previous</span></button>
+          <span class="pager-progress">
+            <span data-morph-target="pagerText"><span class="pager-long">Step </span><span data-morph-target="pagerCount">1 of <%= @plan.steps.size %></span></span>
+            <progress data-morph-target="pagerBar" max="<%= @plan.steps.size %>" value="1" aria-label="Progress through the steps"></progress>
+          </span>
+          <button type="button" class="btn btn-primary" data-morph-target="next" data-action="morph#nextStep"
+                  aria-keyshortcuts="Control+." title="Next step (Ctrl+.)"><span class="pager-word">Next</span><span class="pager-arrow" aria-hidden="true">›</span></button>
+        </div>
       </div>
 
       <%# An alert arrived (from the labelled simulation). It announces itself
@@ -75,7 +96,7 @@
         </ul>
       </div>
 
-      <div class="active-goal" data-morph-target="active" <%= "hidden" unless intent_mode %>>
+      <div class="active-goal" id="goal-details" data-morph-target="active" <%= "hidden" unless intent_mode %>>
         <%# Filled in by the morph controller from the plan's intent. %>
         <div class="understanding" data-morph-target="understanding" aria-label="What was understood"></div>
         <nav class="steps-nav" aria-label="Steps">
@@ -87,17 +108,6 @@
             <% end %>
           </ol>
         </nav>
-        <%# One step at a time (phones, and some profiles): previous, progress, next. %>
-        <div class="pager" data-morph-target="pager" <%= "hidden" unless intent_mode && @plan.flow == :stepped %>>
-          <button type="button" class="btn" data-morph-target="previous" data-action="morph#previousStep"
-                  aria-keyshortcuts="Control+," title="Previous step (Ctrl+,)">Previous</button>
-          <span class="pager-progress">
-            <span data-morph-target="pagerText">Step 1 of <%= @plan.steps.size %></span>
-            <progress data-morph-target="pagerBar" max="<%= @plan.steps.size %>" value="1" aria-label="Progress through the steps"></progress>
-          </span>
-          <button type="button" class="btn btn-primary" data-morph-target="next" data-action="morph#nextStep"
-                  aria-keyshortcuts="Control+." title="Next step (Ctrl+.)">Next</button>
-        </div>
       </div>
     </div>
 
@@ -118,7 +128,8 @@
           <% off_step = @plan.flow == :stepped && number > 1 %>
           <%= render "step_heading", key: step.key, title: step.title, number: number, row: step.row, off_step: off_step %>
           <% @slots.select { |slot| slot.placement&.step == step.key }.each do |slot| %>
-            <%= render "widgets/frame", widget: slot.widget, placement: slot.placement, parked: nil, intent_mode: true, context_key: context_key, off_step: off_step %>
+            <%= render "widgets/frame", widget: slot.widget, placement: slot.placement, parked: nil, intent_mode: true, context_key: context_key,
+                       off_step: off_step, lead: slot.widget.id == step.widget_ids.first %>
           <% end %>
         <% end %>
         <% @slots.select(&:parked).each do |slot| %>

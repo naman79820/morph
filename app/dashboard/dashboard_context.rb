@@ -27,6 +27,8 @@ class DashboardContext
   # The browser compares keys to decide which widgets need reloading.
   def self.key_for(intent)
     return "dashboard" if intent.nil?
+    # No entities and today's window is exactly what the dashboard shows.
+    return "dashboard" if intent.named_entity_kinds.empty? && intent.time_range[:preset].to_sym == :today
     Digest::SHA1.hexdigest([ intent.entities.sort.to_h, intent.time_range ].to_json).first(12)
   end
 

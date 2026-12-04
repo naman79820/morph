@@ -35,7 +35,7 @@ In the interface (`data-profile` on `<html>`, rules at the end of the stylesheet
 | Minimum target size | 24px | 44px | 32px | 24px | 44px |
 | Contrast | normal | stronger text and borders | normal | normal | normal |
 | Focus ring | 2px | 3px | 3px | 2px | 3px |
-| Motion | 420 ms travel | 420 ms travel | 420 ms travel | no travel, 120 ms fade | no travel, 120 ms fade |
+| Motion (`docs/motion.md`) | full choreography | full choreography | full choreography | no travel, tilt, counting or draw-in: 120 ms fade | no travel, tilt, counting or draw-in: 120 ms fade |
 | An alert | morphs after a pause | after a pause | after a pause | asks first | asks first |
 
 All sizes are in rem, so a larger root text size scales the whole interface,
@@ -49,7 +49,9 @@ The browser only obeys.
 
 - In a stepped plan one step is on screen at a time: its heading, then its
   widgets, lead widget first. Each step's grid rows are numbered from 1.
-- A bar shows "Step 2 of 4", a progress bar, and Previous and Next buttons.
+- The bar is one compact row: the goal (tap it to open the command bar,
+  the understood tokens and the step list), "2 of 4" with a thin progress
+  line, and Previous and Next buttons. Screen readers hear "Step 2 of 4".
 - Changing step moves focus to the new step's heading and returns to the top.
 - The step navigation still jumps straight to any step.
 - Ctrl+. and Ctrl+, go to the next and previous step on every viewport (in a
