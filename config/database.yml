@@ -84,21 +84,9 @@ test:
 # Read https://guides.rubyonrails.org/configuring.html#configuring-a-database
 # for a full overview on how database connection configuration can be specified.
 #
+# Production runs on ONE database (Render's free tier allows only one):
+# the app's own tables and the Solid Cache table live side by side in it.
+# DATABASE_URL is provided by the host (see render.yaml).
 production:
-  primary: &primary_production
-    <<: *default
-    database: morph_production
-    username: morph
-    password: <%= ENV["MORPH_DATABASE_PASSWORD"] %>
-  cache:
-    <<: *primary_production
-    database: morph_production_cache
-    migrations_paths: db/cache_migrate
-  queue:
-    <<: *primary_production
-    database: morph_production_queue
-    migrations_paths: db/queue_migrate
-  cable:
-    <<: *primary_production
-    database: morph_production_cable
-    migrations_paths: db/cable_migrate
+  <<: *default
+  url: <%= ENV["DATABASE_URL"] %>

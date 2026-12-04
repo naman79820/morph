@@ -11,6 +11,7 @@ development:
 test:
   <<: *default
 
+# No separate cache database: Solid Cache's table is in the primary
+# database (created by db/migrate/*_create_solid_cache_entries.rb).
 production:
-  database: cache
   <<: *default

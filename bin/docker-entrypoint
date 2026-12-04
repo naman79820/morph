@@ -3,6 +3,10 @@
 # If running the rails server then create or migrate existing database
 if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
   ./bin/rails db:prepare
+  # Load the synthetic demo data if it is missing or is for another demo
+  # day (DEMO_DAY). Does nothing when the data is already right, so a
+  # restart does not reseed.
+  ./bin/rails demo:ensure_seeded
 fi
 
 exec "${@}"

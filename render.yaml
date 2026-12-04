@@ -1,0 +1,50 @@
+# Render Blueprint: one Docker web service and one PostgreSQL database, both
+# on the free tier. Docs: https://render.com/docs/blueprint-spec
+#
+# The free tier has no pre-deploy command, so the container's entrypoint
+# (bin/docker-entrypoint) migrates the database and loads the synthetic demo
+# data each time it starts, before the server comes up.
+#
+# Secrets are NOT in this file. RAILS_MASTER_KEY and GROQ_API_KEY are marked
+# sync: false, which makes Render ask for them in its dashboard.
+
+databases:
+  - name: morph-db
+    plan: free            # 1 GB; Render deletes free databases 30 days after creation
+    region: singapore
+    databaseName: morph
+    user: morph
+
+services:
+  - type: web
+    name: morph
+    runtime: docker
+    plan: free            # 512 MB; sleeps after 15 idle minutes, about a minute to wake
+    region: singapore     # must match the database's region to use its internal URL
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /up
+    autoDeployTrigger: commit
+    envVars:
+      # The app's tables and the Solid Cache table share this one database.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: morph-db
+          property: connectionString
+      # Decrypts config/credentials.yml.enc. Paste the contents of config/master.key.
+      - key: RAILS_MASTER_KEY
+        sync: false
+      # Optional. Without it the intent engine runs on its rules tier alone.
+      - key: GROQ_API_KEY
+        sync: false
+      # The pinned demo day for the synthetic data.
+      - key: DEMO_DAY
+        value: "2026-12-05"
+      # Thruster (the proxy in front of Puma) listens here; Render routes to port 10000.
+      - key: HTTP_PORT
+        value: "10000"
+      # One Puma process with a few threads fits the free instance's memory.
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: RAILS_MAX_THREADS
+        value: "3"

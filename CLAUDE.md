@@ -27,6 +27,7 @@ All commands run from the repo root. Development happens in WSL2 Ubuntu
 | Capture the flagship morph screenshots (needs `bin/dev` running) | `bundle exec ruby script/screenshots.rb` |
 | Capture each profile and the phone flow (needs `bin/dev` running) | `bundle exec ruby script/profile_screenshots.rb` |
 | Production image | `docker build -t morph .` |
+| Deploy | Render Blueprint in `render.yaml`; see `docs/deploy.md` |
 
 System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
 
@@ -114,6 +115,10 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
   lives in `.env` (git-ignored) and is never committed or logged.
 - `spec/fixtures/goal_phrasings.yml` measures the rules tier. Never edit its
   labels to raise the accuracy figure.
+- Production runs on ONE database (app tables plus Solid Cache); the
+  container's entrypoint migrates and loads the demo data at start-up. Secrets
+  (`RAILS_MASTER_KEY`, `GROQ_API_KEY`) are set in Render's dashboard, never
+  committed.
 - All data is synthetic and must be labelled as such in the UI and README. Any
   number shown as a measurement must come from real instrumentation; anything
   simulated must say so on screen.

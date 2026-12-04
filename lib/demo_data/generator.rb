@@ -123,6 +123,12 @@ module DemoData
       }
     end
 
+    # True when the database does not hold the demo data for this day:
+    # it is empty, or it was seeded for a different demo day.
+    def self.needed?(day)
+      !Transaction.exists? || Demo.today != day
+    end
+
     def self.wipe!
       ActiveRecord::Base.connection.execute(<<~SQL)
         TRUNCATE refunds, transactions, settlements, alerts, events,
