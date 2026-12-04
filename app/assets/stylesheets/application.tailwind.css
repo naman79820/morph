@@ -754,8 +754,8 @@ body {
 }
 
 /* ---- Landing: what a widget does as it arrives -------------------------------
-   The morph controller adds .is-landing and sets --land (ms) to the moment
-   the widget touches down. Charts are uncovered left to right by a cover
+   Only for a widget that was not on screen before. The morph controller
+   adds .is-landing and sets --land (ms) to the moment it starts to appear. Charts are uncovered left to right by a cover
    that scales away; bars grow from their baseline. */
 .kpi-spark, .chart-plot { position: relative; }
 .widget.is-landing .kpi-spark::after,

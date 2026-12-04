@@ -88,6 +88,7 @@ export default class extends Controller {
     this.viewportClass = this.viewport()
     this.declinedSuggestions = new Set() // task types the user said no to
     this.flights = []                    // snapshot animations of the morph in progress
+    this.rememberFigures()
 
     this.listeners = [
       // Turbo Drive is switched off (see application.js), so the history
@@ -563,7 +564,7 @@ export default class extends Controller {
           const after = this.rects()
           this.nameSnapshots(before, after)
           moves = this.choreograph(before, after, answer, fresh)
-          this.startLanding(moves, fresh)
+          this.startLanding(moves)
         }
       })
       this.transition = transition
@@ -892,6 +893,7 @@ export default class extends Controller {
         const timer = setTimeout(resolve, FRAME_TIMEOUT_MS)
         frame.addEventListener("turbo:frame-load", () => {
           frame.dataset.context = key
+          this.figureLoaded(placement.widget_id)
           clearTimeout(timer)
           resolve()
         }, { once: true })
@@ -1161,27 +1163,54 @@ export default class extends Controller {
     })
   }
 
-  // What widgets do once they have landed: charts are uncovered, bars
-  // grow (both in the stylesheet, timed by --land) and big figures count
-  // up. On a new goal every placed widget does this; on a re-plan only the
-  // ones that just arrived.
-  //
-  // These wait until the travel is over. While a widget is in the air the
-  // browser is moving a picture of it; changing its content then would
-  // make the browser redraw that picture every frame.
-  startLanding(moves, fresh) {
-    const landed = Math.max(0, ...moves.map((move) => move.delay + move.duration)) // when the last one touches down
-    const landing = moves.filter((move) => move.lands && (fresh || move.isNew || move.kind === "travel" && !move.lifted))
-    landing.forEach((move) => {
+  // The draw-in: charts are uncovered and bars grow (both in the stylesheet,
+  // timed by --land). Only a widget that was not on screen before does
+  // this, and it starts as the widget starts to appear, so nothing is ever
+  // seen blank. A widget that travels was already on screen: it keeps its
+  // charts and its figures exactly as they were, all the way.
+  startLanding(moves) {
+    const arriving = moves.filter((move) => move.lands && move.isNew)
+    arriving.forEach((move) => {
       const widget = this.widget(move.id)
       if (!widget) return
-      const start = landed + move.delay / 4 // still in step order, but close together
-      widget.style.setProperty("--land", start)
+      widget.style.setProperty("--land", move.delay)
       widget.classList.add("is-landing")
-      const figure = widget.querySelector(".metric")
-      if (figure) this.countUp(figure, start)
     })
-    this.landingTimer = this.after(landed + MAX_STAGGER_MS / 4 + UNCOVER_MS + 60, () => this.endLanding())
+    const last = Math.max(0, ...arriving.map((move) => move.delay))
+    if (arriving.length) this.landingTimer = this.after(last + UNCOVER_MS + 60, () => this.endLanding())
+  }
+
+  // ---- Counting figures ----------------------------------------------------------
+  //
+  // A large KPI figure counts only when its value really changed: when a
+  // widget's content has been reloaded for a goal's bank, merchant or time
+  // range and the number is different. It counts from the old value.
+  rememberFigures() {
+    this.figures = new Map()
+    this.gridTarget.querySelectorAll("article.widget").forEach((widget) => {
+      const figure = widget.querySelector(".metric")
+      if (figure) this.figures.set(widget.dataset.widgetId, figure.textContent.trim())
+    })
+  }
+
+  figureLoaded(id) {
+    const figure = this.widget(id)?.querySelector(".metric")
+    if (!figure) return
+    const now = figure.textContent.trim()
+    const was = this.figures.get(id)
+    this.figures.set(id, now)
+    if (was === undefined || was === now || !this.motionWanted()) return
+    const from = was.match(/\d[\d,]*(\.\d+)?/)
+    this.countUp(figure, from ? parseFloat(from[0].replace(/,/g, "")) : 0)
+  }
+
+  // No travel, counting or draw-in in the reduced-motion and simplified
+  // profiles, when the system asks for reduced motion, or while typing.
+  motionWanted() {
+    const field = document.activeElement
+    const typing = ["INPUT", "TEXTAREA"].includes(field?.tagName) && field.value !== ""
+    return document.documentElement.dataset.motion !== "none" && !typing &&
+           !window.matchMedia("(prefers-reduced-motion: reduce)").matches
   }
 
   // Runs something after a delay, measured on the animation clock so it
@@ -1192,10 +1221,11 @@ export default class extends Controller {
     return timer
   }
 
-  // Counts a big figure up to its value. Only the display counts: screen
-  // readers get the final value throughout, because the changing text is
-  // aria-hidden and the real value sits beside it, visually hidden.
-  countUp(figure, delay) {
+  // Counts a big figure from its old value to its new one. Only the display
+  // counts: screen readers get the final value throughout, because the
+  // changing text is aria-hidden and the real value sits beside it,
+  // visually hidden.
+  countUp(figure, from) {
     const final = figure.textContent.trim()
     const match = final.match(/\d[\d,]*(\.\d+)?/)
     if (!match) return
@@ -1212,20 +1242,20 @@ export default class extends Controller {
     spoken.textContent = final
     const shown = document.createElement("span")
     shown.setAttribute("aria-hidden", "true")
-    shown.textContent = `${prefix}${format(0)}${suffix}`
+    shown.textContent = `${prefix}${format(from)}${suffix}`
     figure.replaceChildren(spoken, shown)
+    figure.closest(".widget")?.classList.add("is-counting")
 
     // An animation that changes nothing, used as the clock, so the count
     // keeps time with the rest of the choreography and can be cancelled.
-    const clock = figure.animate([{ opacity: 1 }, { opacity: 1 }], { delay, duration: COUNT_MS, fill: "both" })
+    const clock = figure.animate([{ opacity: 1 }, { opacity: 1 }], { duration: COUNT_MS, fill: "both" })
     const count = { figure, final, clock }
     this.counts = [...(this.counts || []), count]
     const tick = () => {
       if (!this.counts.includes(count)) return
       const progress = clock.effect.getComputedTiming().progress ?? 0
-      // Touch the page only when the digits change: while the widget is
-      // still in the air (progress 0) nothing is written at all.
-      const text = `${prefix}${format(target * (1 - (1 - progress) ** 3))}${suffix}`
+      // Touch the page only when the digits change.
+      const text = `${prefix}${format(from + (target - from) * (1 - (1 - progress) ** 3))}${suffix}`
       if (text !== shown.textContent) shown.textContent = text
       if (clock.playState === "finished" || !figure.isConnected) this.finishCount(count)
       else requestAnimationFrame(tick)
@@ -1237,6 +1267,7 @@ export default class extends Controller {
     this.counts = this.counts.filter((other) => other !== count)
     count.clock.cancel()
     if (count.figure.isConnected) count.figure.textContent = count.final
+    count.figure.closest(".widget")?.classList.remove("is-counting")
   }
 
   // Ends every landing effect at once: figures show their final values,

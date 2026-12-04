@@ -34,7 +34,7 @@ wait = Selenium::WebDriver::Wait.new(timeout: 90)
 
 state = -> { driver.execute_script("return document.getElementById('dashboard-grid').dataset.state") }
 settled = lambda do
-  wait.until { state.call == "idle" && driver.execute_script("return !document.querySelector('.is-landing, .dashboard.is-understood')") }
+  wait.until { state.call == "idle" && driver.execute_script("return !document.querySelector('.is-landing, .is-counting, .dashboard.is-understood')") }
 end
 metrics = -> { driver.execute_cdp("Performance.getMetrics")["metrics"].to_h { |m| [ m["name"], m["value"] ] } }
 

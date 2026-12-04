@@ -59,6 +59,7 @@ RSpec.describe "The morph choreography", type: :system do
     submit_goal(flagship)
     expect(page).to have_css("html[data-flight]")
     expect(page).to have_css("#dashboard-grid[data-state='moving']")
+    Timeout.timeout(10) { sleep 0.05 until snapshots_animating.positive? } # the snapshots exist a moment after the DOM changes
 
     animated = page.evaluate_script(<<~JS)
       [...new Set(document.getAnimations()
@@ -128,39 +129,100 @@ RSpec.describe "The morph choreography", type: :system do
   end
 
   describe "counting figures" do
-    it "lets screen readers hear only the final value while the display counts up" do
-      final = find("#widget-kpi_failed .metric").text
-      slow_motion(0.05)
-      submit_goal(flagship)
+    let(:kaveri) { goal_text("investigate_kaveri") }
+    let(:kaveri_failed) do
+      Transaction.failed.upi.for_bank_codes("kaveri").between(DemoDataSupport::DEMO_DAY.in_time_zone, Demo.now).count.to_s
+    end
 
-      expect(page).to have_css("#widget-kpi_failed .metric [aria-hidden='true']", visible: :all)
+    it "lets screen readers hear only the final value while the display counts from the old one" do
+      before_goal = find("#widget-kpi_failed .metric").text
+      expect(before_goal).not_to eq(kaveri_failed)
+      slow_motion(0.2) # widget data is reloaded once the travel is over; the count then lasts a second and a half
+      submit_goal(kaveri)
+
+      expect(page).to have_css("#widget-kpi_failed.is-counting .metric [aria-hidden='true']", visible: :all, wait: 20)
       # The real value is there throughout, visually hidden; the changing digits are hidden from assistive technology.
-      expect(find("#widget-kpi_failed .metric .sr-only", visible: :all).text(:all)).to eq(final)
+      expect(find("#widget-kpi_failed .metric .sr-only", visible: :all).text(:all)).to eq(kaveri_failed)
       spoken = page.evaluate_script(<<~JS)
         [...document.querySelector("#widget-kpi_failed .metric").childNodes]
           .filter((node) => node.nodeType !== 1 || node.getAttribute("aria-hidden") !== "true")
           .map((node) => node.textContent).join("")
       JS
-      expect(spoken).to eq(final)
+      expect(spoken).to eq(kaveri_failed)
+      # It counts from the value it had, never from zero or blank.
+      showing = find("#widget-kpi_failed .metric [aria-hidden='true']", visible: :all).text(:all).to_i
+      expect(showing).to be_between(kaveri_failed.to_i, before_goal.to_i)
 
       slow_motion(1)
-      wait_for_goal(flagship)
-      expect(page.evaluate_script("document.querySelector('#widget-kpi_failed .metric').innerHTML")).to eq(final)
+      wait_for_goal(kaveri)
+      expect(page.evaluate_script("document.querySelector('#widget-kpi_failed .metric').innerHTML")).to eq(kaveri_failed)
     end
 
     it "counts only the large KPI figures" do
-      slow_motion(0.05)
-      submit_goal(flagship)
-      expect(page).to have_css(".metric [aria-hidden='true']", visible: :all)
+      slow_motion(0.2)
+      submit_goal(kaveri)
+      expect(page).to have_css(".metric [aria-hidden='true']", visible: :all, wait: 20)
       # A counting figure is a visually hidden real value followed by the changing digits.
       parents = page.evaluate_script("[...document.querySelectorAll('.sr-only + [aria-hidden=\"true\"]')].filter((el) => el.closest('.widget')).map((el) => el.parentElement.className)")
       expect(parents).not_to be_empty
       expect(parents).to all(include("metric"))
     end
 
+    it "does not count a figure whose value has not changed" do
+      slow_motion(0.1)
+      submit_goal(flagship) # the same figures as the dashboard
+      expect(page).to have_css("html[data-flight]")
+      expect(page).to have_no_css(".is-counting")
+      expect(page).to have_no_css(".metric [aria-hidden]", visible: :all)
+    end
+
+    it "does not count in the reduced-motion profile even when the value changes" do
+      choose_profile("Reduced motion")
+      submit_goal(kaveri)
+      expect(page).to have_css("#widget-kpi_failed .metric", text: /\A#{kaveri_failed}\z/)
+      expect(page).to have_no_css(".is-counting")
+    end
+
     it "leaves the live-region announcement unchanged" do
       submit_goal(flagship)
       expect(page).to have_css("[role='status'].sr-only", text: "Layout changed. 4 steps, 10 widgets. Step 1: Failed transactions.", visible: :all)
+    end
+  end
+
+  describe "widgets in flight" do
+    # What is on screen at the start of the flagship morph and stays in the layout.
+    def blank_state(widget_id)
+      page.evaluate_script(<<~JS, widget_id)
+        (() => {
+          const widget = document.getElementById("widget-" + arguments[0])
+          const cover = widget.querySelector(".kpi-spark, .chart-plot")
+          return [widget.classList.contains("is-landing"), cover ? getComputedStyle(cover, "::after").content : "none"]
+        })()
+      JS
+    end
+
+    # Widgets inside the window right now.
+    def on_screen
+      page.evaluate_script("[...document.querySelectorAll('article.widget:not([hidden])')].filter((w) => { const r = w.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight }).map((w) => w.dataset.widgetId)")
+    end
+
+    it "never travel blank: a widget that was already on screen keeps its charts uncovered" do
+      seen = on_screen
+      slow_motion(0.05)
+      submit_goal(report) # the KPI tiles stay on screen and travel
+      expect(page).to have_css("html[data-flight]")
+      travelling = plan_for_goal(report).placements.map(&:widget_id) & seen
+      expect(travelling).not_to be_empty
+      travelling.each { |id| expect(blank_state(id)).to eq([ false, "none" ]), id }
+    end
+
+    it "draw in only when they were not on screen before" do
+      seen = on_screen
+      expect(seen).not_to include("failed_transactions") # it starts below the fold
+      slow_motion(0.05)
+      submit_goal(flagship)
+      expect(page).to have_css("#widget-failed_transactions.is-landing")
+      expect(page.all(".widget.is-landing", visible: :all).map { |w| w["data-widget-id"] } & seen).to be_empty
     end
   end
 
@@ -173,7 +235,7 @@ RSpec.describe "The morph choreography", type: :system do
     expect(page).to have_css("#dashboard-grid[data-state='moving']")
 
     # Real pointer input, part-way through, on controls that have only just appeared.
-    click_at = ->(selector) { page.driver.browser.action.move_to(find(selector).native).click.perform }
+    click_at = ->(selector) { page.driver.browser.action.move_to(find(selector, wait: 20).native).click.perform }
     click_at.call(".step-button[data-step='cause']")
     expect(focused).to eq("step-cause")
     expect(page).to have_no_css("html[data-flight]") # the click ended the rest of the motion

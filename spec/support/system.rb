@@ -107,7 +107,7 @@ module MorphSystemHelpers
     expect(page).to have_css(%(#dashboard-grid[data-goal="#{text}"][data-state="idle"]))
     # ...and until the arrival effects (tokens and steps appearing in turn,
     # charts being uncovered, figures counting up) have finished.
-    expect(page).to have_no_css(".dashboard.is-understood, .widget.is-landing")
+    expect(page).to have_no_css(".dashboard.is-understood, .widget.is-landing, .widget.is-counting")
   end
 
   # Clicks a suggested goal.
