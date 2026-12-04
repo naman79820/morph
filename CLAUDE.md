@@ -26,6 +26,7 @@ All commands run from the repo root. Development happens in WSL2 Ubuntu
 | Build assets once | `yarn build && yarn build:css` |
 | Capture the flagship morph screenshots (needs `bin/dev` running) | `bundle exec ruby script/screenshots.rb` |
 | Capture each profile and the phone flow (needs `bin/dev` running) | `bundle exec ruby script/profile_screenshots.rb` |
+| Measure the morph's frame rate and capture it (needs `bin/dev` running) | `bundle exec ruby script/morph_capture.rb`, then `python script/assemble_capture.py tmp/morph-frames docs/screenshots` |
 | Production image | `docker build -t morph .` |
 | Deploy | Render Blueprint in `render.yaml`; see `docs/deploy.md` |
 
@@ -70,6 +71,13 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
   two sources of inferred intent (an alert; recent activity). Both pure.
   `LayoutPlanner::PROFILE_RULES` holds what each accessibility profile
   changes in the plan. See `docs/accessibility.md`.
+- Motion: the choreography lives in `morph_controller.js` (`choreograph`,
+  `fly`, `startLanding`, `countUp`, `clickThrough`, `settle`) and the
+  "Design pass" block of `application.tailwind.css`. Rules that must hold:
+  transform and opacity only; nothing but quick cross-fades when
+  `data-motion="none"` or `prefers-reduced-motion`; a new morph calls
+  `settle()` first so nothing is left half-done. See `docs/motion.md` and
+  `spec/system/choreography_spec.rb`.
 - `app/controllers/dashboard_controller.rb`: renders the dashboard, or with
   `?goal=<typed text>` runs the engine and renders that plan server-side
   (viewport class comes from the `morph_viewport` cookie the browser sets).

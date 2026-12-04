@@ -135,11 +135,29 @@ the app. Never hard-code a result.
 
 ## Design direction
 
-A serious operations tool, not a generic AI dashboard. Dense and calm, strong
-typographic hierarchy, tabular numerals, one accent colour, light and dark
-themes. No glassmorphism, glow or decorative gradients. The morph is the
-spectacle, so every animation must show where something went. Keep each
-transition under about half a second.
+Stunning on video, and still a serious operations tool: not a generic AI
+dashboard. (Revised on 4 December 2026; the first direction was "dense and
+calm".)
+
+- The morph is the signature moment and is choreographed: the goal is
+  understood, the dashboard recedes, widgets lift off the grid and travel with
+  depth and shadow, land in step order, the steps draw in, and parked widgets
+  fly into the dock. The return, a goal-to-goal change and the alert morph are
+  choreographed the same way. The whole sequence stays under about 900ms and
+  every movement shows where something went.
+- Depth comes from CSS 3D transforms, perspective and layered shadows. No
+  WebGL and no 3D or animation library.
+- Motion details: charts draw in and the large KPI figures count up once a
+  widget has landed, the command bar and tokens respond as the goal is
+  understood, the inspector's score bars glide, hover and press feel physical.
+- Identity: a display typeface for headings (Space Grotesk, self-hosted),
+  Inter for text, tabular numerals, one accent colour used as a ramp, light
+  and dark themes, a quiet dot-grid backdrop. No glassmorphism or glow.
+- Limits. Animations use transform and opacity only. The reduced-motion and
+  simplified profiles, and `prefers-reduced-motion`, get quick cross-fades and
+  nothing else. Nothing animates while the user is typing. Controls are
+  clickable as soon as they are visible. Screen readers hear only final
+  values. Details and measured frame rates: `docs/motion.md`.
 
 ## Tasks
 

@@ -23,7 +23,7 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
       expect(visible_widgets).to eq(plan.steps.first.widget_ids)
       expect(page.all(".step-heading", visible: :visible).size).to eq(1)
       expect(measured_layout).to eq(planned_layout(plan))
-      expect(page).to have_css(".pager", text: "Step 1 of 4")
+      expect(page).to have_css(".pager", text: /Step\s+1 of 4/)
       expect(find(".pager progress").value.to_i).to eq(1)
       expect(page).to have_button("Previous", disabled: true)
     end
@@ -31,7 +31,7 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
     it "moves through the steps with Next and Previous, lead widget first, focus on the step heading" do
       plan.steps.each_cons(2).with_index(2) do |(_, step), number|
         click_button "Next"
-        expect(page).to have_css(".pager", text: "Step #{number} of 4")
+        expect(page).to have_css(".pager", text: /Step\s+#{number} of 4/)
         expect(visible_widgets).to eq(step.widget_ids)
         expect(visible_widgets.first).to eq(step.widget_ids.first) # the step's lead comes first
         expect(focused).to eq("step-#{step.key}")
@@ -45,16 +45,35 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
     end
 
     it "jumps straight to a step from the step navigation, and announces it" do
+      find(".bar-toggle").click # the compact bar opens to show the step navigation
       click_button "Resolution"
       expect(visible_widgets).to eq(plan.step(:action).widget_ids)
       expect(page).to have_css("[role='status'].sr-only", text: "Step 4 of 4: Resolution.", visible: :all)
+    end
+
+    it "keeps the bar to one compact row that opens on tap" do
+      bar = "document.querySelector('.workspace-bar').getBoundingClientRect().height"
+      compact = page.evaluate_script(bar)
+      expect(compact).to be <= 60 # it used to take about a third of the screen
+      expect(page).to have_no_css("#goal-input", visible: :visible)
+      expect(page).to have_css(".bar-toggle[aria-expanded='false']", text: "Investigate today's failed transactions")
+      expect(page).to have_button("Next")
+
+      find(".bar-toggle").click
+      expect(page).to have_css(".bar-toggle[aria-expanded='true']")
+      expect(page).to have_css("#goal-input", visible: :visible)
+      expect(page).to have_css("[data-token='task_type']", visible: :visible)
+      expect(page.evaluate_script(bar)).to be > compact
+
+      find(".bar-toggle").click
+      expect(page).to have_no_css("#goal-input", visible: :visible)
     end
 
     it "renders the first step on the server after a reload" do
       visit current_url
       wait_for_goal(flagship)
       expect(visible_widgets).to eq(plan.steps.first.widget_ids)
-      expect(page).to have_css(".pager", text: "Step 1 of 4")
+      expect(page).to have_css(".pager", text: /Step\s+1 of 4/)
     end
   end
 

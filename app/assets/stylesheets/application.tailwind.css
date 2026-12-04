@@ -2,10 +2,21 @@
 
 /* ==========================================================================
    Morph design system
-   A dense, calm operations console. One accent colour (teal) for
-   interaction, focus and the primary data series. Red / amber / green are
-   reserved for status. No gradients, glow or glass.
+   A control room, not a spreadsheet: a few planes stacked in depth (the
+   backdrop, the widget grid, the dock, the command bar, the inspector),
+   and a morph in which widgets visibly leave one place and land in
+   another. One accent colour (teal) for interaction, focus, progress and
+   the primary data series. Red / amber / green are reserved for status.
+   Space Grotesk for headings and big figures, Inter for data.
    ========================================================================== */
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("space-grotesk-latin-wght-normal.woff2") format("woff2");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 @font-face {
   font-family: "Inter";
@@ -17,6 +28,7 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace;
 
   /* Type scale (rem): 11 / 12 / 13 / 15 / 18 / 24 / 32 px */
@@ -51,16 +63,24 @@
    the system preference by default, or data-theme when the user chooses. */
 :root {
   color-scheme: light dark;
-  --canvas: light-dark(#f4f5f7, #0c0f13);
-  --surface: light-dark(#ffffff, #141920);
-  --surface-2: light-dark(#f0f2f5, #1a2029);
-  --line: light-dark(#e0e4e9, #262e39);
-  --ink: light-dark(#11151a, #e7eaee);
+  --canvas: light-dark(#f3f4f6, #070a0f);
+  --surface: light-dark(#ffffff, #10151c);
+  --surface-2: light-dark(#eef1f4, #171e28);
+  --line: light-dark(#dde2e8, #222b37);
+  --ink: light-dark(#0e1217, #e9ecf0);
   --ink-2: light-dark(#38414c, #c0c7d0);
-  --muted: light-dark(#5f6976, #8b95a3);
-  --faint: light-dark(#c9d0d8, #3a4452);
-  --accent: light-dark(#0f766e, #2fb5a6);
-  --accent-soft: light-dark(#e1f2ef, #12302d);
+  --muted: light-dark(#5b6572, #8d97a5);
+  --faint: light-dark(#c9d0d8, #364050);
+  /* The one accent, as a three-step ramp: soft (fills), base (controls,
+     text), bright (edges and progress, never text on light). */
+  --accent: light-dark(#0d7269, #33bfae);
+  --accent-soft: light-dark(#dff3ef, #0f2b29);
+  --accent-bright: light-dark(#14a394, #4fe0cd);
+  /* The dots of the backdrop, and the shadows that separate the planes. */
+  --dot: light-dark(rgb(14 18 23 / 0.07), rgb(233 236 240 / 0.055));
+  --shadow-rest: light-dark(0 1px 2px rgb(16 24 40 / 0.05), 0 1px 2px rgb(0 0 0 / 0.5));
+  --shadow-raised: light-dark(0 6px 16px rgb(16 24 40 / 0.08), 0 8px 20px rgb(0 0 0 / 0.55));
+  --shadow-flight: light-dark(0 22px 48px rgb(16 24 40 / 0.2), 0 26px 56px rgb(0 0 0 / 0.7));
   --danger: light-dark(#b42318, #f2766b);
   --warn: light-dark(#a15c07, #e9a23b);
   --ok: light-dark(#0b7a4b, #4cc38a);
@@ -580,28 +600,14 @@
 .workspace-bar { view-transition-name: workspace-bar; }
 .dock { view-transition-name: dock; }
 
-/* Under half a second, easing out so widgets settle rather than stop. */
-::view-transition-group(*) {
-  animation-duration: 420ms;
-  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; }
-
-/* While a widget changes size, show its old and new pictures unscaled and
-   cropped to the moving box, instead of stretching their text. */
-.widget, .dock-chip { view-transition-class: widget; }
-::view-transition-old(.widget), ::view-transition-new(.widget) {
-  width: 100%;
-  height: 100%;
-  object-fit: none;
-  object-position: left top;
-}
+/* Widgets, dock chips and step headings are choreographed as one family. */
+.widget, .dock-chip, .step-heading { view-transition-class: widget; }
 
 /* The plan can ask for no motion (the reduced-motion and simplified
    profiles): boxes jump to their new place and cross-fade quickly. */
 :root[data-motion="none"]::view-transition-group(*) { animation: none; }
 :root[data-motion="none"]::view-transition-old(*),
-:root[data-motion="none"]::view-transition-new(*) { animation-duration: 120ms; }
+:root[data-motion="none"]::view-transition-new(*) { animation-duration: 120ms; animation-fill-mode: both; }
 
 /* ==========================================================================
    Accessibility profiles (data-profile on <html>, chosen in the header)
@@ -644,5 +650,240 @@
   /* No travel or resizing: boxes jump to their new place and the old and
      new pictures cross-fade quickly. */
   ::view-transition-group(*) { animation: none; }
-  ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 120ms; }
+  ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 120ms; animation-fill-mode: both; }
+}
+
+
+/* ==========================================================================
+   Design pass: identity, planes and motion
+   Everything animated below uses transform and opacity only.
+   ========================================================================== */
+
+/* A counting figure changes its own text only; nothing around it reflows. */
+.metric { contain: content; }
+
+/* ---- Identity ------------------------------------------------------------- */
+.brand-name, .step-heading, .hero-line, .inspector-head h2, .metric { font-family: var(--font-display); }
+.brand-name { letter-spacing: -0.02em; }
+.metric { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.step-heading { font-size: var(--text-lg); letter-spacing: -0.01em; }
+
+/* The backdrop: a faint dot grid behind the planes, never under text of its own. */
+body {
+  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+  background-attachment: fixed;
+}
+
+/* ---- Planes: each sits at its own depth ------------------------------------- */
+.app-header { box-shadow: var(--shadow-rest); }
+.workspace-bar {
+  background: color-mix(in srgb, var(--canvas) 86%, var(--surface));
+  box-shadow: var(--shadow-raised);
+  border-bottom-color: var(--line);
+}
+.dock { box-shadow: 0 -8px 20px rgb(0 0 0 / 0.08); }
+.inspector { box-shadow: -16px 0 40px rgb(0 0 0 / 0.16); }
+.widget { position: relative; box-shadow: var(--shadow-rest); }
+/* The lead widget of each step carries the accent along its top edge. */
+.widget[data-lead] { box-shadow: inset 0 2px 0 var(--accent-bright), var(--shadow-rest); }
+.step-number { background: var(--accent); }
+.chip:hover, .dock-chip:hover { background: var(--accent-soft); }
+.pager-progress progress { accent-color: var(--accent-bright); }
+
+/* ---- The first screen ------------------------------------------------------- */
+.hero { @apply pb-1 pt-3; }
+.hero-line { @apply text-2xl font-semibold; letter-spacing: -0.03em; line-height: 1.1; }
+.hero-line em { font-style: normal; color: var(--accent); }
+.hero-sub { @apply mt-1 text-sm; color: var(--muted); max-width: 44rem; }
+/* On the first screen the bar is part of the page, not stuck to the top. */
+.dashboard:not(.has-run)[data-mode="dashboard"] .workspace-bar { position: static; }
+/* Shown on the dashboard until the first goal has run. */
+.dashboard[data-mode="intent"] .hero, .dashboard.has-run .hero { display: none; }
+.dashboard:not(.has-run)[data-mode="dashboard"] .command-input { @apply py-2.5 text-base; max-width: 52rem; }
+
+/* ---- Physical hover and press ------------------------------------------------ */
+.widget::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--shadow-raised);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease-out;
+}
+.widget { transition: transform 160ms ease-out; }
+@media (hover: hover) {
+  .widget:hover { transform: translateY(-2px); }
+  .widget:hover::after { opacity: 1; }
+}
+.btn, .chip, .dock-chip, .step-button, .widget-pin, .widget-dismiss { transition: transform 90ms ease-out; }
+.btn:active:not(:disabled), .chip:active, .dock-chip:active, .step-button:active,
+.widget-pin:active, .widget-dismiss:active { transform: scale(0.96); }
+
+/* ---- The goal is understood: the command bar and its tokens ---------------- */
+.command-bar { position: relative; }
+.command-bar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 2px;
+  background: var(--accent-bright);
+  transform: scaleX(0);
+  transform-origin: left;
+  opacity: 0;
+}
+.dashboard.is-understood .command-bar::after { animation: sweep 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes sweep {
+  0% { transform: scaleX(0); opacity: 1; }
+  70% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+.dashboard.is-understood .understanding > *,
+.dashboard.is-understood .stepper > li {
+  animation: pop-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 45ms + var(--pop-base, 40ms));
+}
+.dashboard.is-understood .stepper > li { --pop-base: 420ms; }
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---- Landing: what a widget does as it arrives -------------------------------
+   The morph controller adds .is-landing and sets --land (ms) to the moment
+   the widget touches down. Charts are uncovered left to right by a cover
+   that scales away; bars grow from their baseline. */
+.kpi-spark, .chart-plot { position: relative; }
+.widget.is-landing .kpi-spark::after,
+.widget.is-landing .chart-plot::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  background: var(--surface);
+  transform-origin: right;
+  animation: uncover 300ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--land, 0) * 1ms);
+}
+@keyframes uncover { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.widget.is-landing .hbar rect {
+  transform-box: fill-box;
+  transform-origin: left;
+  animation: grow-x 300ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--land, 0) * 1ms);
+}
+@keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.widget.is-landing .chart-heatmap svg {
+  animation: fade-in 300ms ease-out both;
+  animation-delay: calc(var(--land, 0) * 1ms);
+}
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---- The inspector slides in as a plane, and its score bars glide ---------- */
+.dashboard[data-inspector="docked"] .inspector[open] { animation: slide-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes slide-in { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+.score-bar {
+  display: block;
+  height: 4px;
+  margin: 0.3rem 0 0.2rem;
+  border-radius: 2px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.score-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent-bright);
+  transform-origin: left;
+  transform: scaleX(var(--v, 0));
+  transition: transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ---- The morph itself -------------------------------------------------------
+   Positions are choreographed by the morph controller with the Web
+   Animations API (transform and opacity on each widget's snapshot), so the
+   browser's default snapshot animation, which resizes boxes, is off.
+   Without the controller's choreography boxes simply jump and cross-fade. */
+::view-transition { pointer-events: none; } /* the page stays clickable throughout */
+::view-transition-group(*) { animation: none; }
+/* The pictures inherit their fill mode from the group, which "animation:
+   none" has just reset: without "both" an old picture would reappear at
+   full strength the moment its fade ended. */
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: 160ms; animation-fill-mode: both; }
+/* The bar changes height between layouts; its old picture must not hang out below the new one. */
+::view-transition-group(workspace-bar) { overflow: clip; }
+/* Each widget's snapshot fills its moving box exactly, so scaling the box
+   scales the picture with it. */
+::view-transition-group(.widget) { perspective: 1400px; }
+::view-transition-image-pair(.widget) { border-radius: 6px; }
+::view-transition-old(.widget), ::view-transition-new(.widget) {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+/* In a choreographed morph (data-flight on <html>) the controller drives
+   each snapshot's fade itself, in step with its travel. */
+:root[data-flight]::view-transition-old(.widget),
+:root[data-flight]::view-transition-new(.widget) { animation: none; }
+/* While a widget is in the air it casts a deeper shadow (set, not animated). */
+:root[data-flight]::view-transition-image-pair(.widget) { box-shadow: var(--shadow-flight); }
+/* The page behind recedes as the old layout leaves and the new one arrives. */
+:root[data-flight]::view-transition-old(root) { animation: recede 220ms ease-out both; }
+:root[data-flight]::view-transition-new(root) { animation: arrive 320ms 80ms ease-out both; }
+@keyframes recede { to { opacity: 0; transform: scale(0.985); } }
+@keyframes arrive { from { opacity: 0; transform: scale(0.992); } }
+
+/* ---- The phone bar: one compact row that opens on tap ------------------------ */
+.bar-toggle { display: none; }
+.pager-arrow { display: none; }
+@media (max-width: 640px) {
+  .dashboard[data-mode="intent"] .bar-toggle {
+    @apply flex min-w-0 flex-1 items-center gap-1 rounded px-2 text-left text-xs font-medium;
+    min-height: 2rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .bar-toggle-text { @apply min-w-0 flex-1 truncate; }
+  .bar-toggle::after { content: "▾"; color: var(--muted); }
+  .dashboard[data-bar="open"] .bar-toggle::after { content: "▴"; }
+  /* Collapsed: only back, the goal, and previous / step / next stay. */
+  .dashboard[data-mode="intent"]:not([data-bar="open"]) :is(.command-bar, .inspector-open, .simulate-alert, .active-goal, .engine-message) { display: none; }
+  .dashboard[data-mode="intent"] .bar-row { flex-wrap: nowrap; }
+  .dashboard[data-mode="intent"][data-bar="open"] .bar-row { flex-wrap: wrap; }
+  .dashboard[data-mode="intent"] .return-text { @apply sr-only; }
+  .dashboard[data-mode="intent"] .pager { width: auto; flex: 0 0 auto; gap: 0.25rem; }
+  .dashboard[data-mode="intent"] .pager .btn { @apply px-2; min-width: 2rem; justify-content: center; }
+  .dashboard[data-mode="intent"] .pager-word, .dashboard[data-mode="intent"] .pager-long { @apply sr-only; }
+  .dashboard[data-mode="intent"] .pager-arrow { display: inline; }
+  .dashboard[data-mode="intent"] .pager-progress { flex: 0 0 auto; }
+  /* Progress becomes a thin line along the bottom edge of the bar. */
+  .dashboard[data-mode="intent"] .pager-progress progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    width: 100%;
+    height: 3px;
+  }
+}
+
+/* ---- No travel, tilt, counting or draw-in when motion is not wanted ----------
+   The reduced-motion and simplified profiles (data-motion="none"), and the
+   system preference, get quick cross-fades only. */
+:root[data-motion="none"] .widget.is-landing :is(.kpi-spark, .chart-plot)::after { display: none; }
+:root[data-motion="none"] :is(.widget, .btn, .chip, .dock-chip, .step-button, .widget-pin, .widget-dismiss) { transition: none; }
+:root[data-motion="none"] .widget:hover { transform: none; }
+:root[data-motion="none"] .dashboard.is-understood :is(.understanding > *, .stepper > li),
+:root[data-motion="none"] .dashboard.is-understood .command-bar::after,
+:root[data-motion="none"] .widget.is-landing :is(.hbar rect, .chart-heatmap svg),
+:root[data-motion="none"] .inspector[open] { animation: none; }
+:root[data-motion="none"] .score-bar i { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .widget.is-landing :is(.kpi-spark, .chart-plot)::after { display: none; }
+  .widget:hover { transform: none; }
+  ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 120ms; animation-fill-mode: both; }
 }

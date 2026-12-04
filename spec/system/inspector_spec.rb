@@ -124,6 +124,7 @@ RSpec.describe "The inspector: Why this layout", type: :system do
       wait_for_goal("")
       type_goal(goal)
       wait_for_goal(goal)
+      find(".bar-toggle").click # open the compact bar to reach the button
       click_button "Why this layout"
     end
 
