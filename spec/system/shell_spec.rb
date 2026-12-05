@@ -102,8 +102,39 @@ RSpec.describe "The app shell", type: :system do
 
     it "is used automatically where the full sidebar would cost the grid its desktop plan" do
       expect(rail?).to be(true)
-      expect(page).to have_no_button("Collapse sidebar") # nothing to choose at this width
       expect(page).to have_css("#dashboard-grid[data-viewport='desktop']")
+    end
+
+    it "expands as an overlay with labels, without moving or re-planning the page, and closes on Escape or a click outside" do
+      grid = "document.getElementById('dashboard-grid').getBoundingClientRect().width"
+      width = page.evaluate_script(grid)
+
+      click_button "Expand sidebar"
+      expect(rail?).to be(false)
+      within(".sidebar") do
+        expect(page).to have_css(".side-text", text: "Time a task", visible: :visible)
+        expect(page).to have_css(".step-title", text: "Root cause", visible: :visible)
+        expect(page).to have_css(".brand-name", text: "Morph", visible: :visible)
+      end
+      expect(page.evaluate_script("document.querySelector('.sidebar').getBoundingClientRect().width")).to be >= 220
+      expect(page.evaluate_script("getComputedStyle(document.querySelector('.sidebar')).position")).to eq("fixed")
+      expect(page.evaluate_script(grid)).to eq(width) # the page under it did not move
+      expect(page).to have_css("#dashboard-grid[data-viewport='desktop'][data-state='idle']")
+
+      press(:escape)
+      expect(rail?).to be(true)
+      expect(page).to have_css("#dashboard-grid[data-mode='intent']") # Escape closed the overlay, not the goal
+
+      click_button "Expand sidebar"
+      page.execute_script("document.querySelector('.scrim').click()")
+      expect(rail?).to be(true)
+    end
+
+    it "closes the overlay when a step is chosen from it" do
+      click_button "Expand sidebar"
+      within(".sidebar") { click_button "Related events" }
+      expect(rail?).to be(true)
+      expect(focused).to eq("step-context")
     end
 
     it "gives every icon an accessible name and a tooltip that shows on keyboard focus" do

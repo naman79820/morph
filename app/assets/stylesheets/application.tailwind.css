@@ -115,7 +115,7 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   --gap: 0.75rem;
-  --row-h: 7.5rem;   /* height of one grid row */
+  --row-h: 8.75rem;  /* height of one grid row */
   --header-h: 0px;   /* there is no header above the top bar; kept for the rules that add it */
   --bar-h: 3rem;     /* measured by the morph controller */
   --radius: 10px;    /* cards and panels */
@@ -152,10 +152,13 @@
   /* ---- Data labels: what kind of data this is, and which day -------------- */
   .data-labels { @apply flex items-center gap-2 text-xs; white-space: nowrap; }
   .synthetic-label {
-    @apply rounded-full px-2 py-0.5 text-2xs font-semibold uppercase tracking-wider;
-    color: var(--warn);
-    background: var(--warn-soft);
+    @apply inline-flex items-center gap-1.5 px-2 py-0.5 text-2xs font-semibold uppercase tracking-wider;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: var(--ink-2);
+    background: var(--surface-2);
   }
+  .synthetic-label::before { content: ""; width: 0.375rem; height: 0.375rem; border-radius: 50%; background: var(--warn); }
   .demo-day { color: var(--muted); }
 
   .btn {
@@ -194,7 +197,7 @@
     grid-template-columns: repeat(var(--columns, 12), minmax(0, 1fr));
     grid-auto-flow: row;
   }
-  .dashboard-grid[data-density="comfortable"] { --gap: 1rem; }
+  .dashboard-grid[data-density="comfortable"] { --gap: 1.25rem; }
   .widget {
     grid-column: var(--col, auto) / span var(--cs, 3);
     grid-row: var(--row, auto) / span var(--rs, 1);
@@ -224,7 +227,7 @@
     .dashboard-grid[data-mode="dashboard"] > .widget,
     .dashboard-grid[data-mode="dashboard"] > .widget[data-size="compact"] { grid-column: span 1; }
   }
-  .dashboard-grid[data-density="spacious"] { --gap: 1.25rem; }
+  .dashboard-grid[data-density="spacious"] { --gap: 1.5rem; }
   /* One step at a time: everything outside the current step is off screen. */
   .dashboard-grid > [data-off-step] { display: none; }
 
@@ -629,8 +632,8 @@
 :root { --target: 1.5rem; --focus-w: 2px; }
 /* Larger targets make every widget's header taller, so these two profiles
    also get a taller grid row; a one-row tile still fits its figure. */
-:root[data-profile="low_vision"] { font-size: 125%; --target: 2.75rem; --focus-w: 3px; --row-h: 9rem; }
-:root[data-profile="simplified"] { font-size: 112.5%; --target: 2.75rem; --focus-w: 3px; --row-h: 9rem; }
+:root[data-profile="low_vision"] { font-size: 125%; --target: 2.75rem; --focus-w: 3px; --row-h: 10rem; }
+:root[data-profile="simplified"] { font-size: 112.5%; --target: 2.75rem; --focus-w: 3px; --row-h: 10rem; }
 :root[data-profile="keyboard_only"] { --target: 2rem; --focus-w: 3px; }
 
 :focus-visible { outline-width: var(--focus-w); }
@@ -1067,7 +1070,26 @@ html { -webkit-tap-highlight-color: transparent; }
 
 /* The rail: icons only. Each control's name is still there as text; it
    becomes a tooltip beside the icon, shown on hover and on keyboard focus. */
-@media (max-width: 1399px) { .rail-toggle { display: none; } }
+/* Each has its own column, so the page stays put when the sidebar floats. */
+.sidebar { grid-column: 1; }
+.shell-main { grid-column: 2; }
+/* Between 900 and 1400 pixels the sidebar's column is always rail-wide, so
+   the grid keeps the planner's desktop layout (common laptops are 1366
+   wide). Expanding the rail there opens the full sidebar, labels and all,
+   as an overlay over the page; a click outside or Escape closes it. */
+@media (min-width: 900px) and (max-width: 1399px) {
+  .app-shell { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+  :root:not([data-rail="collapsed"]) .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 50;
+    width: var(--side-w);
+    box-shadow: var(--shadow-flight);
+    animation: rail-open 220ms var(--ease-drawer) both;
+  }
+  :root:not([data-rail="collapsed"]) .scrim { display: block; position: fixed; inset: 0; z-index: 45; background: rgb(7 14 28 / 0.35); }
+}
+@keyframes rail-open { from { transform: translateX(-24px); opacity: 0; } }
 @media (min-width: 900px) {
   :root[data-rail="collapsed"] .app-shell { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
   :root[data-rail="collapsed"] .sidebar { align-items: center; padding-inline: 0.5rem; }
@@ -1114,6 +1136,7 @@ html { -webkit-tap-highlight-color: transparent; }
 .scrim, .menu-button, .phone-head { display: none; }
 @media (max-width: 899px) {
   .app-shell { grid-template-columns: minmax(0, 1fr); }
+  .shell-main { grid-column: 1; }
   .sidebar {
     position: fixed;
     inset: 0 auto 0 0;
@@ -1221,24 +1244,29 @@ html { -webkit-tap-highlight-color: transparent; }
 .btn-primary { box-shadow: 0 1px 0 rgb(255 255 255 / 0.18) inset, var(--shadow-rest); }
 .btn-primary:hover:not(:disabled) { filter: none; background: color-mix(in srgb, var(--accent) 88%, #000); border-color: transparent; }
 .chip { height: 1.875rem; padding: 0 0.875rem; transition: transform 100ms var(--ease-out), background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+/* Status labels: a small coloured dot and the word, in the text's own
+   colour. No fill and no rounding; the word is always the label, so colour
+   is never the only signal. One style, used for every status. */
 .pill {
-  @apply inline-block rounded-full font-semibold;
-  padding: 0.0625rem 0.5rem;
+  @apply inline-flex flex-none items-center font-medium;
+  gap: 0.375rem;
+  align-self: flex-start;
+  padding: 0;
   border: 0;
-  font-size: 0.6875rem;
-  line-height: 1.5;
-  letter-spacing: 0.01em;
+  border-radius: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  letter-spacing: 0;
   text-transform: none;
   white-space: nowrap;
   color: var(--ink-2);
-  background: var(--surface-2);
+  background: none;
 }
-.pill { flex: none; align-self: flex-start; }
-.pill::first-letter { text-transform: uppercase; }
-.pill[data-tone="danger"] { color: var(--danger); background: var(--danger-soft); }
-.pill[data-tone="warn"] { color: var(--warn); background: var(--warn-soft); }
-.pill[data-tone="ok"] { color: var(--ok); background: var(--ok-soft); }
-.pill[data-tone="held"] { color: var(--held); background: var(--held-soft); }
+.pill::before { content: ""; flex: none; width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: var(--faint); }
+.pill[data-tone="danger"]::before { background: var(--danger); }
+.pill[data-tone="warn"]::before { background: var(--warn); }
+.pill[data-tone="ok"]::before { background: var(--ok); }
+.pill[data-tone="held"]::before { background: var(--held); }
 
 /* ---- The hero: the top of the dashboard on a first visit -------------------- */
 .hero {
@@ -1409,33 +1437,52 @@ html { -webkit-tap-highlight-color: transparent; }
 }
 
 /* ---- Cards ------------------------------------------------------------------ */
-.widget { padding: 0.75rem 0.875rem 0.625rem; border-radius: var(--radius); container: card / size; }
-.widget-head { @apply mb-2 flex items-start justify-between gap-2; }
+.widget { padding: 1rem 1.125rem 0.875rem; border-radius: var(--radius); container: card / size; }
+.widget-head { @apply mb-2.5 flex items-start justify-between gap-2; }
 .widget-heading { @apply min-w-0 flex-1; }
-.widget-title { @apply truncate font-semibold; font-size: 0.8125rem; line-height: 1.3; letter-spacing: 0; text-transform: none; color: var(--ink); }
-.widget-sub { @apply truncate; font-size: 0.71875rem; line-height: 1.35; color: var(--muted); }
+.widget-title { @apply truncate font-semibold; font-size: 0.875rem; line-height: 1.3; letter-spacing: -0.005em; text-transform: none; color: var(--ink); }
+/* The subtitle may take two lines: a sentence cut off mid-word helps nobody. */
+.widget-sub {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--muted);
+  text-wrap: pretty;
+}
 .widget-range {
-  @apply flex-none rounded-full font-medium;
-  padding: 0.0625rem 0.5rem;
+  @apply flex-none font-medium;
+  padding: 0.0625rem 0.4375rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
   font-size: 0.6875rem;
   line-height: 1.5;
   white-space: nowrap;
-  color: var(--ink-2);
-  background: var(--surface-2);
+  color: var(--muted);
 }
+/* Title, then the figure, then the detail: three clearly different weights. */
+.metric { font-size: 1.75rem; line-height: 1.1; }
+.kpi-line { @apply mt-1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; text-overflow: clip; color: var(--muted); }
+/* A status inside a sentence keeps a space either side. */
+:is(.note, .summary, .kpi-line) .pill { display: inline-flex; margin-inline: 0.3rem; vertical-align: baseline; }
+.summary { font-size: 0.8125rem; line-height: 1.45; }
+.widget-body { gap: 0.625rem; }
 /* A one-row card has no room for the subtitle; a narrow one none for the range. */
-@container card (max-height: 8.6rem) { .widget-sub { display: none; } }
+@container card (max-height: 9.6rem) { .widget-sub { display: none; } }
 @container card (max-width: 14.5rem) { .widget-range { display: none; } }
 ::view-transition-image-pair(.widget) { border-radius: 10px; }
 
 /* Figures: a large number, and the change as a chip coloured by whether it is good. */
-.delta { @apply inline-flex items-center rounded-full font-semibold; padding: 0 0.4rem; font-size: 0.6875rem; line-height: 1.55; }
-.delta.is-good { color: var(--ok); background: var(--ok-soft); }
-.delta.is-bad { color: var(--danger); background: var(--danger-soft); }
+.delta { @apply font-semibold; font-size: 0.75rem; }
+.delta.is-good { color: var(--ok); }
+.delta.is-bad { color: var(--danger); }
 
 /* Tables: quiet rules, a highlight under the pointer, and monospace for
    references, UTRs and every number. */
-table.data th, table.data td { @apply py-1.5; border-bottom-color: color-mix(in srgb, var(--line) 70%, transparent); }
+table.data th, table.data td { @apply py-2 pr-3; border-bottom-color: color-mix(in srgb, var(--line) 70%, transparent); }
 table.data tbody tr { transition: background-color 100ms ease; }
 table.data tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
 .mono, table.data td.num { font-family: var(--font-mono); font-size: 0.71875rem; letter-spacing: -0.01em; }
@@ -1461,7 +1508,7 @@ table.data tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 55
   & .scene-heading { animation: none; transform: translateY(calc(var(--v) * var(--y1))); opacity: var(--o1); }
   & .scene-name[style*="--k: 1"] { opacity: 1; }
   & .scene-toggle { display: none; }
-  & :is(.sidebar, .scrim) { transition: none; }
+  & :is(.sidebar, .scrim) { transition: none; animation: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-copy > *, .hero .goal-chips, .hero-mark .mark-cell, .scene-name { animation: none; }
@@ -1470,3 +1517,46 @@ table.data tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 55
   .scene-name[style*="--k: 1"] { opacity: 1; }
   .scene-toggle { display: none; }
 }
+
+/* ---- The command bar's suggestion list ---------------------------------------
+   A popup under the field. It overlays the page, so opening it moves
+   nothing, and it appears without animation: it is driven from the keyboard
+   many times a day. */
+.suggest {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-width: 44rem;
+  max-height: min(26rem, 70vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.375rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+.suggest[hidden], .suggest-none[hidden] { display: none; }
+.suggest-none { @apply px-2.5 pb-1 pt-2 text-sm; color: var(--ink-2); }
+.suggest-heading { @apply px-2.5 pb-1 pt-2 font-semibold; font-size: 0.6875rem; color: var(--muted); }
+.suggest-option {
+  @apply flex items-center justify-between gap-3 px-2.5;
+  min-height: max(2.125rem, var(--target));
+  padding-block: 0.375rem;
+  border-radius: 7px;
+  font-size: 0.8125rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+.suggest-option:hover { background: var(--surface-2); }
+.suggest-option[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.suggest-text { @apply min-w-0 truncate; }
+.suggest-option[data-kind="run"] { flex-wrap: wrap; }
+/* The matching part: heavier and in the accent, readable on either background. */
+.suggest-text mark { background: none; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.suggest-note { @apply flex-none; font-size: 0.6875rem; color: var(--muted); white-space: nowrap; }
+.suggest-tokens { @apply flex min-w-0 flex-wrap items-center gap-1.5; }
+.suggest-token { @apply inline-flex items-center gap-1 px-1.5; border: 1px solid var(--line); border-radius: 4px; font-size: 0.71875rem; line-height: 1.6; background: var(--surface); }
+.suggest-token-label { @apply font-semibold uppercase; font-size: 0.625rem; letter-spacing: 0.04em; color: var(--muted); }

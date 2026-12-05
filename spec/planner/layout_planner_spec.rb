@@ -289,13 +289,31 @@ RSpec.describe LayoutPlanner do
       expect(plan.placements.map(&:widget_id)).to eq(Widgets::ORDER)
       expect(plan.placements.map(&:size)).to eq(registry.declarations.map(&:default_size))
       expect(plan.parked).to be_empty
-      expect(plan.density).to eq(:compact)
+      expect(plan.density).to eq(:comfortable)
       expect(plan.steps.map(&:key)).to eq([ :dashboard ])
     end
 
     it "fills complete 12-column rows at the top of the dashboard" do
       top = plan.placements.select { |p| p.row == 1 }
       expect(top.sum(&:col_span)).to eq(12)
+    end
+
+    it "leaves no gap anywhere: every cell of every row is covered exactly once" do
+      cells = plan.placements.flat_map do |p|
+        (p.row...(p.row + p.row_span)).to_a.product((p.col...(p.col + p.col_span)).to_a)
+      end
+      expect(cells.uniq.size).to eq(cells.size)
+      expect(cells.size).to eq(plan.rows * 12)
+    end
+
+    it "opens with the four headline figures and then payments over time as the one large card" do
+      first_row = plan.placements.select { |p| p.row == 1 }.map(&:widget_id)
+      expect(first_row).to eq(%w[kpi_gmv kpi_success_rate kpi_failed retry_recovery])
+      lead = plan.placement("volume_timeline")
+      expect([ lead.row, lead.col_span, lead.row_span ]).to eq([ 2, 12, 3 ])
+      # A 1440 by 900 window shows about six rows: seven widgets, not ten.
+      first_screen = plan.placements.select { |p| p.row <= 5 }
+      expect(first_screen.size).to be <= 8
     end
   end
 

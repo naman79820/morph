@@ -177,7 +177,8 @@ class LayoutPlanner
   # ---- No intent: the full dashboard ----------------------------------------
 
   # Every widget at its default size in registry order, packed the same way
-  # the browser's grid packs them (grid-auto-flow: dense).
+  # the browser's grid packs them (grid-auto-flow: dense). The dashboard gets
+  # the same room as a goal's workspace (comfortable), not a denser grid.
   def default_plan
     members = registry.declarations.each_with_index.map do |declaration, position|
       Candidate.new(declaration: declaration, position: position, score: 0.0, size: declaration.default_size, step: :dashboard)
@@ -186,7 +187,7 @@ class LayoutPlanner
     # own auto-placement does with the same spans.
     placements, _, _, rows = pack({ dashboard: members }, headings: false, fill: false, restart: false) { "Part of the full dashboard" }
     LayoutPlan.new(
-      intent: nil, viewport: @viewport, profile: @profile, density: :compact, columns: columns, rows: rows,
+      intent: nil, viewport: @viewport, profile: @profile, density: :comfortable, columns: columns, rows: rows,
       flow: :scroll, motion: rules[:motion],
       steps: [ LayoutPlan::Step.new(key: :dashboard, title: "Dashboard", widget_ids: members.map(&:id), row: nil, rows: rows) ],
       placements: placements,

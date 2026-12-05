@@ -15,10 +15,17 @@ module Widgets
   # The curated order of the full dashboard. Widgets not listed here are
   # appended alphabetically, so a new widget shows up without editing this.
   # Order also breaks ties in the planner: earlier wins.
+  #
+  # The order is also the dashboard's composition. With each widget at its
+  # default size the rows below are complete (12 columns, no gaps): the
+  # four headline figures; payments over time, large, as the main overview;
+  # the three views of where failures are; alerts beside the reasons; then
+  # the tables.
   ORDER = %w[
     kpi_gmv kpi_success_rate kpi_failed retry_recovery
-    volume_timeline method_failure_rates alerts
-    bank_health bank_hour_heatmap failure_reasons
+    volume_timeline
+    bank_health bank_hour_heatmap method_failure_rates
+    alerts failure_reasons
     failed_transactions events_feed
     latency_percentiles merchant_impact top_merchants
     refund_queue merchant_detail resolution_actions

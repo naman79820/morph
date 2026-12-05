@@ -117,5 +117,32 @@ The command bar (Ctrl+K or Cmd+K, or click it) posts the text to `POST /morph`.
 The answer's `engine` key carries the tier, label, confidence and message, and
 the page shows them as they are. What was understood appears as editable
 tokens (task, time, bank, merchant, method, reason); changing one posts the
-edited intent back and re-plans, labelled "Edited by you". Up and Down in the
-bar step through recent goals (kept in the browser's local storage).
+edited intent back and re-plans, labelled "Edited by you". Recent goals
+(kept in the browser's local storage) appear in the suggestion list.
+
+### Suggestions while typing
+
+As a goal is typed the command bar shows a list (an ARIA combobox with a
+listbox; `app/javascript/controllers/suggest_controller.js`):
+
+1. **Run as typed**, with what the rules tier understands right now shown as
+   tokens. This comes from `GET /understand?q=...` (`SuggestionsController`),
+   which calls `RulesClassifier` directly. It never builds the `IntentEngine`,
+   so **the language model cannot be called while someone is typing**; a spec
+   sets a key and checks that no request leaves. The model may still be used
+   after the goal is submitted, exactly as before.
+2. **Names** that complete the word being typed: banks, merchants, payment
+   methods and failure reasons from the catalogue already in the page, with
+   one wrong, missing or extra letter forgiven after three letters, and
+   payment references (looked up by prefix on the server).
+3. **Goals** that contain every word typed: recent goals first, then the
+   suggested ones, with the matching part marked.
+4. If nothing matches and nothing is understood, it says so and offers the
+   suggested goals.
+
+Goal and name matching runs in the browser on every keystroke, so those
+rows never wait for the network. The "understood" row is asked for 30 ms
+after the last keystroke; locally the answer is back within about 50 ms of
+the key, and on a hosted copy it takes one round trip. The list is an
+overlay, so opening it moves nothing. Arrow keys move through it, Enter runs
+the chosen goal or the typed text, Tab completes a name, Escape closes it.

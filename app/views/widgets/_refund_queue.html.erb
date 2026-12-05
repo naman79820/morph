@@ -7,7 +7,7 @@
         <tr>
           <th scope="row"><%= refund.merchant.name %></th>
           <td class="num"><%= inr(refund.amount_paise) %></td>
-          <td class="col-opt"><%= refund.auto_reversal? ? "Auto-reversal" : "Customer" %> <span class="pill" data-tone="<%= { "pending" => "warn", "processing" => "warn", "failed" => "danger", "completed" => "ok" }[refund.status] %>"><%= refund.status %></span></td>
+          <td class="col-opt"><%= refund.auto_reversal? ? "Auto-reversal" : "Customer" %> <span class="pill" data-tone="<%= { "pending" => "warn", "processing" => "warn", "failed" => "danger", "completed" => "ok" }[refund.status] %>"><%= refund.status.humanize %></span></td>
           <td class="col-wide"><%= refund.payment.bank.short_name %></td>
           <td class="num"><%= age(now - refund.requested_at) %></td>
         </tr>

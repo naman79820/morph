@@ -84,7 +84,6 @@ export default class extends Controller {
     this.engine = this.engineValue     // how the goal was understood (tier, confidence, message)
     this.previousPlan = null           // the plan before this one, for "what changed"
     this.ticket = 0                    // increases with every morph; a stale response is dropped
-    this.recentIndex = -1              // position while stepping through recent goals
     this.currentStep = this.plan.steps[0]?.key // the step on screen in a stepped flow
     this.viewportClass = this.viewport()
     this.declinedSuggestions = new Set() // task types the user said no to
@@ -174,17 +173,6 @@ export default class extends Controller {
     this.inputTarget.value = goal
     this.rememberGoal(goal)
     this.morph({ goal }, { focus: () => this.focusFirstStep() })
-  }
-
-  // Up and Down in the command bar step through recent goals.
-  recallGoal(event) {
-    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
-    const recent = this.recentGoals()
-    if (recent.length === 0) return
-    event.preventDefault()
-    const step = event.key === "ArrowUp" ? 1 : -1
-    this.recentIndex = Math.max(-1, Math.min(recent.length - 1, this.recentIndex + step))
-    this.inputTarget.value = this.recentIndex === -1 ? "" : recent[this.recentIndex]
   }
 
   returnToDashboard(event) {
@@ -408,12 +396,22 @@ export default class extends Controller {
   // choice is remembered; a window too narrow for both is always a rail.
   toggleRail() {
     const collapsed = document.documentElement.dataset.rail !== "collapsed"
-    try {
-      window.localStorage.setItem("morph.rail", collapsed ? "collapsed" : "expanded")
-    } catch (error) {
-      // Private browsing: the choice lasts for this page only.
+    // On a narrower window the expanded sidebar is a temporary overlay, so
+    // only a wide window's choice is remembered.
+    if (!this.narrow.matches) {
+      try {
+        window.localStorage.setItem("morph.rail", collapsed ? "collapsed" : "expanded")
+      } catch (error) {
+        // Private browsing: the choice lasts for this page only.
+      }
     }
     this.setRail(collapsed)
+    if (!collapsed && this.narrow.matches) this.sidebarTarget.querySelector(".side-command").focus()
+  }
+
+  // True while the sidebar is open over the page (narrower windows only).
+  railFloating() {
+    return this.narrow.matches && window.innerWidth >= 900 && document.documentElement.dataset.rail !== "collapsed"
   }
 
   railChoice() {
@@ -439,6 +437,12 @@ export default class extends Controller {
   }
 
   closeMenu() {
+    // The same gesture closes the laptop overlay and the phone drawer.
+    if (this.railFloating()) {
+      this.setRail(true)
+      this.railToggleTarget.focus({ preventScroll: true })
+      return
+    }
     if (document.documentElement.dataset.menu !== "open") return
     delete document.documentElement.dataset.menu
     this.menuButtonTarget.setAttribute("aria-expanded", "false")
@@ -566,8 +570,8 @@ export default class extends Controller {
     } else if ((event.ctrlKey || event.metaKey) && event.key === ",") {
       event.preventDefault()
       this.previousStep()
-    } else if (event.key === "Escape" && document.documentElement.dataset.menu === "open") {
-      this.closeMenu() // the drawer first; the goal stays
+    } else if (event.key === "Escape" && (document.documentElement.dataset.menu === "open" || this.railFloating())) {
+      this.closeMenu() // the drawer or the sidebar overlay first; the goal stays
     } else if (event.key === "Escape" && !event.defaultPrevented) {
       // Escape closes the docked inspector if focus is in it; otherwise it
       // leaves the goal. (A modal drawer handles Escape itself.)
@@ -993,7 +997,6 @@ export default class extends Controller {
   }
 
   rememberGoal(goal) {
-    this.recentIndex = -1
     const recent = [goal, ...this.recentGoals().filter((other) => other !== goal)].slice(0, RECENT_LIMIT)
     try {
       window.localStorage.setItem(RECENT_KEY, JSON.stringify(recent))

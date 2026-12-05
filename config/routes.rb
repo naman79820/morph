@@ -7,6 +7,10 @@ Rails.application.routes.draw do
   # IntentSpec + viewport in, LayoutPlan out.
   post "morph" => "morph#create"
 
+  # What the rules tier understands of a goal while it is being typed
+  # (the command bar's suggestion list). Never calls the language model.
+  get "understand" => "suggestions#show"
+
   # What the visitor teaches Morph: pins, dismissals, dwell time, token edits.
   post "feedback" => "feedback#create"
   post "feedback/dwell" => "feedback#dwell"

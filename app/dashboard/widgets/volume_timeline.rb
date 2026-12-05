@@ -7,7 +7,7 @@ module Widgets
             purpose: "Shows payments over the day, with failures marked",
             serves: { monitor: 1.0, investigate: 0.8, compare: 0.5, report: 0.5, resolve: 0.3 },
             entities: %i[banks merchants payment_methods], reads: %i[transactions],
-            sizes: { compact: [ 3, 1 ], standard: [ 6, 2 ], expanded: [ 12, 3 ] }
+            sizes: { compact: [ 3, 1 ], standard: [ 6, 2 ], expanded: [ 12, 3 ] }, default_size: :expanded
 
     private
 

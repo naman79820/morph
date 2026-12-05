@@ -102,6 +102,8 @@ RSpec.describe "The first-visit hero", type: :system do
     it "flies miniatures into the real widgets and the command bar into the top bar, in one view transition" do
       stage = page.evaluate_script("(() => { const r = document.querySelector('.scene-stage').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] })()")
       slow_motion(0.1)
+      # Put the scene on its "investigate" layout, where the table's miniature is in view.
+      page.execute_script("document.getAnimations().filter((a) => (a.animationName || '').startsWith('scene-')).forEach((a) => { a.currentTime = 4500 })")
       submit_goal(flagship)
       expect(page).to have_css("html[data-flight]")
       expect(page).to have_css("#dashboard-grid[data-state='moving']")

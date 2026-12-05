@@ -35,17 +35,27 @@
           first visit and in the top bar afterwards; the morph controller
           moves it between the two slots. %>
       <% command = capture do %>
-        <div class="command-wrap" data-morph-target="command">
+        <div class="command-wrap" data-morph-target="command" data-controller="suggest"
+             data-suggest-url-value="<%= understand_path %>"
+             data-suggest-options-value="<%= @token_options.to_json %>"
+             data-suggest-goals-value="<%= @suggestions.to_json %>">
           <form class="command-bar" role="search" action="<%= root_path %>" method="get"
-                data-action="submit->morph#submitGoal" data-morph-target="form">
+                data-action="submit->morph#submitGoal submit->suggest#close" data-morph-target="form">
             <label class="sr-only" for="goal-input">What do you want to do?</label>
             <input id="goal-input" class="command-input" type="text" name="goal" maxlength="300" autocomplete="off"
                    placeholder="Type a goal, for example: why are UPI payments failing at Kaveri Bank…"
                    value="<%= @typed %>" aria-describedby="goal-hint goal-message"
-                   data-morph-target="input" data-action="keydown->morph#recallGoal">
+                   role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="goal-suggestions"
+                   data-morph-target="input" data-suggest-target="input"
+                   data-action="input->suggest#typed keydown->suggest#keydown blur->suggest#blurred">
             <kbd class="command-hint" id="goal-hint" title="Press Ctrl+K (Cmd+K on a Mac) to type a goal, Up for recent goals">Ctrl&nbsp;K</kbd>
             <button type="submit" class="btn btn-primary command-go">Go</button>
             <span class="command-pending" data-morph-target="pending" hidden>Working out what you mean…</span>
+            <%# The suggestion list (see suggest_controller.js). Focus stays in the field. %>
+            <div class="suggest" data-suggest-target="popup" hidden>
+              <p class="suggest-none" data-suggest-target="none" role="status" hidden>Nothing matches that yet. Try one of the suggested goals:</p>
+              <div id="goal-suggestions" role="listbox" aria-label="Suggestions" data-suggest-target="list"></div>
+            </div>
           </form>
           <%# What the engine said: low confidence, an unknown name, or not understood. %>
           <p class="engine-message" id="goal-message" role="status" aria-live="polite"

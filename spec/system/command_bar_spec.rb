@@ -93,20 +93,20 @@ RSpec.describe "The command bar", type: :system do
     expect(find("[data-token='banks']").value).to eq("")
   end
 
-  it "recalls recent goals with the up arrow" do
+  it "recalls recent goals from the suggestion list with the arrow keys" do
     type_goal("settlement report for yesterday")
     wait_for_goal("settlement report for yesterday")
     type_goal("compare Kaveri and Lotus")
     wait_for_goal("compare Kaveri and Lotus")
 
     input = find("#goal-input")
-    input.set("")
-    input.send_keys(:up)
-    expect(input.value).to eq("compare Kaveri and Lotus")
-    input.send_keys(:up)
-    expect(input.value).to eq("settlement report for yesterday")
-    input.send_keys(:down)
-    expect(input.value).to eq("compare Kaveri and Lotus")
+    input.set("") # an empty field lists recent goals first
+    recent = page.all("#goal-suggestions [role='option'][data-kind='goal']").map { |option| option.text.squish }
+    expect(recent.first(2)).to eq([ "compare Kaveri and Lotus Recent", "settlement report for yesterday Recent" ])
+
+    expect(page).to have_css("#goal-suggestions [role='option']", minimum: 2)
+    input.send_keys(:down, :down, :enter) # the second one
+    wait_for_goal("settlement report for yesterday")
   end
 
   it "keeps a typed goal on reload" do

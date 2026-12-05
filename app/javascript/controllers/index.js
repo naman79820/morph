@@ -7,6 +7,9 @@ application.register("morph", MorphController)
 import ProfileController from "./profile_controller"
 application.register("profile", ProfileController)
 
+import SuggestController from "./suggest_controller"
+application.register("suggest", SuggestController)
+
 import TimerController from "./timer_controller"
 application.register("timer", TimerController)
 
