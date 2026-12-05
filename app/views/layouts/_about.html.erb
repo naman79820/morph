@@ -1,4 +1,4 @@
-<%# What Morph is, in one screen. Opened from the header. %>
+<%# What Morph is, in one screen. Opened from the sidebar. %>
 <dialog class="panel about-panel" data-dialog-target="dialog" data-timer-ignore aria-labelledby="about-title">
   <header class="panel-head">
     <h2 id="about-title">About Morph</h2>
@@ -22,6 +22,8 @@
       <li><strong>Resolution actions are simulated.</strong> They are suggestions marked "Simulated" and do nothing outside this page.</li>
       <li><strong>Measurements are real.</strong> Task timer results come only from runs made in this browser. "Understood by" names the tier that really answered.</li>
     </ul>
+    <p><button type="button" class="btn" data-action="dialog#close morph#replayIntro">Replay the intro</button>
+       <span class="note">Shows the first-visit screen again.</span></p>
     <p class="about-foot">"Why this layout" shows every widget's score and reason. Built for SNH'26, problem SNH-WD-02 "WebMorph".</p>
   </div>
 </dialog>

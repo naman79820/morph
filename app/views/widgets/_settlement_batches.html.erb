@@ -10,7 +10,7 @@
           <td class="num col-wide"><%= inr(s.fees_paise) %></td>
           <td class="num col-wide"><%= inr(s.refunds_paise) %></td>
           <td class="num"><%= inr(s.net_paise) %></td>
-          <td><span class="pill" data-tone="<%= s.held? ? 'warn' : 'muted' %>"><%= s.status %></span></td>
+          <td><span class="pill" data-tone="<%= { "held" => "held", "settled" => "ok", "scheduled" => "warn" }[s.status] %>"><%= s.status %></span></td>
           <td class="col-wide <%= 'mono' unless s.held? %>"><%= s.held? ? s.hold_reason : s.utr %></td>
         </tr>
       <% end %>

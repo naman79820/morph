@@ -1,0 +1,7 @@
+<%# The Morph mark: four grid cells, one of them caught mid-move. %>
+<svg class="mark <%= local_assigns[:css] %>" viewBox="0 0 32 32" width="<%= local_assigns.fetch(:size, 24) %>" height="<%= local_assigns.fetch(:size, 24) %>" aria-hidden="true" focusable="false">
+  <rect class="mark-cell" x="4" y="6" width="10.5" height="10.5" rx="2.6" />
+  <rect class="mark-cell" x="4" y="18.5" width="10.5" height="10.5" rx="2.6" />
+  <rect class="mark-cell" x="16.5" y="18.5" width="10.5" height="10.5" rx="2.6" />
+  <rect class="mark-cell mark-move" x="18.5" y="3" width="10.5" height="10.5" rx="2.6" />
+</svg>

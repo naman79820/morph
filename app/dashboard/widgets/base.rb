@@ -31,6 +31,11 @@ module Widgets
 
     def partial = "widgets/#{id}"
 
+    # The label for the time range this widget's figures cover. nil means
+    # "the goal's own range" (today, yesterday...). A widget that shows
+    # something else, such as what is open right now, says so.
+    def range_label = nil
+
     # :ready, :empty (nothing to show for this time range and these
     # filters) or :error (its queries failed). One failing widget must not
     # take the page down with it, so the failure is logged and shown in

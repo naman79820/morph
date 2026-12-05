@@ -45,8 +45,8 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
     end
 
     it "jumps straight to a step from the step navigation, and announces it" do
-      find(".bar-toggle").click # the compact bar opens to show the step navigation
-      click_button "Resolution"
+      click_button "Menu" # the step navigation is in the drawer on a phone
+      within(".sidebar") { click_button "Resolution" }
       expect(visible_widgets).to eq(plan.step(:action).widget_ids)
       expect(page).to have_css("[role='status'].sr-only", text: "Step 4 of 4: Resolution.", visible: :all)
     end

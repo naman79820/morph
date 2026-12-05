@@ -36,6 +36,37 @@ alert morph and the return to the dashboard.
 The longest path (last step's last widget, then its draw-in) ends about
 860 ms after the layout changes.
 
+## The first-visit hero
+
+The top of the dashboard on a first visit (`docs/screenshots/hero-handoff-full-speed.gif`).
+
+- **The mark assembles** on load: four cells slide into place, the Marigold
+  one last (560 ms, once). The headline, command bar and suggested goals rise
+  in after it, 55 ms apart.
+- **The scene** is a miniature of the 20 widgets. `HeroScene` asks the layout
+  planner for the full dashboard and for three sample goals and writes each
+  widget's place in each layout onto its card as custom properties; one CSS
+  animation (14 s, transform and opacity) steps the cards from layout to
+  layout, a short ripple apart. Parked widgets shrink into the scene's dock.
+  It pauses when it is off screen, when the tab is hidden, and with its pause
+  button (a loop this long must be stoppable).
+- **The hand-off.** Choosing a goal on a first visit is one view transition,
+  the same one the morph always uses:
+  - a placed widget takes off from its real box if that box is on screen,
+    otherwise from its miniature in the scene, which flies and grows into it;
+  - miniatures of parked widgets fly into their dock chips;
+  - a miniature whose widget lands off screen fades with the hero;
+  - the command bar (one element, moved from the hero to the top bar) glides
+    up and shrinks into place.
+  The rule keeps every flight honest: something only ever leaves from a place
+  where it, or its stand-in, was on screen.
+- **Afterwards** a cookie keeps the hero collapsed for that browser, rendered
+  that way by the server. "Replay the intro" in About opens it again.
+- **Still version.** In the reduced-motion and simplified profiles, and under
+  `prefers-reduced-motion`, the scene rests on the flagship layout, nothing
+  assembles or rises in, there is no pause button because nothing moves, and
+  choosing a goal is the usual 120 ms cross-fade.
+
 ## Rules
 
 - **Transform and opacity only.** The browser's default snapshot animation
@@ -68,18 +99,29 @@ The longest path (last step's last widget, then its draw-in) ends about
 
 ## Measured frame rates
 
-Measured by `script/morph_capture.rb` on 5 December 2026: the time between
-animation frames from the trigger until everything has settled, at a
-1440 by 900 window, and again with Chrome's CPU throttle at 4x
-(`Emulation.setCPUThrottlingRate`, the same control as the Performance
-panel). Raw figures are in `docs/screenshots/morph-frame-rates.json`.
+Measured by `script/morph_capture.rb` on 5 December 2026, after the visual
+refresh: the time between animation frames from the trigger until everything
+has settled, at a 1440 by 900 window, and again with Chrome's CPU throttle
+at 4x (`Emulation.setCPUThrottlingRate`, the same control as the Performance
+panel). A goal can start from two places, so both are measured: the
+first-visit hero, whose scene hands over to the workspace, and the compact
+top bar a returning visitor has. Each case was run 3 times; the table
+gives the run with the median frame rate, and the range across the runs.
+Raw figures are in `docs/screenshots/morph-frame-rates.json`.
 
-| | Average | Worst frame | Frames over 33 ms |
-|---|---|---|---|
-| Morph, desktop | 52 fps | 100 ms | 4 of 66 |
-| Return, desktop | 49 fps | 117 ms | 2 of 51 |
-| Morph, CPU throttled 4x | 41 fps | 317 ms | 4 of 71 |
-| Return, CPU throttled 4x | 34 fps | 383 ms | 5 of 50 |
+| | Movement | Median | Range of 3 runs | Worst frame (median run) |
+|---|---|---|---|---|
+| Normal speed | Morph, from the first-visit hero | 50 fps | 48 to 52 | 117 ms |
+| Normal speed | Return, from the first-visit hero | 48 fps | 40 to 50 | 167 ms |
+| Normal speed | Morph, from the compact bar | 51 fps | 48 to 51 | 100 ms |
+| Normal speed | Return, from the compact bar | 44 fps | 42 to 44 | 117 ms |
+| CPU throttled 4x | Morph, from the first-visit hero | 38 fps | 33 to 39 | 367 ms |
+| CPU throttled 4x | Return, from the first-visit hero | 35 fps | 34 to 35 | 367 ms |
+| CPU throttled 4x | Morph, from the compact bar | 42 fps | 41 to 43 | 317 ms |
+| CPU throttled 4x | Return, from the compact bar | 35 fps | 35 to 37 | 367 ms |
+
+Before the refresh this document recorded, from single runs: morph 52 fps
+and return 49 fps at normal speed; morph 41 fps and return 34 fps throttled.
 
 What these do and do not say:
 
@@ -89,9 +131,21 @@ What these do and do not say:
 - The worst frame in every row is the single pause at the start, when the
   browser takes its pictures of the widgets. After it, frames are mostly
   17 to 33 ms.
-- Each row is one run, not an average of several, and run-to-run variation
-  is large under the throttle: an earlier run of the throttled return
-  averaged 13 fps.
+- **At normal speed nothing changed**: 50 fps from the hero and 51 fps
+  from the compact bar, against 52 before.
+- **Throttled, the compact-bar morph is where it was** (42 fps against 41).
+  **The first-visit morph is a little lower** (38 fps), because its first
+  frame is longer: about 367 ms against 317 ms. Two experiments, one
+  with the miniature flights turned off and one with the command bar's
+  flight turned off, did not shorten that frame (34.5 and 36.2 fps against
+  36.1 in the same session). The cost is in replacing a larger first
+  screen, not in the hand-off's animation. A visitor meets it once.
+- A second session the same day, five runs per case, gave: from the hero
+  51 and 49 fps at normal speed and 39 and 34 fps throttled (morph and
+  return); from the compact bar 53 and 51, and 40 and 34.
+- Throttled figures move between sessions on this machine. The code from
+  before the refresh, re-measured in the same session as three single runs,
+  gave 34, 37.5 and 42 fps for the morph.
 
 ## Known limits
 

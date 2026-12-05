@@ -7,6 +7,8 @@ module Widgets
             entities: %i[merchants], reads: %i[refunds merchants transactions],
             sizes: { compact: [ 3, 1 ], standard: [ 4, 2 ], expanded: [ 8, 3 ] }
 
+    def range_label = "Open now"
+
     private
 
     def load(ctx)

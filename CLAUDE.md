@@ -88,6 +88,19 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
   frame's `busy` attribute (stylesheet); a failed reload is handled by
   `frameFailed` in the morph controller. `layouts/_about.html.erb` is the
   about panel.
+- The app shell: `app/views/dashboard/_sidebar.html.erb` (navy sidebar: mark,
+  command trigger, Dashboard, the stepper, settings; an icon rail when
+  `data-rail="collapsed"` on `<html>`, a drawer under 900px), the top bar
+  (`.workspace-bar` in `show.html.erb`) and `_data_labels.html.erb`. Icons are
+  Phosphor SVGs in `app/assets/icons`, inlined by `IconHelper#icon`; the mark
+  is `app/views/shared/_mark.html.erb` and `public/favicon.svg`.
+- The first-visit hero: `HeroScene` (`app/dashboard/hero_scene.rb`) turns the
+  planner's plans for the dashboard and three sample goals into the
+  miniature in `_hero_scene.html.erb`; the stylesheet animates it. The morph
+  controller's hand-off (`rects({ scene })`, `collapseHero`, `replayIntro`)
+  flies miniatures into real widgets. A cookie (`morph_hero`) keeps the hero
+  collapsed; the command bar element moves between the hero slot and the
+  top-bar slot. See `docs/motion.md` and `spec/system/hero_spec.rb`.
 - `app/controllers/dashboard_controller.rb`: renders the dashboard, or with
   `?goal=<typed text>` runs the engine and renders that plan server-side
   (viewport class comes from the `morph_viewport` cookie the browser sets).
@@ -129,7 +142,14 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
 - "Reset what Morph has learned" must only delete feedback tables; other data
   stored against a visitor (timer runs) has to survive it. Never seed,
   fake or pre-fill a timer run: every row must be a run someone made.
-- Features are frozen after Task 7. Only fixes and documentation from here.
+- Features are frozen after Task 7. Only fixes, documentation and visual
+  work from here: the visual refresh of 5 December changed the look and the
+  hero, not what the planner or the intent engine decide.
+- The rail threshold (1400px) and the sidebar width go together with the
+  planner's desktop breakpoint (1100px of grid width): widening the sidebar
+  or lowering the threshold would hand laptops the tablet plan.
+- A dialog must not live inside the sidebar: on small screens the sidebar is
+  a hidden drawer and would hide the dialog with it.
 - The language model's output is only ever used as IntentSpec fields, after
   validation. The UI must say truthfully which tier answered. The API key
   lives in `.env` (git-ignored) and is never committed or logged.

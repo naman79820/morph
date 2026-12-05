@@ -68,7 +68,7 @@ RSpec.describe "Goal workspace rendered by the server", type: :request do
 
   it "says which tier understood the goal" do
     get root_path(goal: kaveri)
-    engine = JSON.parse(page.at_css("main")["data-morph-engine-value"])
+    engine = JSON.parse(page.at_css("[data-controller~='morph']")["data-morph-engine-value"])
     expect(engine).to include("tier" => "rules", "label" => "Rules", "confidence" => 0.8)
   end
 

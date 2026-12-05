@@ -44,7 +44,10 @@ begin
       resize.call(width, height)
       driver.execute_cdp("Emulation.setEmulatedMedia", features: [ { name: "prefers-color-scheme", value: theme } ])
       driver.get("#{BASE}/")
+      driver.manage.delete_all_cookies # every capture starts as a first visit, with the hero open
+      driver.get("#{BASE}/")
       wait.until { state.call == "idle" }
+      sleep 1.2 # let the first-visit entrance finish, so the page is captured at rest
       capture_page.call("flagship-#{label}-#{theme}-1-before", width, height)
 
       driver.execute_cdp("Animation.enable")

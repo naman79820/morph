@@ -136,28 +136,47 @@ the app. Never hard-code a result.
 ## Design direction
 
 Stunning on video, and still a serious operations tool: not a generic AI
-dashboard. (Revised on 4 December 2026; the first direction was "dense and
-calm".)
+dashboard. (Revised twice: on 4 December 2026 from "dense and calm", and on
+5 December 2026 to the merchant-dashboard look below.)
 
-- The morph is the signature moment and is choreographed: the goal is
-  understood, the dashboard recedes, widgets lift off the grid and travel with
-  depth and shadow, land in step order, the steps draw in, and parked widgets
-  fly into the dock. The return, a goal-to-goal change and the alert morph are
-  choreographed the same way. The whole sequence stays under about 900ms and
-  every movement shows where something went.
-- Depth comes from CSS 3D transforms, perspective and layered shadows. No
-  WebGL and no 3D or animation library.
-- Motion details: charts draw in and the large KPI figures count up once a
-  widget has landed, the command bar and tokens respond as the goal is
-  understood, the inspector's score bars glide, hover and press feel physical.
-- Identity: a display typeface for headings (Space Grotesk, self-hosted),
-  Inter for text, tabular numerals, one accent colour used as a ramp, light
-  and dark themes, a quiet dot-grid backdrop. No glassmorphism or glow.
-- Limits. Animations use transform and opacity only. The reduced-motion and
-  simplified profiles, and `prefers-reduced-motion`, get quick cross-fades and
-  nothing else. Nothing animates while the user is typing. Controls are
-  clickable as soon as they are visible. Screen readers hear only final
-  values. Details and measured frame rates: `docs/motion.md`.
+- **The look.** A polished Indian payment-gateway merchant dashboard: the
+  conventions that category shares, with an identity of Morph's own. No other
+  company's name, logo, colours, icons or screens are copied.
+- **Shell.** A deep navy sidebar (collapsible to an icon rail, a drawer on
+  small screens) with the mark, a command-bar trigger, the dashboard, the
+  step navigation of the goal on screen, and the page's settings. A slim top
+  bar with the command bar, the goal's tokens and the synthetic-data and
+  demo-day labels. The grid sits on a light neutral canvas.
+- **Palette.** Peacock (a blue-green) is the one primary, for actions and
+  focus. Marigold is the highlight, never text on white. Green, red, amber
+  and violet are reserved for status (success, failed, pending, held) and
+  appear as pills with a text label. A matching dark theme.
+- **Cards and data.** Widgets are white cards with a title, a one-line
+  subtitle and a time-range chip. Monospace for payment references, UTRs and
+  amounts; rupees with Indian digit grouping. Charts in the palette, with
+  grid and labels quieter than the data.
+- **Type.** Space Grotesk for headings and big figures, Inter for text,
+  JetBrains Mono for data. All self-hosted and disclosed.
+- **The first-visit hero** is the top of the dashboard itself, not a landing
+  page: one line saying what Morph does, the command bar, the suggested
+  goals, and a miniature of the 20 widgets moving between layouts the
+  planner really computed. Choosing a goal is one continuous shot: the
+  miniatures fly into the real widgets, the command bar glides into the top
+  bar, and the morph plays. Afterwards the hero stays collapsed for that
+  visitor; About can replay it.
+- **The morph** is the signature moment and is choreographed: widgets lift
+  off the grid and travel with depth and shadow, land in step order, the
+  steps appear, and parked widgets fly into the dock. The return, a
+  goal-to-goal change and the alert morph are choreographed the same way.
+  The whole sequence stays under about 900ms and every movement shows where
+  something went.
+- **Limits.** No WebGL and no 3D, animation or chart library. Animations use
+  transform and opacity only. The reduced-motion and simplified profiles, and
+  `prefers-reduced-motion`, get a still hero and quick cross-fades and
+  nothing else. The hero scene pauses off screen, in a hidden tab and on
+  request. Nothing animates while the user is typing. Controls are clickable
+  as soon as they are visible. Screen readers hear only final values.
+  Details and measured frame rates: `docs/motion.md`.
 
 ## Tasks
 

@@ -14,7 +14,10 @@ operator is trying to do. Built for SNH'26, web track, problem SNH-WD-02
 The demo runs on a free hosting tier that sleeps when idle, so **the first
 load may take up to a minute**. After that it responds normally.
 
-![The flagship morph and the return to the dashboard, at real speed](docs/screenshots/morph-full-speed.gif)
+![A first visit: the hero hands over to the flagship workspace in one shot, then the return (real speed)](docs/screenshots/hero-handoff-full-speed.gif)
+
+The same morph for a returning visitor, from the compact top bar:
+[`docs/screenshots/morph-full-speed.gif`](docs/screenshots/morph-full-speed.gif).
 
 ## 1. The problem
 
@@ -52,6 +55,11 @@ and "Why this layout" shows all of them.
 
 ## 4. Key features
 
+- **A first screen that explains itself.** The top of the dashboard says
+  what Morph does, holds the command bar and the suggested goals, and shows
+  the mechanism in miniature: the 20 widgets moving between layouts the
+  planner really computed. Choosing a goal flies those miniatures into the
+  real widgets. After the first goal it stays collapsed for that visitor.
 - **Stated or inferred intent.** A command bar (Ctrl+K) for typed goals;
   suggested goals on first load; an alert (a labelled simulation) that
   morphs the layout toward investigation with an undo; an offer to switch
@@ -77,6 +85,10 @@ and "Why this layout" shows all of them.
   stores each run and shows the comparison.
 - **States.** Every widget has loading, empty and error states; a failed
   plan request leaves the layout on screen and says so.
+- **A merchant-dashboard shell.** A navy sidebar (an icon rail with named
+  tooltips on narrower windows, a drawer on phones), a slim top bar, cards
+  with status pills, and monospace for references, UTRs and rupee amounts in
+  Indian digit grouping. Light and dark themes.
 
 ### The six expected outputs
 
@@ -147,6 +159,9 @@ flowchart LR
   appears in its source. `score = (task fit + 0.3 x entity match + urgency
   boost) x learned weight`; then select to a budget, choose sizes, pack the
   grid and fill the rows. Profiles and viewport adjust it through one table.
+- **Hero scene** (`app/dashboard/hero_scene.rb`). The first-visit miniature
+  is not drawn by hand: it is the planner's output for the dashboard and
+  three sample goals, scaled down and animated by the stylesheet.
 - **Morph renderer** (`app/javascript/controllers/morph_controller.js`).
   Copies a plan onto one CSS grid inside `document.startViewTransition` and
   choreographs each widget's snapshot with the Web Animations API, using
@@ -170,23 +185,31 @@ Measured by `script/morph_capture.rb` on 5 December 2026: the time between
 animation frames from the trigger until everything has settled, in a
 1440 by 900 window, and again with Chrome's CPU throttle at 4x (the same
 control as the Performance panel). The machine was headless Chrome inside
-WSL2 with **no GPU**, so every frame was composited in software.
+WSL2 with **no GPU**, so every frame was composited in software. A goal can
+start from the first-visit hero or from the compact top bar, so both are
+measured, 3 runs each; the table gives the median run and the range.
 
-| | Average | Worst frame | Frames over 33 ms |
-|---|---|---|---|
-| Morph, desktop | 52 fps | 100 ms | 4 of 66 |
-| Return, desktop | 49 fps | 117 ms | 2 of 51 |
-| Morph, CPU throttled 4x | 41 fps | 317 ms | 4 of 71 |
-| Return, CPU throttled 4x | 34 fps | 383 ms | 5 of 50 |
+| | Movement | Median | Range of 3 runs | Worst frame (median run) |
+|---|---|---|---|---|
+| Normal speed | Morph, from the first-visit hero | 50 fps | 48 to 52 | 117 ms |
+| Normal speed | Return, from the first-visit hero | 48 fps | 40 to 50 | 167 ms |
+| Normal speed | Morph, from the compact bar | 51 fps | 48 to 51 | 100 ms |
+| Normal speed | Return, from the compact bar | 44 fps | 42 to 44 | 117 ms |
+| CPU throttled 4x | Morph, from the first-visit hero | 38 fps | 33 to 39 | 367 ms |
+| CPU throttled 4x | Return, from the first-visit hero | 35 fps | 34 to 35 | 367 ms |
+| CPU throttled 4x | Morph, from the compact bar | 42 fps | 41 to 43 | 317 ms |
+| CPU throttled 4x | Return, from the compact bar | 35 fps | 35 to 37 | 367 ms |
 
 The worst frame in each row is the single pause at the start, when the
-browser takes its pictures of the widgets. These are single runs, not
-averages; details and caveats are in `docs/motion.md`.
+browser takes its pictures of the widgets. At normal speed the first-visit
+hand-off costs nothing measurable. Under the 4x throttle its first frame is
+longer, which lowers that one case (38 fps against 42 from the compact
+bar). Details, the experiments behind that, and caveats: `docs/motion.md`.
 
 ### Measured: the task timer
 
 > **PLACEHOLDER: timer results not yet recorded.**
-> The author will perform the runs in the app ("Time a task" in the header)
+> The author will perform the runs in the app ("Time a task" in the sidebar)
 > and paste the figures here: number of runs, average seconds and average
 > clicks to reach the root cause, for the static dashboard and for the
 > morphed workspace. No figure will be entered that the app did not record.
@@ -216,8 +239,9 @@ standard.
 Ruby 3.4 and Ruby on Rails 8.1, PostgreSQL, Hotwire (Turbo Frames and
 Stimulus), plain JavaScript bundled with esbuild, Tailwind CSS 4, the
 browser's View Transitions and Web Animations APIs, server-rendered SVG
-charts, RSpec with Capybara and headless Chrome, RuboCop and Brakeman. No
-React, Vue or other SPA framework; no chart, animation or 3D library. The
+charts, vendored Phosphor icons, RSpec with Capybara and headless Chrome,
+RuboCop and Brakeman. No React, Vue or other SPA framework; no chart,
+animation or 3D library. The
 full list with licences is under "Third-party and AI disclosure".
 
 ## 7. How to run the working demo
@@ -272,6 +296,12 @@ rules tier. Deployment (Docker on Render) is described in `docs/deploy.md`.
   deleted from the app.
 - **Frame rates were measured without a GPU**, as single runs. A real
   desktop browser has not been measured.
+- **The hero scene shows three of the five sample goals**, plus the full
+  dashboard, and only the first screenful of each layout. It is an
+  illustration of real planner output, not a live preview of every goal.
+- **The sidebar is an icon rail below 1400 px of window width** and cannot
+  be expanded there: the full sidebar would leave the grid too narrow for
+  the planner's desktop layout.
 - **Travel needs the View Transitions API.** Browsers without it get the
   new layout at once with no motion. System specs run in Chrome only; other
   browsers were not tested.
@@ -302,6 +332,8 @@ rules tier. Deployment (Docker on Render) is described in `docs/deploy.md`.
 | esbuild | JavaScript bundling | MIT |
 | Inter (via `@fontsource-variable/inter`) | Text typeface, self-hosted in `app/assets/fonts` | SIL OFL 1.1 |
 | Space Grotesk (via `@fontsource-variable/space-grotesk` 5.3.0) | Display typeface for headings and large figures, self-hosted in `app/assets/fonts` with its licence file | SIL OFL 1.1 |
+| JetBrains Mono (via `@fontsource-variable/jetbrains-mono` 5.3.0) | Monospace for payment references, UTRs and amounts, self-hosted in `app/assets/fonts` with its licence file | SIL OFL 1.1 |
+| Phosphor Icons (`@phosphor-icons/core` 2.1.1, regular weight) | The icons in the sidebar and top bar: 17 SVG files vendored in `app/assets/icons` with the licence file, inlined by a helper. Not installed as a package | MIT |
 | RSpec, Capybara, Selenium WebDriver, WebMock | Tests | MIT / Apache 2.0 (Selenium) |
 | RuboCop (Rails Omakase, rubocop-rspec), Brakeman | Linting and security scan | MIT |
 | axe-core (via `axe-core-rspec`, `axe-core-capybara`) | Automated accessibility checks in the test suite | MPL 2.0 |
@@ -310,6 +342,10 @@ rules tier. Deployment (Docker on Render) is described in `docs/deploy.md`.
 
 No chart library is used; the four chart types are server-rendered SVG written
 for this project (`app/dashboard/charts`). No animation or 3D library is used.
+The Morph mark and favicon are original (`app/views/shared/_mark.html.erb`,
+`public/favicon.svg`). The look follows conventions common to payment
+dashboards; no other company's name, logo, colours, icons or screens are
+copied.
 
 **AI assistance.** The code in this repository was written with Claude Code
 (Anthropic), working from the project spec in `SPEC.md`, under the author's

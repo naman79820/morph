@@ -7,6 +7,8 @@ module Widgets
             entities: %i[banks payment_methods], reads: %i[alerts banks],
             sizes: { compact: [ 3, 1 ], standard: [ 3, 2 ], expanded: [ 6, 3 ] }, urgency_boost: 0.5
 
+    def range_label = "To now"
+
     private
 
     def load(ctx)

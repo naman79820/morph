@@ -22,6 +22,7 @@ RSpec.describe "Automated accessibility checks (axe-core)", type: :system do
           wait_for_goal("")
           choose_profile(label) unless profile == "default"
           use_theme(theme)
+          wait_for_entrance # check the page at rest, not part-way through its arrival
         end
 
         it "finds no violations on the dashboard" do

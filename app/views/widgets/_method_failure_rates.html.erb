@@ -3,8 +3,8 @@
   <%= render Charts::Line.new(label: "Failure rate per 30 minutes by payment method",
         series: [
           { name: "UPI", values: series["upi"], tone: :accent },
-          { name: "Cards", values: series["card"], tone: :ink },
-          { name: "Netbanking", values: series["netbanking"], tone: :muted, dashed: true }
+          { name: "Cards", values: series["card"], tone: :series_b },
+          { name: "Netbanking", values: series["netbanking"], tone: :series_c, dashed: true }
         ],
         x_labels: series["upi"].each_index.select { |i| i.positive? && (i % 6).zero? }.to_h { |i| [ i, clock(context.bucket_start(i, bucket)) ] },
         y_format: ->(v) { "#{v.round}%" }) %>

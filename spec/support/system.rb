@@ -133,6 +133,13 @@ module MorphSystemHelpers
     expect(page).to have_css("#dashboard-grid[data-state='idle']")
   end
 
+  # Waits until the first-visit entrance (the mark assembling, the words
+  # and the suggested goals arriving) has finished.
+  def wait_for_entrance
+    arriving = "document.getAnimations().some((a) => ['rise-in', 'mark-in'].includes(a.animationName) && a.playState === 'running')"
+    Timeout.timeout(5) { sleep 0.05 while page.evaluate_script(arriving) }
+  end
+
   def focused(attribute = "id") = page.evaluate_script("document.activeElement.#{attribute}")
 
   # Presses Tab until focus reaches an element matching the selector, as a

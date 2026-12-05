@@ -1,0 +1,25 @@
+<%# The hero scene: a miniature of the 20 widgets, moving between the layouts
+    the planner computes (see HeroScene). It demonstrates the mechanism and
+    carries no information of its own, so it is hidden from assistive
+    technology; the text beside it says the same thing in words. The pause
+    button stops it; it also pauses off screen and in a hidden tab. %>
+<% frame = ->(numbers, names) { names.zip(numbers).map { |name, number| "--#{name}: #{number}" }.join("; ") } %>
+<div class="hero-scene" data-morph-target="scene">
+  <div class="scene-stage" aria-hidden="true">
+    <% scene.headings.each do |frames| %>
+      <span class="scene-heading" style="<%= frames.each_with_index.map { |(top, shown), k| "--y#{k}: #{top}; --o#{k}: #{shown}" }.join("; ") %>"></span>
+    <% end %>
+    <% scene.cells.each_with_index do |cell, index| %>
+      <span class="scene-cell" data-kind="<%= cell.kind %>" data-widget-id="<%= cell.id %>"
+            style="--i: <%= index %>; --w: <%= cell.width %>; --h: <%= cell.height %>; <%= cell.frames.each_with_index.map { |numbers, k| frame.call(numbers, %W[x#{k} y#{k} sx#{k} sy#{k} o#{k}]) }.join("; ") %>"></span>
+    <% end %>
+  </div>
+  <p class="scene-caption" aria-hidden="true">
+    <span class="scene-caption-label">Planned for</span>
+    <span class="scene-names"><% scene.captions.each_with_index do |caption, k| %><span class="scene-name" style="--k: <%= k %>"><%= caption %></span><% end %></span>
+  </p>
+  <button type="button" class="scene-toggle" data-action="morph#toggleScene" data-morph-target="sceneToggle" aria-pressed="false">
+    <span class="scene-toggle-pause"><%= icon("pause", size: 14) %></span><span class="scene-toggle-play"><%= icon("play", size: 14) %></span>
+    <span class="sr-only">Pause the layout animation</span>
+  </button>
+</div>

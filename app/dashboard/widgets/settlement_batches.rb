@@ -7,6 +7,8 @@ module Widgets
             entities: %i[merchants], reads: %i[settlements merchants],
             sizes: { compact: [ 3, 1 ], standard: [ 8, 2 ], expanded: [ 12, 3 ] }
 
+    def range_label = "Latest batch"
+
     private
 
     def load(ctx)

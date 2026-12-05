@@ -73,7 +73,8 @@ export default class extends Controller {
                     "pager", "pagerText", "pagerCount", "pagerBar", "previous", "errorTemplate", "next", "barToggle", "barToggleText",
                     "alertBanner", "alertText", "alertNow", "alertLater", "alertUndo", "alertClose",
                     "suggestion", "suggestionText",
-                    "headingTemplate", "stepTemplate", "chipTemplate"]
+                    "headingTemplate", "stepTemplate", "chipTemplate",
+                    "sidebar", "menuButton", "railToggle", "command", "barSlot", "heroSlot", "hero", "scene", "sceneToggle"]
   static values = { goal: String, plan: Object, engine: Object, contextKey: String, options: Object,
                     url: String, widgetUrl: String, feedbackUrl: String, dwellUrl: String, alertUrl: String }
 
@@ -112,6 +113,8 @@ export default class extends Controller {
       [document, "pointerdown", () => this.noteActivity(), { passive: true }],
       [window, "scroll", () => this.noteActivity(), { passive: true }],
       [document, "visibilitychange", () => { if (document.visibilityState === "hidden") this.flushDwell() }],
+      // The hero scene does not run where nobody can see it.
+      [document, "visibilitychange", () => this.sceneTarget.toggleAttribute("data-tab-hidden", document.hidden)],
       [window, "pagehide", () => this.flushDwell()],
     ]
     this.listeners.forEach(([target, type, handler, options]) => target.addEventListener(type, handler, options))
@@ -122,9 +125,16 @@ export default class extends Controller {
       if (this.viewport() !== this.viewportClass) this.viewportChanged()
     })
     this.sizeObserver.observe(this.gridTarget)
+    this.sceneObserver = new IntersectionObserver(([entry]) => this.sceneTarget.toggleAttribute("data-offscreen", !entry.isIntersecting))
+    this.sceneObserver.observe(this.sceneTarget)
+    // Below this width the sidebar is always an icon rail (see the layout).
+    this.narrow = window.matchMedia("(max-width: 1399px)")
+    this.narrow.addEventListener("change", () => this.setRail(this.narrow.matches || this.railChoice() === "collapsed"))
+    this.setRail(document.documentElement.dataset.rail === "collapsed")
     document.documentElement.dataset.motion = this.plan.motion
 
     this.rememberViewport()
+    if (this.goal) this.collapseHero() // a goal opened by its link counts as a first goal too
     this.renderUnderstanding()
     this.measureBars()
     this.markCurrentStep()
@@ -136,6 +146,7 @@ export default class extends Controller {
   disconnect() {
     this.settle()
     this.sizeObserver?.disconnect()
+    this.sceneObserver?.disconnect()
     clearInterval(this.alertTimer)
     this.flushDwell()
     clearInterval(this.dwellTimer)
@@ -179,6 +190,7 @@ export default class extends Controller {
   returnToDashboard(event) {
     if (event && this.isModifiedClick(event)) return
     event?.preventDefault()
+    this.closeMenu()
     if (!this.goal) return
     this.morph(null, { focus: () => this.inputTarget.focus({ preventScroll: true }) })
   }
@@ -235,6 +247,7 @@ export default class extends Controller {
     if (this.inspectorTarget.open) return
     if (window.innerWidth > DOCK_INSPECTOR_ABOVE) {
       this.element.dataset.inspector = "docked"
+      this.setRail(true) // the docked panel needs the room the sidebar's labels take
       this.inspectorTarget.show()
     } else {
       this.inspectorTarget.showModal()
@@ -242,6 +255,7 @@ export default class extends Controller {
   }
 
   closeInspector() {
+    if (this.element.dataset.inspector) this.setRail(this.narrow.matches || this.railChoice() === "collapsed")
     delete this.element.dataset.inspector
     this.inspectorTarget.close()
   }
@@ -388,8 +402,93 @@ export default class extends Controller {
     this.measureBars()
   }
 
+  // ---- The shell: sidebar rail, drawer, command bar, hero ---------------------------
+
+  // Wide windows: the sidebar collapses to a rail of icons and back. The
+  // choice is remembered; a window too narrow for both is always a rail.
+  toggleRail() {
+    const collapsed = document.documentElement.dataset.rail !== "collapsed"
+    try {
+      window.localStorage.setItem("morph.rail", collapsed ? "collapsed" : "expanded")
+    } catch (error) {
+      // Private browsing: the choice lasts for this page only.
+    }
+    this.setRail(collapsed)
+  }
+
+  railChoice() {
+    try {
+      return window.localStorage.getItem("morph.rail")
+    } catch (error) {
+      return null
+    }
+  }
+
+  setRail(collapsed) {
+    if (collapsed) document.documentElement.dataset.rail = "collapsed"
+    else delete document.documentElement.dataset.rail
+    this.railToggleTarget.setAttribute("aria-pressed", String(collapsed))
+    this.railToggleTarget.querySelector(".side-text").textContent = collapsed ? "Expand sidebar" : "Collapse sidebar"
+  }
+
+  // Small screens: the sidebar is a drawer.
+  openMenu() {
+    document.documentElement.dataset.menu = "open"
+    this.menuButtonTarget.setAttribute("aria-expanded", "true")
+    this.sidebarTarget.querySelector(".menu-close").focus()
+  }
+
+  closeMenu() {
+    if (document.documentElement.dataset.menu !== "open") return
+    delete document.documentElement.dataset.menu
+    this.menuButtonTarget.setAttribute("aria-expanded", "false")
+    this.menuButtonTarget.focus({ preventScroll: true })
+  }
+
+  // "State a goal" in the sidebar, and Ctrl+K from anywhere.
+  focusGoal() {
+    this.closeMenu()
+    // On a phone the command bar is folded into the goal's compact bar.
+    if (this.inputTarget.offsetParent === null && this.element.dataset.mode === "intent" && this.element.dataset.bar !== "open") this.toggleBar()
+    this.inputTarget.focus()
+    this.inputTarget.select()
+  }
+
+  // The hero scene's pause button.
+  toggleScene() {
+    const paused = this.sceneTarget.toggleAttribute("data-paused")
+    this.sceneToggleTarget.setAttribute("aria-pressed", String(paused))
+  }
+
+  // True while the first-visit hero is on screen.
+  heroShowing() {
+    return !this.element.classList.contains("has-run") && this.heroTarget.offsetParent !== null
+  }
+
+  // The first goal has run: the hero gives way to the compact bar, for
+  // this page and (through a cookie the server reads) for later visits.
+  collapseHero() {
+    document.cookie = "morph_hero=seen; path=/; max-age=31536000; samesite=lax"
+    if (this.element.classList.contains("has-run")) return
+    this.element.classList.add("has-run")
+    this.barSlotTarget.append(this.commandTarget)
+  }
+
+  // "Replay the intro" in the About panel: back to the dashboard with the
+  // hero open again. The cookie stays, so the next visit is compact.
+  async replayIntro() {
+    if (this.goal) await this.morph(null)
+    this.element.classList.remove("has-run")
+    this.heroSlotTarget.append(this.commandTarget)
+    this.sceneTarget.removeAttribute("data-frozen")
+    this.measureBars()
+    window.scrollTo(0, 0)
+    this.inputTarget.focus({ preventScroll: true })
+  }
+
   // A step in the step navigation: scroll to its heading and focus it.
   goToStep(event) {
+    this.closeMenu()
     this.moveToStep(event.params.step)
   }
 
@@ -455,8 +554,7 @@ export default class extends Controller {
     // Ctrl+K or Cmd+K opens the command bar from anywhere.
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
       event.preventDefault()
-      this.inputTarget.focus()
-      this.inputTarget.select()
+      this.focusGoal()
     } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "i") {
       // Ctrl+I or Cmd+I opens (or closes) "Why this layout".
       event.preventDefault()
@@ -468,6 +566,8 @@ export default class extends Controller {
     } else if ((event.ctrlKey || event.metaKey) && event.key === ",") {
       event.preventDefault()
       this.previousStep()
+    } else if (event.key === "Escape" && document.documentElement.dataset.menu === "open") {
+      this.closeMenu() // the drawer first; the goal stays
     } else if (event.key === "Escape" && !event.defaultPrevented) {
       // Escape closes the docked inspector if focus is in it; otherwise it
       // leaves the goal. (A modal drawer handles Escape itself.)
@@ -561,7 +661,11 @@ export default class extends Controller {
       // Motion is choreographed only when it is wanted: not in the
       // profiles that ask for none, and not against the system preference.
       const flight = answer.motion !== "none" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      const before = flight ? this.rects() : null
+      // On a first visit the hero hands over to the workspace in the same
+      // shot: miniatures in its scene become the take-off points.
+      this.handoff = flight && Boolean(answer.intent) && this.heroShowing()
+      if (this.handoff) this.sceneTarget.setAttribute("data-frozen", "")
+      const before = flight ? this.rects({ scene: this.handoff ? answer : null }) : null
       let moves = []
       if (flight) {
         document.documentElement.dataset.flight = ""
@@ -588,6 +692,8 @@ export default class extends Controller {
         this.transition = null
         this.land()
         delete document.documentElement.dataset.flight
+        if (this.handoff) this.commandTarget.style.viewTransitionName = ""
+        this.handoff = false
       }
     } else {
       update()
@@ -683,7 +789,10 @@ export default class extends Controller {
     this.renderDock(plan.parked, widgets)
     this.renderUnderstanding()
     this.barToggleTextTarget.textContent = goal || ""
-    if (workspace) this.element.classList.add("has-run") // the first-screen line has done its job
+    if (workspace) this.collapseHero() // the first-visit hero has done its job
+    // Cards that follow the goal's time range say which range that is.
+    const range = TIME_LABELS[plan.intent?.time_range?.preset] || TIME_LABELS.today
+    grid.querySelectorAll(".widget-range[data-follows-goal]").forEach((chip) => { chip.textContent = range })
     if (workspace && goalChanged) this.markUnderstood()
     this.showMessage(this.engine.message)
     this.goalsTarget.hidden = workspace
@@ -1030,14 +1139,10 @@ export default class extends Controller {
     this.gridTarget.dataset.state = state
   }
 
-  // The bar sticks below the header and step headings stop below the bar,
-  // so both heights are published as CSS custom properties.
+  // Step headings stop below the sticky top bar, so its height is
+  // published as a CSS custom property.
   measureBars() {
-    const header = document.querySelector(".app-header")
-    const sticky = header && getComputedStyle(header).position === "sticky"
-    const root = document.documentElement.style
-    root.setProperty("--header-h", `${sticky ? header.offsetHeight : 0}px`)
-    root.setProperty("--bar-h", `${this.barTarget.offsetHeight}px`)
+    document.documentElement.style.setProperty("--bar-h", `${this.barTarget.offsetHeight}px`)
   }
 
   // Highlights the step whose heading was last scrolled past.
@@ -1080,7 +1185,7 @@ export default class extends Controller {
   // The control at a point on screen. Planes are searched front to back,
   // and within a plane the later element wins, as it would be on top.
   controlAt(x, y) {
-    const planes = [this.inspectorTarget.open ? this.inspectorTarget : null, document.querySelector(".app-header"),
+    const planes = [this.inspectorTarget.open ? this.inspectorTarget : null, this.sidebarTarget,
                     this.barTarget, this.dockTarget, this.gridTarget].filter(Boolean)
     for (const plane of planes) {
       const hit = [...plane.querySelectorAll("a[href], button:not([disabled]), input, select, summary")].reverse().find((control) => {
@@ -1110,7 +1215,10 @@ export default class extends Controller {
   // Widgets leave in step order, a little apart, so the eye can follow.
 
   // Where every named thing is on screen right now, by its transition name.
-  rects() {
+  // scene: on a first visit, the plan about to be applied. A widget that is
+  // not on screen then takes off from its miniature in the hero scene (the
+  // first-visit hand-off).
+  rects({ scene = null } = {}) {
     const found = new Map()
     const add = (name, element, kind) => {
       const box = element.getBoundingClientRect()
@@ -1120,6 +1228,28 @@ export default class extends Controller {
     this.gridTarget.querySelectorAll(".widget:not([hidden]):not([data-off-step])").forEach((el) => add(`widget-${el.dataset.widgetId}`, el, "widget"))
     this.dockListTarget.querySelectorAll(".dock-chip").forEach((el) => add(`widget-${el.dataset.widgetId}`, el, "chip"))
     this.gridTarget.querySelectorAll(".step-heading:not([data-off-step])").forEach((el) => add(`step-${el.dataset.step}`, el, "heading"))
+    if (scene) {
+      // Only miniatures with somewhere on screen to go are photographed:
+      // widgets the plan parks (they fly to the dock) and widgets it places
+      // within the first screenful. The rest fade with the hero.
+      const grid = getComputedStyle(this.gridTarget)
+      const screenful = Math.max(1, Math.floor(window.innerHeight / (parseFloat(grid.gridAutoRows) + parseFloat(grid.rowGap))))
+      const firstStep = scene.flow === "stepped" ? scene.steps[0]?.key : null
+      const going = new Set([
+        ...scene.parked.map((entry) => entry.widget_id),
+        ...scene.placements.filter((placement) => placement.row <= screenful && (!firstStep || placement.step === firstStep)).map((placement) => placement.widget_id),
+      ])
+      const stage = this.sceneTarget.getBoundingClientRect()
+      this.sceneTarget.querySelectorAll(".scene-cell").forEach((cell) => {
+        const name = `widget-${cell.dataset.widgetId}`
+        const real = found.get(name)
+        const box = cell.getBoundingClientRect()
+        if (!going.has(cell.dataset.widgetId) || real?.seen || box.top >= stage.bottom || box.bottom <= stage.top) return
+        found.set(name, { box, kind: "cell", seen: true, element: cell, id: cell.dataset.widgetId, real: real?.element })
+      })
+    }
+    // During the hand-off the command bar travels too, from the hero to the top bar.
+    if (this.handoff) add("command", this.commandTarget, "command")
     return found
   }
 
@@ -1130,9 +1260,14 @@ export default class extends Controller {
   nameSnapshots(before, after = null) {
     const now = after || before
     now.forEach((thing, name) => {
-      const wasSeen = before.get(name)?.seen
+      const was = before.get(name)
+      // A miniature lends its place only to something that ends up on screen.
+      const wasSeen = was?.seen && (was.kind !== "cell" || !after || thing.seen)
       thing.element.style.viewTransitionName = wasSeen || (after ? thing.seen : false) ? name : "none"
+      // One name, one element: the real widget gives its name up to its miniature.
+      if (!after && thing.real) thing.real.style.viewTransitionName = "none"
     })
+    if (after) before.forEach((thing) => { if (thing.kind === "cell") thing.element.style.viewTransitionName = "" })
   }
 
   // Works out each thing's move from where it was (before) to where it is
@@ -1157,6 +1292,11 @@ export default class extends Controller {
       // Something off screen at both ends has no picture and does not move.
       if (!was?.seen && !is?.seen) return
       const delay = departure.get(name) || 0
+      // A miniature whose widget lands off screen simply fades with the hero.
+      if (was?.kind === "cell" && !is?.seen) {
+        moves.push({ name, kind: "exit", delay: 0, duration: 180 })
+        return
+      }
       if (was && is) {
         // It exists at both ends, so it flies the real path between its two
         // boxes, even when one of them is past the edge of the window: a
