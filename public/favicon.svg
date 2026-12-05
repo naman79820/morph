@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Morph</title>
+  <rect width="32" height="32" rx="7.5" fill="#0c1a33"/>
+  <rect x="5.5" y="8" width="9" height="9" rx="2.3" fill="#3fcfc4"/>
+  <rect x="5.5" y="18.5" width="9" height="9" rx="2.3" fill="#3fcfc4"/>
+  <rect x="16" y="18.5" width="9" height="9" rx="2.3" fill="#3fcfc4"/>
+  <rect x="18" y="5" width="9" height="9" rx="2.3" fill="#f5b93a"/>
+</svg>

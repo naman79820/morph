@@ -15,7 +15,7 @@ RSpec.describe "Inferred intent in the browser", type: :system do
     it "announces itself at once, then morphs to the inferred investigation when the user pauses" do
       click_button "Simulate alert"
       expect(page).to have_css(".notice-alert", text: "Kaveri Bank UPI success rate below 85%. The layout will switch to an investigation when you pause.")
-      expect(page).to have_css(".notice-alert .pill", text: "SIMULATED ALERT")
+      expect(page).to have_css(".notice-alert .pill", text: /simulated alert/i)
       expect(page).to have_css("#dashboard-grid[data-mode='dashboard']") # nothing has moved yet
 
       wait_for_goal(alert_goal)

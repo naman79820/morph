@@ -1,0 +1,62 @@
+<%# The sidebar: the mark, the way to state a goal, the dashboard, the steps
+    of the goal on screen, and the page's own settings. On wide windows it
+    can collapse to a rail of icons; each icon then shows its name beside it
+    on hover and on keyboard focus (the name is real text, so it is also the
+    control's accessible name). On small screens it is a drawer. %>
+<aside class="sidebar" id="sidebar" data-morph-target="sidebar" aria-label="Morph">
+  <div class="side-head">
+    <span class="brand">
+      <%= render "shared/mark", size: 26 %>
+      <span class="brand-text"><span class="brand-name" translate="no">Morph</span><span class="brand-sub">Payments operations</span></span>
+    </span>
+    <button type="button" class="side-item side-icon rail-toggle" data-action="morph#toggleRail" data-morph-target="railToggle" aria-pressed="false">
+      <%= icon("sidebar-simple") %><span class="side-text">Collapse sidebar</span>
+    </button>
+    <button type="button" class="side-item side-icon menu-close" data-action="morph#closeMenu">
+      <%= icon("x") %><span class="side-text">Close menu</span>
+    </button>
+  </div>
+
+  <button type="button" class="side-item side-command" data-action="morph#focusGoal" aria-keyshortcuts="Control+K">
+    <%= icon("magnifying-glass") %><span class="side-text">State a goal <kbd class="side-kbd">Ctrl&nbsp;K</kbd></span>
+  </button>
+
+  <nav class="side-nav" aria-label="Main">
+    <%= link_to root_path, class: "side-item return-link", title: "Back to the full dashboard (Esc)",
+          data: { action: "morph#returnToDashboard", morph_target: "return" }, aria: { current: (intent_mode ? nil : "page") } do %><%= icon("squares-four") %><span class="side-text return-text">Dashboard</span><% end %>
+  </nav>
+
+  <%# The steps of the goal on screen. Empty, and hidden, on the dashboard. %>
+  <nav class="steps-nav" aria-label="Steps">
+    <p class="side-label" aria-hidden="true">Steps</p>
+    <ol class="stepper" data-morph-target="stepper">
+      <% if intent_mode %>
+        <% @plan.steps.each.with_index(1) do |step, number| %>
+          <%= render "step_button", key: step.key, title: step.title, number: number %>
+        <% end %>
+      <% end %>
+    </ol>
+  </nav>
+
+  <div class="side-foot">
+    <button type="button" class="side-item timer-open" data-action="timer#open" aria-haspopup="dialog">
+      <%= icon("timer") %><span class="side-text">Time a task</span>
+    </button>
+    <button type="button" class="side-item" data-action="dialog#open" aria-haspopup="dialog">
+      <%= icon("info") %><span class="side-text">About</span>
+    </button>
+    <label class="side-item profile-picker" data-controller="profile" data-profile-url-value="<%= profile_path %>">
+      <%= icon("person-arms-spread") %><span class="side-text profile-label">Accessibility</span>
+      <select data-action="change->profile#choose" data-profile-target="select" aria-describedby="profile-hint">
+        <% { default: "Default", low_vision: "Low vision", keyboard_only: "Keyboard only",
+             reduced_motion: "Reduced motion", simplified: "Simplified" }.each do |value, label| %>
+          <option value="<%= value %>" <%= "selected" if visitor_profile == value %>><%= label %></option>
+        <% end %>
+      </select>
+      <span class="sr-only" id="profile-hint">Changes the layout and controls to suit how you use the page.</span>
+    </label>
+    <button type="button" class="side-item" data-controller="theme" data-action="theme#toggle" data-theme-target="button" aria-pressed="false">
+      <%= icon("circle-half") %><span class="side-text">Theme: <span data-theme-target="label">system</span></span>
+    </button>
+  </div>
+</aside>

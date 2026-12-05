@@ -2,12 +2,13 @@
 
 /* ==========================================================================
    Morph design system
-   A control room, not a spreadsheet: a few planes stacked in depth (the
-   backdrop, the widget grid, the dock, the command bar, the inspector),
-   and a morph in which widgets visibly leave one place and land in
-   another. One accent colour (teal) for interaction, focus, progress and
-   the primary data series. Red / amber / green are reserved for status.
-   Space Grotesk for headings and big figures, Inter for data.
+   A payments console in the idiom of a merchant dashboard: a deep navy
+   sidebar, a slim top bar, white cards on a light neutral canvas.
+   Peacock (a blue-green) is the one colour for actions, focus and the
+   primary data series; Marigold is a highlight, never text on white.
+   Green, red, amber and violet are reserved for status: success, failed,
+   pending and held. Space Grotesk for headings and big figures, Inter for
+   text, JetBrains Mono for references, UTRs and amounts.
    ========================================================================== */
 
 @font-face {
@@ -26,10 +27,18 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace;
 
   /* Type scale (rem): 11 / 12 / 13 / 15 / 18 / 24 / 32 px */
   --text-2xs: 0.6875rem;
@@ -63,33 +72,58 @@
    the system preference by default, or data-theme when the user chooses. */
 :root {
   color-scheme: light dark;
-  --canvas: light-dark(#f3f4f6, #070a0f);
-  --surface: light-dark(#ffffff, #10151c);
-  --surface-2: light-dark(#eef1f4, #171e28);
-  --line: light-dark(#dde2e8, #222b37);
-  --ink: light-dark(#0e1217, #e9ecf0);
-  --ink-2: light-dark(#38414c, #c0c7d0);
-  --muted: light-dark(#5b6572, #8d97a5);
-  --faint: light-dark(#c9d0d8, #364050);
-  /* The one accent, as a three-step ramp: soft (fills), base (controls,
-     text), bright (edges and progress, never text on light). */
-  --accent: light-dark(#0d7269, #33bfae);
-  --accent-soft: light-dark(#dff3ef, #0f2b29);
-  --accent-bright: light-dark(#14a394, #4fe0cd);
-  /* The dots of the backdrop, and the shadows that separate the planes. */
-  --dot: light-dark(rgb(14 18 23 / 0.07), rgb(233 236 240 / 0.055));
-  --shadow-rest: light-dark(0 1px 2px rgb(16 24 40 / 0.05), 0 1px 2px rgb(0 0 0 / 0.5));
-  --shadow-raised: light-dark(0 6px 16px rgb(16 24 40 / 0.08), 0 8px 20px rgb(0 0 0 / 0.55));
-  --shadow-flight: light-dark(0 22px 48px rgb(16 24 40 / 0.2), 0 26px 56px rgb(0 0 0 / 0.7));
-  --danger: light-dark(#b42318, #f2766b);
-  --warn: light-dark(#a15c07, #e9a23b);
-  --ok: light-dark(#0b7a4b, #4cc38a);
+  --canvas: light-dark(#f3f5f9, #0a1222);
+  --surface: light-dark(#ffffff, #121c30);
+  --surface-2: light-dark(#eef1f6, #19253d);
+  --line: light-dark(#e2e7ef, #22304a);
+  --ink: light-dark(#0f1b2d, #e6ebf3);
+  --ink-2: light-dark(#33415a, #c3cbd9);
+  --muted: light-dark(#5b6678, #9aa7bc);
+  --faint: light-dark(#c8d0dc, #34435f);
+  /* Peacock, the primary: soft (fills), base (controls and text), bright
+     (edges, progress and the first data series; never text on light). */
+  --accent: light-dark(#0b6e69, #3fcfc4);
+  --accent-soft: light-dark(#ddf1ef, #10302f);
+  --accent-bright: light-dark(#0a938b, #3fcfc4);
+  /* Marigold, the highlight. The same in both themes. */
+  --marigold: #f5b93a;
+  /* The sidebar is navy in both themes; its own text colours go with it. */
+  --navy: light-dark(#0c1a33, #070e1c);
+  --navy-ink: #c9d3e3;
+  --navy-muted: #8fa0ba;
+  /* Status, each as text on its own soft fill: success, failed, pending, held. */
+  --ok: light-dark(#12683f, #7fe0a8);
+  --ok-soft: light-dark(#e1f3e8, #12352a);
+  --danger: light-dark(#a32012, #ffa59a);
+  --danger-soft: light-dark(#fce8e5, #40191a);
+  --warn: light-dark(#8a5200, #f7cc6b);
+  --warn-soft: light-dark(#fff1cf, #3a2c0e);
+  --held: light-dark(#51379f, #c3b3f7);
+  --held-soft: light-dark(#ece7fa, #2a2250);
+  /* Chart series: UPI, cards, netbanking. Each set passes the colour-vision
+     and contrast checks against its own card surface. */
+  --series-a: light-dark(#0a938b, #29a69c);
+  --series-b: light-dark(#3d5ac8, #6c86e8);
+  --series-c: light-dark(#b86a00, #d08f1f);
+  /* Shadows are tinted with the navy, one light source from above. */
+  --shadow-rest: light-dark(0 1px 2px rgb(12 26 51 / 0.06), 0 1px 2px rgb(0 0 0 / 0.5));
+  --shadow-raised: light-dark(0 8px 24px rgb(12 26 51 / 0.1), 0 8px 20px rgb(0 0 0 / 0.55));
+  --shadow-flight: light-dark(0 24px 56px rgb(12 26 51 / 0.22), 0 26px 56px rgb(0 0 0 / 0.7));
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   --gap: 0.75rem;
   --row-h: 7.5rem;   /* height of one grid row */
-  --header-h: 3rem;  /* measured by the morph controller */
-  --bar-h: 3rem;
-  --radius: 6px;
+  --header-h: 0px;   /* there is no header above the top bar; kept for the rules that add it */
+  --bar-h: 3rem;     /* measured by the morph controller */
+  --radius: 10px;    /* cards and panels */
+  --radius-sm: 7px;  /* buttons and fields */
+  /* In pixels on purpose: a profile with larger text must not widen the
+     sidebar, or the grid beside it would lose its desktop plan. */
+  --side-w: 232px;
+  --rail-w: 60px;
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -115,20 +149,12 @@
   .skip-link { @apply sr-only; }
   .skip-link:focus { @apply not-sr-only fixed top-2 left-2 z-50 px-3 py-2; background: var(--surface); border: 1px solid var(--accent); }
 
-  /* ---- Header ----------------------------------------------------------- */
-  .app-header {
-    @apply sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2.5;
-    background: var(--surface);
-    border-bottom: 1px solid var(--line);
-  }
-  .brand { @apply flex items-baseline gap-2.5; }
-  .brand-name { @apply text-lg font-semibold tracking-tight; }
-  .brand-sub { @apply text-xs; color: var(--muted); }
-  .header-meta { @apply flex flex-wrap items-center gap-2 text-xs; }
+  /* ---- Data labels: what kind of data this is, and which day -------------- */
+  .data-labels { @apply flex items-center gap-2 text-xs; white-space: nowrap; }
   .synthetic-label {
-    @apply rounded px-2 py-0.5 text-2xs font-semibold uppercase tracking-wider;
+    @apply rounded-full px-2 py-0.5 text-2xs font-semibold uppercase tracking-wider;
     color: var(--warn);
-    border: 1px solid currentColor;
+    background: var(--warn-soft);
   }
   .demo-day { color: var(--muted); }
 
@@ -157,7 +183,6 @@
      intent: a goal workspace. The layout plan gives every widget an
        explicit column and row (--col, --row) and the grid its column
        count (--columns), so the page is exactly what the planner decided. */
-  .dashboard { @apply p-3 sm:p-4; }
   .dashboard-grid {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -199,10 +224,6 @@
     .dashboard-grid[data-mode="dashboard"] > .widget,
     .dashboard-grid[data-mode="dashboard"] > .widget[data-size="compact"] { grid-column: span 1; }
   }
-  @media (max-width: 640px) {
-    /* The header scrolls away on phones; only the bar stays stuck. */
-    .app-header { position: static; }
-  }
   .dashboard-grid[data-density="spacious"] { --gap: 1.25rem; }
   /* One step at a time: everything outside the current step is off screen. */
   .dashboard-grid > [data-off-step] { display: none; }
@@ -224,14 +245,6 @@
   }
 
   /* ---- Workspace bar: goal chips, or the goal and its steps --------------- */
-  .workspace-bar {
-    @apply sticky z-10 -mx-3 mb-3 flex flex-col gap-y-2 px-3 py-2 sm:-mx-4 sm:px-4;
-    top: var(--header-h);
-    background: var(--canvas);
-    border-bottom: 1px solid var(--line);
-    margin-top: -0.75rem;
-  }
-  .return-link[aria-current="page"] { color: var(--muted); border-style: dashed; }
   .bar-label { @apply text-2xs font-semibold uppercase tracking-wide; color: var(--muted); }
   .goal-chips, .active-goal { @apply flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2; }
   .goal-chips[hidden], .active-goal[hidden] { display: none; }
@@ -319,14 +332,11 @@
   .notice-actions { @apply flex flex-wrap gap-2; }
   .notice-actions [hidden] { display: none; }
 
-  /* The accessibility profile selector in the header. */
-  .profile-picker { @apply inline-flex items-center gap-1.5 rounded py-0.5 pl-2 text-xs; border: 1px solid var(--line); }
-  .profile-label { @apply text-2xs font-semibold uppercase tracking-wide; color: var(--muted); }
-  .profile-picker select { @apply rounded-r py-0.5 pr-1 text-xs font-medium; background: var(--surface); color: var(--ink); border: 0; }
-
   /* ---- Dock: parked widgets ----------------------------------------------- */
   .dock {
-    @apply sticky bottom-0 z-10 -mx-3 mt-4 px-3 py-2 sm:-mx-4 sm:px-4;
+    @apply sticky bottom-0 z-10 mt-4 py-2;
+    margin-inline: calc(var(--pad) * -1);
+    padding-inline: var(--pad);
     background: var(--surface);
     border-top: 1px solid var(--line);
   }
@@ -336,8 +346,8 @@
   .dock-list { @apply mt-2 flex flex-wrap gap-2; }
   .dock-item { position: relative; }
   .dock-chip {
-    @apply inline-flex items-center rounded px-2.5 py-1 text-xs font-medium;
-    border: 1px dashed var(--faint);
+    @apply inline-flex items-center rounded-full px-3 py-1 text-xs font-medium;
+    border: 1px solid var(--line);
     background: var(--surface-2);
     color: var(--ink-2);
   }
@@ -399,7 +409,6 @@
   .inspector:not([open]) { display: none; }
   /* Docked (wide windows): a side panel beside the layout, not over it.
      The page keeps working while it is open. */
-  .dashboard[data-inspector="docked"] { padding-right: calc(min(34rem, 100%) + 1rem); }
   .dashboard[data-inspector="docked"] .inspector {
     position: fixed;
     inset: var(--header-h) 0 0 auto;
@@ -595,9 +604,9 @@
    shrinks into the dock.
    ========================================================================== */
 
-/* Keep the header, bar and dock steady, above the moving widgets. */
+/* Keep the sidebar, bar and dock steady, above the moving widgets. */
 /* The inspector is in the top layer; it must not be captured as a moving part. */
-.app-header { view-transition-name: app-header; }
+.sidebar { view-transition-name: sidebar; }
 .workspace-bar { view-transition-name: workspace-bar; }
 .dock { view-transition-name: dock; }
 
@@ -669,20 +678,7 @@
 .metric { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .step-heading { font-size: var(--text-lg); letter-spacing: -0.01em; }
 
-/* The backdrop: a faint dot grid behind the planes, never under text of its own. */
-body {
-  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
-  background-size: 22px 22px;
-  background-attachment: fixed;
-}
-
 /* ---- Planes: each sits at its own depth ------------------------------------- */
-.app-header { box-shadow: var(--shadow-rest); }
-.workspace-bar {
-  background: color-mix(in srgb, var(--canvas) 86%, var(--surface));
-  box-shadow: var(--shadow-raised);
-  border-bottom-color: var(--line);
-}
 .dock { box-shadow: 0 -8px 20px rgb(0 0 0 / 0.08); }
 .inspector { box-shadow: -16px 0 40px rgb(0 0 0 / 0.16); }
 .widget { position: relative; box-shadow: var(--shadow-rest); }
@@ -691,17 +687,6 @@ body {
 .step-number { background: var(--accent); }
 .chip:hover, .dock-chip:hover { background: var(--accent-soft); }
 .pager-progress progress { accent-color: var(--accent-bright); }
-
-/* ---- The first screen ------------------------------------------------------- */
-.hero { @apply pb-1 pt-3; }
-.hero-line { @apply text-2xl font-semibold; letter-spacing: -0.03em; line-height: 1.1; }
-.hero-line em { font-style: normal; color: var(--accent); }
-.hero-sub { @apply mt-1 text-sm; color: var(--muted); max-width: 44rem; }
-/* On the first screen the bar is part of the page, not stuck to the top. */
-.dashboard:not(.has-run)[data-mode="dashboard"] .workspace-bar { position: static; }
-/* Shown on the dashboard until the first goal has run. */
-.dashboard[data-mode="intent"] .hero, .dashboard.has-run .hero { display: none; }
-.dashboard:not(.has-run)[data-mode="dashboard"] .command-input { @apply py-2.5 text-base; max-width: 52rem; }
 
 /* ---- Physical hover and press ------------------------------------------------ */
 .widget::after {
@@ -855,10 +840,9 @@ body {
   .bar-toggle::after { content: "▾"; color: var(--muted); }
   .dashboard[data-bar="open"] .bar-toggle::after { content: "▴"; }
   /* Collapsed: only back, the goal, and previous / step / next stay. */
-  .dashboard[data-mode="intent"]:not([data-bar="open"]) :is(.command-bar, .inspector-open, .simulate-alert, .active-goal, .engine-message) { display: none; }
+  .dashboard[data-mode="intent"]:not([data-bar="open"]) :is(.command-wrap, .inspector-open, .simulate-alert, .active-goal) { display: none; }
   .dashboard[data-mode="intent"] .bar-row { flex-wrap: nowrap; }
   .dashboard[data-mode="intent"][data-bar="open"] .bar-row { flex-wrap: wrap; }
-  .dashboard[data-mode="intent"] .return-text { @apply sr-only; }
   .dashboard[data-mode="intent"] .pager { width: auto; flex: 0 0 auto; gap: 0.25rem; }
   .dashboard[data-mode="intent"] .pager .btn { @apply px-2; min-width: 2rem; justify-content: center; }
   .dashboard[data-mode="intent"] .pager-word, .dashboard[data-mode="intent"] .pager-long { @apply sr-only; }
@@ -953,8 +937,9 @@ body {
 .timer-answer select { @apply rounded border px-1.5 py-1 text-sm; border-color: var(--line); background: var(--surface); color: var(--ink); }
 .timer-error { color: var(--danger); @apply text-xs font-semibold; }
 .timer-error:empty { display: none; }
-/* Static-dashboard runs: no command bar, so nothing can morph. */
-:root[data-timing="dashboard"] .workspace-bar { display: none; }
+/* Static-dashboard runs: no command bar, suggested goals or alert, so
+   nothing can morph. The data labels stay on screen. */
+:root[data-timing="dashboard"] :is(.command-wrap, .hero, .simulate-alert, .side-command) { display: none; }
 :root[data-timing] .timer-open { display: none; }
 
 /* ---- Widget states: loading, empty, error --------------------------------- */
@@ -976,3 +961,512 @@ turbo-frame.widget-body[busy]::before {
 .widget-state-error strong { color: var(--danger); }
 :root[data-motion="none"] turbo-frame.widget-body { transition: none; }
 @media (prefers-reduced-motion: reduce) { turbo-frame.widget-body { transition: none; } }
+
+/* ==========================================================================
+   Visual refresh: the app shell, the hero and the cards
+   Every animation here uses transform and opacity only.
+   ========================================================================== */
+
+/* ---- Shell: sidebar beside the page --------------------------------------- */
+.app-shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 100dvh; }
+.shell-main { --pad: 1rem; min-width: 0; padding: 0 var(--pad) var(--pad); }
+/* Docked (wide windows): the inspector is a side panel beside the layout. */
+.dashboard[data-inspector="docked"] .shell-main { padding-right: calc(34rem + 1rem); }
+.icon { flex-shrink: 0; }
+/* Touch: no double-tap delay on controls, and no grey flash on tap (every
+   control has its own pressed state). */
+:where(a, button, select, summary, input, label) { touch-action: manipulation; }
+html { -webkit-tap-highlight-color: transparent; }
+.panel-body, .inspector-body { overscroll-behavior: contain; }
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 30; /* above the bar and dock, so its tooltips are never covered */
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  height: 100dvh;
+  padding: 0.75rem 0.625rem max(0.75rem, env(safe-area-inset-bottom));
+  background: var(--navy);
+  color: var(--navy-ink);
+}
+.sidebar :focus-visible { outline-color: var(--marigold); }
+.side-head { @apply flex items-center justify-between gap-2; padding: 0.125rem 0.25rem 0.75rem 0.375rem; }
+.brand { @apply flex min-w-0 items-center gap-2.5; }
+.brand-text { @apply flex min-w-0 flex-col; line-height: 1.15; }
+.brand-name { @apply text-lg font-semibold; color: #fff; }
+.brand-sub { @apply truncate; font-size: 0.6875rem; color: var(--navy-muted); }
+.mark { flex-shrink: 0; }
+.mark-cell { fill: var(--accent-bright); }
+.mark-move { fill: var(--marigold); }
+.sidebar .mark-cell:not(.mark-move), .phone-head .mark-cell:not(.mark-move) { fill: #3fcfc4; }
+
+.side-item {
+  position: relative;
+  @apply flex w-full items-center gap-2.5 text-left font-medium;
+  min-height: max(2.25rem, var(--target));
+  padding: 0 0.625rem;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  color: var(--navy-ink);
+  transition: background-color 120ms ease, color 120ms ease, transform 100ms var(--ease-out);
+}
+.side-item:hover { background: rgb(255 255 255 / 0.07); color: #fff; }
+.side-item:active { transform: scale(0.98); }
+.side-item[aria-current="page"] { background: rgb(255 255 255 / 0.09); color: #fff; box-shadow: inset 3px 0 0 var(--marigold); }
+.side-text { @apply min-w-0 flex-1 truncate; }
+.side-icon { width: 2.25rem; flex: none; justify-content: center; padding: 0; color: var(--navy-muted); }
+.side-icon .side-text { @apply sr-only; }
+.menu-close { display: none; }
+.side-command { margin-bottom: 0.5rem; background: rgb(255 255 255 / 0.06); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
+.side-command .side-text { @apply flex items-center justify-between gap-2; }
+.side-kbd {
+  @apply rounded px-1.5;
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  color: var(--navy-ink);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+}
+.side-label { @apply font-semibold uppercase; padding: 0.875rem 0.625rem 0.25rem; font-size: 0.6875rem; letter-spacing: 0.06em; color: var(--navy-muted); }
+.dashboard[data-mode="dashboard"] .steps-nav { display: none; }
+.stepper { @apply flex flex-col flex-nowrap items-stretch; gap: 2px; }
+.sidebar .step-button {
+  position: relative;
+  @apply flex w-full items-center gap-2.5 text-left font-medium;
+  min-height: max(2.25rem, var(--target));
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  color: var(--navy-ink);
+}
+.sidebar .step-button:hover { background: rgb(255 255 255 / 0.07); color: #fff; }
+.sidebar .step-button .step-number { width: 1.375rem; height: 1.375rem; background: rgb(255 255 255 / 0.13); color: #fff; }
+.sidebar .step-button .step-title { @apply min-w-0 flex-1 truncate; }
+.sidebar .step-button[aria-current="step"] { background: rgb(255 255 255 / 0.09); color: #fff; box-shadow: inset 3px 0 0 var(--marigold); }
+.sidebar .step-button[aria-current="step"] .step-number { background: var(--marigold); color: #0c1a33; }
+.side-foot { @apply mt-auto flex flex-col pt-2; gap: 2px; border-top: 1px solid rgb(255 255 255 / 0.08); }
+.profile-picker { cursor: pointer; flex-wrap: wrap; row-gap: 0.25rem; padding-block: 0.375rem; }
+.profile-label { font-size: 0.8125rem; }
+.profile-picker select {
+  flex: 1 0 calc(100% - 1.75rem);
+  max-width: none;
+  margin-left: 1.75rem; /* under the label, clear of the icon */
+  min-height: var(--target);
+  padding: 0.125rem 0.25rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background-color: #14264a;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+}
+
+/* The rail: icons only. Each control's name is still there as text; it
+   becomes a tooltip beside the icon, shown on hover and on keyboard focus. */
+@media (max-width: 1399px) { .rail-toggle { display: none; } }
+@media (min-width: 900px) {
+  :root[data-rail="collapsed"] .app-shell { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+  :root[data-rail="collapsed"] .sidebar { align-items: center; padding-inline: 0.5rem; }
+  :root[data-rail="collapsed"] :is(.brand-text, .side-label) { display: none; }
+  :root[data-rail="collapsed"] .side-head { flex-direction: column; padding-inline: 0; }
+  :root[data-rail="collapsed"] .side-foot { align-items: center; align-self: stretch; }
+  :root[data-rail="collapsed"] :is(.side-item, .step-button) { width: 2.5rem; justify-content: center; padding: 0; }
+  :root[data-rail="collapsed"] :is(.side-text, .stepper .step-title) {
+    position: absolute;
+    left: calc(100% + 0.625rem);
+    top: 50%;
+    z-index: 40;
+    display: block;
+    width: max-content;
+    max-width: 18rem;
+    height: auto;
+    margin: 0;
+    padding: 0.3rem 0.55rem;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
+    white-space: nowrap;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    background: var(--ink);
+    color: var(--canvas);
+    box-shadow: var(--shadow-raised);
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-4px, -50%);
+    transition: opacity 120ms ease, transform 160ms var(--ease-out);
+  }
+  :root[data-rail="collapsed"] :is(.side-item, .step-button):is(:hover, :focus-visible, :focus-within) :is(.side-text, .step-title) {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+  :root[data-rail="collapsed"] .side-kbd { margin-left: 0.4rem; color: inherit; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); }
+  /* The profile menu sits invisibly over its icon, so a click opens it. */
+  :root[data-rail="collapsed"] .profile-picker select { position: absolute; inset: 0; width: 100%; margin: 0; opacity: 0; cursor: pointer; }
+}
+
+/* Small screens: the sidebar is a drawer behind the menu button. */
+.scrim, .menu-button, .phone-head { display: none; }
+@media (max-width: 899px) {
+  .app-shell { grid-template-columns: minmax(0, 1fr); }
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 50;
+    width: min(17.5rem, 86vw);
+    height: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-shadow: var(--shadow-flight);
+    visibility: hidden;
+    transform: translateX(-104%);
+    transition: transform 260ms var(--ease-drawer), visibility 0s linear 260ms;
+  }
+  :root[data-menu="open"] .sidebar { visibility: visible; transform: none; transition-delay: 0s; }
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    background: rgb(7 14 28 / 0.5);
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 200ms ease, visibility 0s linear 200ms;
+  }
+  :root[data-menu="open"] .scrim { visibility: visible; opacity: 1; transition-delay: 0s; }
+  .menu-button, .menu-close { display: inline-flex; }
+  .menu-button { flex: none; padding-inline: 0.5rem; }
+  .phone-head { @apply flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2; }
+  .phone-head .brand-name { color: var(--ink); }
+  .phone-labels { flex-wrap: wrap; white-space: normal; }
+  .bar-labels { display: none; }
+}
+@media (max-width: 640px) { .shell-main { --pad: 0.75rem; } }
+
+/* ---- The top bar ------------------------------------------------------------ */
+.workspace-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  @apply flex flex-col;
+  gap: 0.5rem;
+  margin: 0 calc(var(--pad) * -1) 0.875rem;
+  padding: 0.5rem var(--pad);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  box-shadow: var(--shadow-rest);
+  container: bar / inline-size;
+}
+.bar-row { @apply flex min-w-0 flex-nowrap items-center; gap: 0.5rem 0.625rem; }
+.command-slot { display: contents; }
+.command-wrap { @apply flex flex-col gap-1; flex: 1 1 16rem; min-width: 11rem; view-transition-class: widget; }
+.command-bar { @apply flex min-w-0 items-center gap-2; flex: none; }
+.command-input {
+  @apply min-w-0 flex-1 text-sm;
+  max-width: 40rem;
+  height: 2.125rem;
+  padding: 0 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.command-input:hover { border-color: var(--faint); }
+.command-input:focus-visible { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); outline-offset: -1px; }
+/* Ctrl K, shown beside the field wherever the command bar is. */
+.command-hint { @apply inline-block rounded px-1.5 py-0.5 text-2xs font-medium; white-space: nowrap; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.inspector-open { margin-left: auto; }
+.inspector-open, .simulate-alert, .pager { flex: none; }
+.pager { width: auto; }
+/* If the row is ever too tight, the demo day gives way first (the
+   synthetic-data label never does); nothing overlaps. */
+.bar-labels { flex: 0 1 auto; min-width: 0; }
+.bar-labels .synthetic-label { flex: none; }
+.bar-labels .demo-day { @apply min-w-0 truncate; }
+/* One step at a time on a wide window (the low-vision and simplified
+   profiles): previous, progress and next take a row of their own. */
+@media (min-width: 641px) {
+  .bar-row:has(> .pager:not([hidden])) { flex-wrap: wrap; }
+  .bar-row > .pager { order: 5; flex: 1 0 100%; }
+}
+.active-goal { @apply flex min-w-0 flex-nowrap items-center; }
+.understanding { @apply min-w-0 flex-nowrap; }
+.understanding > * { min-width: 0; flex: 0 1 auto; }
+.token select { min-width: 0; text-overflow: ellipsis; }
+.tier-badge { @apply truncate; }
+/* The long form of the demo day needs the room. */
+@container bar (max-width: 61rem) { .demo-day-long { display: none; } }
+@media (max-width: 640px) {
+  .bar-row { flex-wrap: wrap; }
+  .inspector-open { margin-left: 0; }
+  .active-goal, .understanding { flex-wrap: wrap; }
+}
+
+.btn {
+  height: 2rem;
+  min-height: max(2rem, var(--target));
+  padding: 0 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.78125rem;
+  white-space: nowrap;
+  transition: transform 100ms var(--ease-out), background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn-primary { box-shadow: 0 1px 0 rgb(255 255 255 / 0.18) inset, var(--shadow-rest); }
+.btn-primary:hover:not(:disabled) { filter: none; background: color-mix(in srgb, var(--accent) 88%, #000); border-color: transparent; }
+.chip { height: 1.875rem; padding: 0 0.875rem; transition: transform 100ms var(--ease-out), background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.pill {
+  @apply inline-block rounded-full font-semibold;
+  padding: 0.0625rem 0.5rem;
+  border: 0;
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  white-space: nowrap;
+  color: var(--ink-2);
+  background: var(--surface-2);
+}
+.pill { flex: none; align-self: flex-start; }
+.pill::first-letter { text-transform: uppercase; }
+.pill[data-tone="danger"] { color: var(--danger); background: var(--danger-soft); }
+.pill[data-tone="warn"] { color: var(--warn); background: var(--warn-soft); }
+.pill[data-tone="ok"] { color: var(--ok); background: var(--ok-soft); }
+.pill[data-tone="held"] { color: var(--held); background: var(--held-soft); }
+
+/* ---- The hero: the top of the dashboard on a first visit -------------------- */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.5rem 2.5rem;
+  padding: 1rem 0.25rem 1.5rem;
+}
+.dashboard[data-mode="intent"] .hero { display: none; }
+.hero-copy { @apply flex min-w-0 flex-col items-start; gap: 0.75rem; }
+.hero-line {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 1.05rem + 1.35vw, 2.125rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.hero-line em { font-style: normal; color: var(--accent); }
+.hero-sub { max-width: 46ch; font-size: 0.9375rem; line-height: 1.45; color: var(--muted); text-wrap: pretty; }
+.hero-slot { display: block; width: 100%; max-width: 38rem; }
+.hero .command-input { height: 3rem; max-width: none; padding: 0 1rem; border-radius: 10px; font-size: 1rem; background: var(--surface); box-shadow: var(--shadow-rest); }
+.hero .command-go { height: 3rem; padding: 0 1.25rem; font-size: 0.9375rem; border-radius: 10px; }
+.hero .goal-chips { @apply flex-col items-start; gap: 0.5rem; grid-column: 1 / -1; grid-row: 2; animation: rise-in 460ms var(--ease-out) both; animation-delay: 340ms; }
+.hero-scene { grid-column: 2; grid-row: 1; }
+.when-bar { display: none; }
+/* Once a goal has run only the suggested goals remain, as a strip above the grid. */
+.dashboard.has-run .hero { display: block; padding: 0 0 0.75rem; }
+.dashboard.has-run[data-mode="intent"] .hero { display: none; }
+.dashboard.has-run :is(.hero-mark, .hero-line, .hero-sub, .hero-slot, .hero-scene, .when-hero) { display: none; }
+.dashboard.has-run .when-bar { display: inline; }
+.dashboard.has-run .hero .goal-chips { @apply flex-row items-center; gap: 0.5rem 1rem; animation: none; }
+
+/* It arrives in order: the mark assembles, then the words, the field, the goals. */
+.hero-copy > * { animation: rise-in 460ms var(--ease-out) both; animation-delay: calc(var(--n, 0) * 55ms + 120ms); }
+.hero-copy > :nth-child(2) { --n: 1; }
+.hero-copy > :nth-child(3) { --n: 2; }
+.hero-copy > :nth-child(4) { --n: 3; }
+.hero-copy > .hero-mark { animation: none; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(10px); } }
+.hero-mark .mark-cell { transform-box: fill-box; transform-origin: center; animation: mark-in 560ms var(--ease-out) both; }
+.hero-mark .mark-cell:nth-child(1) { --dx: -9px; --dy: -7px; animation-delay: 40ms; }
+.hero-mark .mark-cell:nth-child(2) { --dx: -8px; --dy: 9px; animation-delay: 110ms; }
+.hero-mark .mark-cell:nth-child(3) { --dx: 9px; --dy: 8px; animation-delay: 180ms; }
+.hero-mark .mark-cell:nth-child(4) { --dx: 12px; --dy: -12px; animation-delay: 320ms; }
+@keyframes mark-in { from { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.6); } }
+
+/* The scene: the 20 widgets in miniature, moving between layouts the
+   planner computed (see HeroScene). One unit is a grid column wide (--u)
+   and a widget row tall (--v). Each card carries its place in each layout
+   as custom properties; one animation steps through them. */
+.hero-scene { position: relative; min-width: 0; }
+.scene-stage {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 12 / 5.67;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-2) 70%, var(--canvas));
+  container-type: inline-size;
+}
+/* The dock: parked widgets collect along the bottom, as on the real page. */
+.scene-stage::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 11.6%;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.scene-cell, .scene-heading {
+  --u: calc(100cqw / 12);
+  --v: calc(100cqw / 12 * 0.9);
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  animation: 14s var(--ease-in-out) infinite;
+}
+.scene-cell {
+  width: calc(var(--u) * var(--w));
+  height: calc(var(--v) * var(--h));
+  transform: translate(calc(var(--u) * var(--x0)), calc(var(--v) * var(--y0))) scale(var(--sx0), var(--sy0));
+  opacity: var(--o0);
+  animation-name: scene-cell;
+  animation-delay: calc(var(--i) * 26ms);
+  view-transition-class: widget;
+}
+@keyframes scene-cell {
+  0%, 16% { transform: translate(calc(var(--u) * var(--x0)), calc(var(--v) * var(--y0))) scale(var(--sx0), var(--sy0)); opacity: var(--o0); }
+  25%, 41% { transform: translate(calc(var(--u) * var(--x1)), calc(var(--v) * var(--y1))) scale(var(--sx1), var(--sy1)); opacity: var(--o1); }
+  50%, 66% { transform: translate(calc(var(--u) * var(--x2)), calc(var(--v) * var(--y2))) scale(var(--sx2), var(--sy2)); opacity: var(--o2); }
+  75%, 91% { transform: translate(calc(var(--u) * var(--x3)), calc(var(--v) * var(--y3))) scale(var(--sx3), var(--sy3)); opacity: var(--o3); }
+  100% { transform: translate(calc(var(--u) * var(--x0)), calc(var(--v) * var(--y0))) scale(var(--sx0), var(--sy0)); opacity: var(--o0); }
+}
+.scene-cell::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  box-shadow: var(--shadow-rest);
+}
+/* A hint of what each card holds: a figure, a chart, rows, bars or a heatmap. */
+.scene-cell::after { content: ""; position: absolute; inset: 22% 14% 20%; opacity: 0.9; }
+.scene-cell[data-kind="figure"]::after { background: linear-gradient(var(--ink-2) 0 0) 0 0 / 44% 38% no-repeat, linear-gradient(var(--faint) 0 0) 0 100% / 72% 20% no-repeat; }
+.scene-cell[data-kind="chart"]::after {
+  background: repeating-linear-gradient(90deg, var(--series-a) 0 5px, transparent 5px 8px);
+  clip-path: polygon(0 62%, 14% 50%, 28% 58%, 44% 30%, 58% 42%, 74% 12%, 88% 34%, 100% 20%, 100% 100%, 0 100%);
+}
+.scene-cell[data-kind="table"]::after, .scene-cell[data-kind="list"]::after { background: repeating-linear-gradient(var(--faint) 0 3px, transparent 3px 9px); }
+.scene-cell[data-kind="list"]::after { right: 34%; }
+.scene-cell[data-kind="bars"]::after {
+  background: linear-gradient(var(--series-a) 0 0) 0 0 / 88% 20% no-repeat, linear-gradient(var(--series-a) 0 0) 0 50% / 58% 20% no-repeat,
+              linear-gradient(var(--faint) 0 0) 0 100% / 36% 20% no-repeat;
+}
+.scene-cell[data-kind="heat"]::after {
+  background: linear-gradient(90deg, var(--surface) 2px, transparent 2px) 0 0 / 12.5% 100%, linear-gradient(var(--surface) 2px, transparent 2px) 0 0 / 100% 34%,
+              linear-gradient(105deg, color-mix(in srgb, var(--danger) 16%, var(--surface)), color-mix(in srgb, var(--danger) 72%, var(--surface)) 62%, color-mix(in srgb, var(--danger) 26%, var(--surface)));
+}
+.scene-heading {
+  width: 100%;
+  height: calc(var(--v) * 0.42);
+  transform: translateY(calc(var(--v) * var(--y0)));
+  opacity: var(--o0);
+  animation-name: scene-heading;
+}
+.scene-heading::before { content: ""; position: absolute; left: 6px; top: 50%; width: 7px; height: 7px; margin-top: -3px; border-radius: 50%; background: var(--accent); }
+.scene-heading::after { content: ""; position: absolute; left: 19px; top: 50%; width: 20%; height: 4px; margin-top: -1px; border-radius: 2px; background: var(--muted); opacity: 0.55; }
+@keyframes scene-heading {
+  0%, 16% { transform: translateY(calc(var(--v) * var(--y0))); opacity: var(--o0); }
+  25%, 41% { transform: translateY(calc(var(--v) * var(--y1))); opacity: var(--o1); }
+  50%, 66% { transform: translateY(calc(var(--v) * var(--y2))); opacity: var(--o2); }
+  75%, 91% { transform: translateY(calc(var(--v) * var(--y3))); opacity: var(--o3); }
+  100% { transform: translateY(calc(var(--v) * var(--y0))); opacity: var(--o0); }
+}
+.scene-caption { @apply mt-2 flex items-center gap-1.5 pr-10 text-xs; line-height: 1.1rem; color: var(--muted); }
+.scene-caption-label { flex: none; }
+.scene-names { position: relative; min-width: 0; flex: 1; height: 1.1rem; }
+.scene-name { position: absolute; inset: 0; @apply truncate font-semibold; color: var(--ink-2); opacity: 0; animation: scene-name 14s linear infinite; animation-delay: calc((var(--k) - 4) * 3.5s); }
+@keyframes scene-name { 0%, 21.9% { opacity: 1; } 22%, 100% { opacity: 0; } }
+.scene-toggle {
+  position: absolute;
+  right: 0;
+  bottom: -0.25rem;
+  @apply inline-flex items-center justify-center rounded-full;
+  width: 1.75rem;
+  height: 1.75rem;
+  min-width: var(--target);
+  min-height: var(--target);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+}
+.scene-toggle:hover { border-color: var(--accent); color: var(--accent); }
+.scene-toggle-play, .scene-toggle[aria-pressed="true"] .scene-toggle-pause { display: none; }
+.scene-toggle[aria-pressed="true"] .scene-toggle-play { display: inline-flex; }
+/* It does not run where nobody is watching, or once it has been paused. */
+.hero-scene:is([data-paused], [data-offscreen], [data-tab-hidden], [data-frozen]) :is(.scene-cell, .scene-heading, .scene-name) { animation-play-state: paused; }
+
+@media (max-width: 899px) {
+  .hero { grid-template-columns: minmax(0, 1fr); padding-top: 0.5rem; }
+  .hero .goal-chips { grid-row: auto; }
+  .hero-scene { grid-column: 1; grid-row: auto; }
+  .hero .command-go { padding: 0 0.875rem; }
+}
+
+/* ---- Cards ------------------------------------------------------------------ */
+.widget { padding: 0.75rem 0.875rem 0.625rem; border-radius: var(--radius); container: card / size; }
+.widget-head { @apply mb-2 flex items-start justify-between gap-2; }
+.widget-heading { @apply min-w-0 flex-1; }
+.widget-title { @apply truncate font-semibold; font-size: 0.8125rem; line-height: 1.3; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.widget-sub { @apply truncate; font-size: 0.71875rem; line-height: 1.35; color: var(--muted); }
+.widget-range {
+  @apply flex-none rounded-full font-medium;
+  padding: 0.0625rem 0.5rem;
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--ink-2);
+  background: var(--surface-2);
+}
+/* A one-row card has no room for the subtitle; a narrow one none for the range. */
+@container card (max-height: 8.6rem) { .widget-sub { display: none; } }
+@container card (max-width: 14.5rem) { .widget-range { display: none; } }
+::view-transition-image-pair(.widget) { border-radius: 10px; }
+
+/* Figures: a large number, and the change as a chip coloured by whether it is good. */
+.delta { @apply inline-flex items-center rounded-full font-semibold; padding: 0 0.4rem; font-size: 0.6875rem; line-height: 1.55; }
+.delta.is-good { color: var(--ok); background: var(--ok-soft); }
+.delta.is-bad { color: var(--danger); background: var(--danger-soft); }
+
+/* Tables: quiet rules, a highlight under the pointer, and monospace for
+   references, UTRs and every number. */
+table.data th, table.data td { @apply py-1.5; border-bottom-color: color-mix(in srgb, var(--line) 70%, transparent); }
+table.data tbody tr { transition: background-color 100ms ease; }
+table.data tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
+.mono, table.data td.num { font-family: var(--font-mono); font-size: 0.71875rem; letter-spacing: -0.01em; }
+
+/* Charts: the data in the palette, grid and labels quieter than the data. */
+.tone-accent { color: var(--series-a); }
+.tone-series_b { color: var(--series-b); }
+.tone-series_c { color: var(--series-c); }
+.chart-grid { stroke: color-mix(in srgb, var(--line) 75%, transparent); }
+.chart-yaxis span, .chart-ymax, .chart-xaxis { font-size: 0.65625rem; color: var(--muted); }
+.hbar { border-radius: 3px; }
+.empty-state .mark { margin: 0 auto 1rem; }
+
+/* ---- No motion when it is not wanted ---------------------------------------
+   The reduced-motion and simplified profiles, and the system preference,
+   get a still hero: the scene rests on the flagship layout and nothing
+   assembles or rises in. The profile is read directly as well as the
+   plan's own "motion" value, because on the dashboard a change of profile
+   takes effect before any new plan is made. */
+:root:is([data-motion="none"], [data-profile="reduced_motion"], [data-profile="simplified"]) {
+  & :is(.hero-copy > *, .hero .goal-chips, .hero-mark .mark-cell, .scene-name, .side-item, .btn, .chip) { animation: none; transition: none; }
+  & .scene-cell { animation: none; transform: translate(calc(var(--u) * var(--x1)), calc(var(--v) * var(--y1))) scale(var(--sx1), var(--sy1)); opacity: var(--o1); }
+  & .scene-heading { animation: none; transform: translateY(calc(var(--v) * var(--y1))); opacity: var(--o1); }
+  & .scene-name[style*="--k: 1"] { opacity: 1; }
+  & .scene-toggle { display: none; }
+  & :is(.sidebar, .scrim) { transition: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-copy > *, .hero .goal-chips, .hero-mark .mark-cell, .scene-name { animation: none; }
+  .scene-cell { animation: none; transform: translate(calc(var(--u) * var(--x1)), calc(var(--v) * var(--y1))) scale(var(--sx1), var(--sy1)); opacity: var(--o1); }
+  .scene-heading { animation: none; transform: translateY(calc(var(--v) * var(--y1))); opacity: var(--o1); }
+  .scene-name[style*="--k: 1"] { opacity: 1; }
+  .scene-toggle { display: none; }
+}

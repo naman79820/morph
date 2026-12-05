@@ -7,7 +7,7 @@ module Charts
   # stretch to any container width; strokes use vector-effect so lines stay
   # crisp. Text labels are HTML around the SVG so they never get stretched.
   class Base
-    TONES = %i[accent danger warn ok ink muted faint].freeze
+    TONES = %i[accent series_b series_c danger warn ok ink muted faint].freeze
 
     def render_in(view_context)
       view_context.render(partial: "charts/#{self.class.name.demodulize.underscore}", locals: { chart: self })

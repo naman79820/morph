@@ -86,7 +86,7 @@ RSpec.describe "Feedback and adaptation in the browser", type: :system do
 
   describe "dwell time" do
     def counted
-      page.evaluate_script("Stimulus.getControllerForElementAndIdentifier(document.getElementById('main'), 'morph').dwellSeconds")
+      page.evaluate_script("Stimulus.getControllerForElementAndIdentifier(document.querySelector('.dashboard'), 'morph').dwellSeconds")
     end
 
     it "counts only widgets that are on screen" do
@@ -106,14 +106,14 @@ RSpec.describe "Feedback and adaptation in the browser", type: :system do
 
     it "stops counting when the user has gone quiet" do
       sleep 1.2
-      page.execute_script("Stimulus.getControllerForElementAndIdentifier(document.getElementById('main'), 'morph').lastActivity = Date.now() - 31000")
+      page.execute_script("Stimulus.getControllerForElementAndIdentifier(document.querySelector('.dashboard'), 'morph').lastActivity = Date.now() - 31000")
       frozen = counted["failed_transactions"]
       sleep 2.2
       expect(counted["failed_transactions"]).to eq(frozen)
     end
 
     it "reports what it counted when the goal is left" do
-      page.execute_script("Stimulus.getControllerForElementAndIdentifier(document.getElementById('main'), 'morph').dwellSeconds = { failed_transactions: 12, kpi_failed: 3 }")
+      page.execute_script("Stimulus.getControllerForElementAndIdentifier(document.querySelector('.dashboard'), 'morph').dwellSeconds = { failed_transactions: 12, kpi_failed: 3 }")
       click_link "Dashboard"
       wait_for_goal("")
       expect(page).to have_css("#dashboard-grid[data-state='idle']")

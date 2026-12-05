@@ -12,7 +12,7 @@ Operating-system preferences are honoured directly and do not choose a
 profile: `prefers-reduced-motion` removes travel in every profile, and
 `prefers-contrast: more` applies the stronger text and borders in every
 profile. A visitor starts in the default profile until they pick one in the
-header; the choice is stored against their anonymous visitor.
+sidebar; the choice is stored against their anonymous visitor.
 
 ## What each profile changes
 
@@ -132,3 +132,20 @@ Not tested:
   animation.
 
 This project makes **no claim of conformance** to WCAG or any other standard.
+
+## The shell and the hero
+
+- The sidebar is a landmark with its own label; its icon rail keeps every
+  control's name as real text, shown as a tooltip beside the icon on hover
+  and on keyboard focus, so nothing is identified by an icon alone.
+- On small screens the sidebar is a drawer: the menu button says whether it
+  is open, focus moves into it, Escape closes it and returns focus to the
+  button, and it is out of the tab order while closed.
+- The hero's moving scene is decorative and hidden from assistive
+  technology; the line beside it says the same thing in words. It has a
+  pause button, pauses off screen and in a hidden tab, and is a still
+  picture in the reduced-motion and simplified profiles and under
+  `prefers-reduced-motion`.
+- Status is never colour alone: every pill carries its word.
+- The sidebar's width is fixed in pixels, so the low-vision profile's larger
+  text does not squeeze the grid into a narrower layout.

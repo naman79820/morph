@@ -35,6 +35,9 @@ class DashboardController < ApplicationController
       entity_labels: labels
     )
     @slots = slots_for(@plan)
+    # The first-visit hero: collapsed once this browser has run a goal.
+    @hero_seen = cookies[:morph_hero] == "seen"
+    @scene = HeroScene.cached
   end
 
   private

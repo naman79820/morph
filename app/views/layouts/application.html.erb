@@ -7,15 +7,22 @@
     <meta name="color-scheme" content="light dark">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
-    <%# Apply the saved theme before first paint so there is no flash. %>
+    <%# Apply the saved theme and sidebar state before first paint so there is no flash. %>
     <script>
       try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t } catch (e) {}
+      // The sidebar is an icon rail when the window is too narrow for both
+      // it and the full grid, or when the visitor collapsed it.
+      try { if (innerWidth < 1400 || localStorage.getItem("morph.rail") === "collapsed") document.documentElement.dataset.rail = "collapsed" } catch (e) {}
     </script>
 
     <%= yield :head %>
 
-    <link rel="icon" href="/icon.png" type="image/png">
-    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#f3f5f9" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0a1222" media="(prefers-color-scheme: dark)">
 
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>
@@ -24,36 +31,6 @@
   <body data-controller="timer" data-timer-url-value="<%= timer_runs_path %>"
         data-timer-goal-value="<%= SampleIntents::ALL.fetch("investigate_failures")[:goal_text] %>">
     <a class="skip-link" href="#main">Skip to dashboard</a>
-    <header class="app-header">
-      <div class="brand">
-        <span class="brand-name">Morph</span>
-        <span class="brand-sub">Payments operations</span>
-      </div>
-      <div class="header-meta">
-        <span class="synthetic-label" title="Every bank, merchant and payment shown is invented">Synthetic demo data</span>
-        <% if @demo_day %>
-          <span class="demo-day num">Demo day: <%= @demo_day.strftime("%-d %b %Y") %>, synthetic data · to <%= format("%02d:00", Demo::CUTOFF_HOUR) %> IST</span>
-        <% end %>
-        <label class="profile-picker" data-controller="profile" data-profile-url-value="<%= profile_path %>">
-          <span class="profile-label">Accessibility</span>
-          <select data-action="change->profile#choose" data-profile-target="select" aria-describedby="profile-hint">
-            <% { default: "Default", low_vision: "Low vision", keyboard_only: "Keyboard only",
-                 reduced_motion: "Reduced motion", simplified: "Simplified" }.each do |value, label| %>
-              <option value="<%= value %>" <%= "selected" if visitor_profile == value %>><%= label %></option>
-            <% end %>
-          </select>
-          <span class="sr-only" id="profile-hint">Changes the layout and controls to suit how you use the page.</span>
-        </label>
-        <button type="button" class="btn btn-quiet timer-open" data-action="timer#open" aria-haspopup="dialog">Time a task</button>
-        <span data-controller="dialog">
-          <button type="button" class="btn btn-quiet" data-action="dialog#open" aria-haspopup="dialog">About</button>
-          <%= render "layouts/about" %>
-        </span>
-        <button type="button" class="btn btn-quiet" data-controller="theme" data-action="theme#toggle" data-theme-target="button" aria-pressed="false">
-          Theme: <span data-theme-target="label">system</span>
-        </button>
-      </div>
-    </header>
     <%= render "layouts/timer" %>
     <%= yield %>
   </body>

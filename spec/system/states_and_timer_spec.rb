@@ -113,7 +113,9 @@ RSpec.describe "States, the about panel and the task timer", type: :system do
 
       expect(page).to have_css("html[data-timing='dashboard']")
       expect(page).to have_css(".timer-strip", text: /Timing\s*Static dashboard/i)
-      expect(page).to have_no_css(".workspace-bar", visible: :visible) # nothing can morph
+      # Nothing can morph: no command bar, no suggested goals, no alert.
+      expect(page).to have_no_css("#goal-input, .chip, .simulate-alert, .side-command", visible: :visible)
+      expect(page).to have_css(".workspace-bar .synthetic-label", visible: :visible) # the data label stays
       expect(page).to have_css(".timer-strip", text: "0 clicks")
 
       find("#widget-alerts .widget-title").click
@@ -128,7 +130,7 @@ RSpec.describe "States, the about panel and the task timer", type: :system do
         expect(page).to have_css(".timer-runs tbody tr", count: 1)
       end
       expect(page).to have_no_css("html[data-timing]")
-      expect(page).to have_css(".workspace-bar", visible: :visible)
+      expect(page).to have_css("#goal-input", visible: :visible)
 
       run = TimerRun.sole
       expect(run).to have_attributes(mode: "dashboard", clicks: 2, correct: true, viewport: "desktop")
