@@ -171,6 +171,7 @@
     </dialog>
 
     <%# Markup the morph controller clones when a plan arrives as JSON. %>
+    <template data-morph-target="errorTemplate"><%= render "widgets/error" %></template>
     <template data-morph-target="headingTemplate"><%= render "step_heading", key: "", title: "", number: "", row: 1 %></template>
     <template data-morph-target="stepTemplate"><%= render "step_button", key: "", title: "", number: "" %></template>
     <template data-morph-target="chipTemplate"><%= render "dock_chip", id: "", title: "", reason: "" %></template>

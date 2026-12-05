@@ -21,7 +21,8 @@
     <%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>
   </head>
 
-  <body>
+  <body data-controller="timer" data-timer-url-value="<%= timer_runs_path %>"
+        data-timer-goal-value="<%= SampleIntents::ALL.fetch("investigate_failures")[:goal_text] %>">
     <a class="skip-link" href="#main">Skip to dashboard</a>
     <header class="app-header">
       <div class="brand">
@@ -43,11 +44,17 @@
           </select>
           <span class="sr-only" id="profile-hint">Changes the layout and controls to suit how you use the page.</span>
         </label>
+        <button type="button" class="btn btn-quiet timer-open" data-action="timer#open" aria-haspopup="dialog">Time a task</button>
+        <span data-controller="dialog">
+          <button type="button" class="btn btn-quiet" data-action="dialog#open" aria-haspopup="dialog">About</button>
+          <%= render "layouts/about" %>
+        </span>
         <button type="button" class="btn btn-quiet" data-controller="theme" data-action="theme#toggle" data-theme-target="button" aria-pressed="false">
           Theme: <span data-theme-target="label">system</span>
         </button>
       </div>
     </header>
+    <%= render "layouts/timer" %>
     <%= yield %>
   </body>
 </html>

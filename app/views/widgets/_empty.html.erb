@@ -1,0 +1,6 @@
+<%# Shown in place of a widget's content when there is nothing to show for
+    the current time range and filters. %>
+<div class="widget-state widget-state-empty">
+  <strong>Nothing to show</strong>
+  <span>No matching data <%= context.period %><%= " for the #{context.entities.select { |_, names| names.any? }.keys.map { |kind| DashboardContext::ENTITY_NOUNS.fetch(kind) }.to_sentence} in your goal" if context.entities.values.any?(&:any?) %>.</span>
+</div>

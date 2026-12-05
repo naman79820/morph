@@ -1,0 +1,54 @@
+<%# The timer's results: averages per mode, then every recorded run. Only
+    this visitor's own runs appear, and only runs that were really made. %>
+<turbo-frame id="timer-results">
+  <% if runs.empty? %>
+    <p class="timer-empty">No runs recorded yet. Start one above: your times will appear here.</p>
+  <% else %>
+    <table class="data timer-table">
+      <caption class="timer-caption">Averages, over runs that named the right cause</caption>
+      <thead><tr><th scope="col">Mode</th><th scope="col" class="num">Runs</th><th scope="col" class="num">Correct</th><th scope="col" class="num">Avg. seconds</th><th scope="col" class="num">Avg. clicks</th></tr></thead>
+      <tbody>
+        <% TimerRun::MODES.each do |mode, label| %>
+          <% row = summary[mode] %>
+          <tr data-mode="<%= mode %>">
+            <th scope="row"><%= label %></th>
+            <td class="num"><%= row[:runs] %></td>
+            <td class="num"><%= row[:correct] %></td>
+            <td class="num" data-average="seconds"><%= row[:seconds] ? number_with_precision(row[:seconds], precision: 1) : "–" %></td>
+            <td class="num" data-average="clicks"><%= row[:clicks] ? number_with_precision(row[:clicks], precision: 1) : "–" %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <% static, morphed = summary["dashboard"], summary["workspace"] %>
+    <% if static[:seconds] && morphed[:seconds] %>
+      <% saved = static[:seconds] - morphed[:seconds] %>
+      <p class="timer-compare">
+        On these runs the morphed workspace was
+        <strong><span class="num"><%= number_with_precision(saved.abs, precision: 1) %></span> s <%= saved >= 0 ? "faster" : "slower" %></strong>
+        (<span class="num"><%= number_with_precision(100.0 * saved.abs / static[:seconds], precision: 0) %></span>%)
+        and took <strong><span class="num"><%= number_with_precision((static[:clicks] - morphed[:clicks]).abs, precision: 1) %></span>
+        <%= static[:clicks] >= morphed[:clicks] ? "fewer" : "more" %> clicks</strong> on average.
+      </p>
+    <% else %>
+      <p class="timer-compare">Record at least one correct run in each mode to see the comparison.</p>
+    <% end %>
+
+    <table class="data timer-table timer-runs">
+      <caption class="timer-caption">Your runs, newest first<%= " (latest #{runs.size} of #{total})" if total > runs.size %></caption>
+      <thead><tr><th scope="col">When</th><th scope="col">Mode</th><th scope="col" class="num">Seconds</th><th scope="col" class="num">Clicks</th><th scope="col">Answer</th></tr></thead>
+      <tbody>
+        <% runs.each do |run| %>
+          <tr>
+            <td class="num"><%= run.created_at.in_time_zone.strftime("%-d %b %H:%M") %></td>
+            <td><%= run.mode_label %></td>
+            <td class="num"><%= number_with_precision(run.seconds, precision: 1) %></td>
+            <td class="num"><%= run.clicks %></td>
+            <td><%= run.correct ? "Correct" : "Not the cause" %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+  <p class="timer-note">Measured in this browser, from Start until "Root cause found". Stored for this browser only, and kept when Morph's learning is reset. No example or seeded runs are ever shown.</p>
+</turbo-frame>

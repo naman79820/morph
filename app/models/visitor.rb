@@ -1,11 +1,13 @@
 # An anonymous visitor: one browser, known only by a random token in a
 # signed cookie. Holds what Morph has learned from them.
 #
-# Task timer runs (Task 7) will hang off the visitor in their own table,
-# so forget_feedback! deliberately removes only feedback.
+# Task timer runs hang off the visitor in their own table, and
+# forget_feedback! deliberately removes only feedback: a reset never
+# deletes a recorded run.
 class Visitor < ApplicationRecord
   has_many :widget_feedbacks, dependent: :delete_all
   has_many :interactions, dependent: :delete_all
+  has_many :timer_runs, dependent: :delete_all
 
   # Uniqueness is enforced by the database index, which lets
   # create_or_find_by! cope with two first requests arriving together.

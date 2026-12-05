@@ -1,0 +1,27 @@
+<%# What Morph is, in one screen. Opened from the header. %>
+<dialog class="panel about-panel" data-dialog-target="dialog" data-timer-ignore aria-labelledby="about-title">
+  <header class="panel-head">
+    <h2 id="about-title">About Morph</h2>
+    <button type="button" class="btn" data-action="dialog#close">Close</button>
+  </header>
+  <div class="panel-body">
+    <h3 class="panel-subhead">The problem</h3>
+    <p>An operations dashboard shows everything at once. When payments start failing, the four panels that matter are
+       scattered among twenty, and the person on call has to find them, in the right order, under pressure.</p>
+    <h3 class="panel-subhead">How Morph works</h3>
+    <ol class="about-steps">
+      <li>You state a goal in the command bar, or Morph infers one from an alert or from what you have been doing.</li>
+      <li>A rules classifier, helped by a language model only when the rules are unsure, turns the goal into a small structured intent: task, entities, time range and urgency.</li>
+      <li>A deterministic planner on the server scores all 20 widgets against that intent, your screen, your accessibility profile and your past feedback, and computes the layout, its steps and a reason for every widget. There are no templates.</li>
+      <li>The same widgets then move into that layout, and pinning, dismissing or reading them changes what the same goal gives you next time.</li>
+    </ol>
+    <h3 class="panel-subhead">What is synthetic or simulated</h3>
+    <ul class="about-notes">
+      <li><strong>All data is synthetic.</strong> Every bank, merchant, payment, refund, settlement, alert and event is invented by a seeded generator. One incident is planted in it on purpose.</li>
+      <li><strong>The alert is a simulation.</strong> "Simulate alert" fires the seeded alert again; no monitoring system is connected.</li>
+      <li><strong>Resolution actions are simulated.</strong> They are suggestions marked "Simulated" and do nothing outside this page.</li>
+      <li><strong>Measurements are real.</strong> Task timer results come only from runs made in this browser. "Understood by" names the tier that really answered.</li>
+    </ul>
+    <p class="about-foot">"Why this layout" shows every widget's score and reason. Built for SNH'26, problem SNH-WD-02 "WebMorph".</p>
+  </div>
+</dialog>

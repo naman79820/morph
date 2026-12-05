@@ -1,42 +1,42 @@
 {
   "desktop": {
     "morph": {
-      "frames": 68,
-      "seconds": 1.28,
-      "average_fps": 53.0,
-      "worst_frame_ms": 83.4,
-      "frames_over_33ms": 1,
+      "frames": 66,
+      "seconds": 1.27,
+      "average_fps": 52.1,
+      "worst_frame_ms": 100.0,
+      "frames_over_33ms": 4,
       "layouts": 33,
-      "style_recalcs": 135
+      "style_recalcs": 144
     },
     "return": {
-      "frames": 41,
-      "seconds": 0.83,
-      "average_fps": 49.2,
-      "worst_frame_ms": 100.0,
+      "frames": 51,
+      "seconds": 1.05,
+      "average_fps": 48.6,
+      "worst_frame_ms": 116.7,
       "frames_over_33ms": 2,
-      "layouts": 28,
-      "style_recalcs": 125
+      "layouts": 32,
+      "style_recalcs": 157
     }
   },
   "desktop, CPU throttled 4x": {
     "morph": {
-      "frames": 65,
-      "seconds": 1.63,
-      "average_fps": 39.8,
-      "worst_frame_ms": 333.3,
-      "frames_over_33ms": 6,
-      "layouts": 30,
-      "style_recalcs": 132
+      "frames": 71,
+      "seconds": 1.72,
+      "average_fps": 41.4,
+      "worst_frame_ms": 316.6,
+      "frames_over_33ms": 4,
+      "layouts": 34,
+      "style_recalcs": 145
     },
     "return": {
-      "frames": 17,
-      "seconds": 1.27,
-      "average_fps": 13.4,
-      "worst_frame_ms": 416.6,
-      "frames_over_33ms": 8,
-      "layouts": 16,
-      "style_recalcs": 106
+      "frames": 50,
+      "seconds": 1.48,
+      "average_fps": 33.7,
+      "worst_frame_ms": 383.4,
+      "frames_over_33ms": 5,
+      "layouts": 29,
+      "style_recalcs": 151
     }
   }
 }

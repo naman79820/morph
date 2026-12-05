@@ -20,18 +20,18 @@ alert morph and the return to the dashboard.
    steps appear one after another.
 2. **The old layout recedes.** The page behind fades and shrinks very
    slightly (220 ms).
-3. **Widgets travel.** Each widget that is on screen before and after moves
-   from its old box to its new one in 400 ms, lifting 70px towards the viewer
-   with a small tilt and a deeper shadow at the top of the arc. Steps leave
+3. **Widgets travel.** Each widget that is on screen before or after flies
+   the real path from its old box to its new one in 400 ms, even when one end
+   is past the edge of the window: a widget from below the fold flies up into
+   view, and one moving below the fold flies down out of it. On the way it
+   lifts 70px towards the viewer with a small tilt and a deeper shadow. Steps leave
    40 ms apart and widgets within a step 15 ms apart, capped at 160 ms, so
    they land in step order.
 4. **Parked widgets fly into the dock**, shrinking into their own chip
    (340 ms). On the way back they grow out of it.
-5. **Arrivals and departures point the way.** A widget that was below the
-   fold rises in from below; one that is leaving the screen drifts towards
-   where it went.
-6. **Draw-in.** Only a widget that was not on screen before has its charts
-   uncovered and bars grown (300 ms), starting as it starts to appear.
+5. **Draw-in.** Only a widget that was not on screen before has its charts
+   uncovered and bars grown (300 ms), and only once it has landed: until
+   then its charts are complete.
 
 The longest path (last step's last widget, then its draw-in) ends about
 860 ms after the layout changes.
@@ -76,10 +76,10 @@ panel). Raw figures are in `docs/screenshots/morph-frame-rates.json`.
 
 | | Average | Worst frame | Frames over 33 ms |
 |---|---|---|---|
-| Morph, desktop | 53 fps | 83 ms | 1 of 68 |
-| Return, desktop | 49 fps | 100 ms | 2 of 41 |
-| Morph, CPU throttled 4x | 40 fps | 333 ms | 6 of 65 |
-| Return, CPU throttled 4x | 13 fps | 417 ms | 8 of 17 |
+| Morph, desktop | 52 fps | 100 ms | 4 of 66 |
+| Return, desktop | 49 fps | 117 ms | 2 of 51 |
+| Morph, CPU throttled 4x | 41 fps | 317 ms | 4 of 71 |
+| Return, CPU throttled 4x | 34 fps | 383 ms | 5 of 50 |
 
 What these do and do not say:
 
@@ -89,16 +89,15 @@ What these do and do not say:
 - The worst frame in every row is the single pause at the start, when the
   browser takes its pictures of the widgets. After it, frames are mostly
   17 to 33 ms.
-- The throttled return is the weak spot: it re-shows all 20 widgets at
-  once, and under a 4x throttle without a GPU that start-up pause and the
-  frames after it are long. It is one run, not an average of several.
+- Each row is one run, not an average of several, and run-to-run variation
+  is large under the throttle: an earlier run of the throttled return
+  averaged 13 fps.
 
 ## Known limits
 
 - Travel needs the View Transitions API. Without it the layout changes at
   once with no motion; everything still works.
-- At 1440 by 900 the flagship goal's first widget comes from below the
-  fold, so the first screen of that morph shows one widget rising in and
-  ten flying to the dock rather than many widgets crossing the grid. Goals
-  whose widgets start on screen (the settlement report, for example) show
-  more travel.
+- A widget that is off screen at one end is flown as a single picture (the
+  browser only photographs what is on screen), so it does not cross-fade
+  between its two sizes on the way; it is scaled instead.
+- A widget far below the fold at both ends does not move at all.

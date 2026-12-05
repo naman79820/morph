@@ -266,6 +266,7 @@
   .command-pending[hidden] { display: none; }
   .engine-message { @apply text-xs; color: var(--ink-2); max-width: 60rem; }
   .engine-message[hidden] { display: none; }
+  .engine-message[data-kind="error"] { color: var(--danger); font-weight: 600; }
 
   /* What was understood: one editable token per part of the intent. */
   .understanding { @apply flex flex-wrap items-center gap-2; }
@@ -755,7 +756,8 @@ body {
 
 /* ---- Landing: what a widget does as it arrives -------------------------------
    Only for a widget that was not on screen before. The morph controller
-   adds .is-landing and sets --land (ms) to the moment it starts to appear. Charts are uncovered left to right by a cover
+   adds .is-landing and sets --land (ms) to the moment it lands. The fill
+   mode is "forwards" on purpose: before that moment nothing is covered. Charts are uncovered left to right by a cover
    that scales away; bars grow from their baseline. */
 .kpi-spark, .chart-plot { position: relative; }
 .widget.is-landing .kpi-spark::after,
@@ -765,19 +767,20 @@ body {
   inset: -2px;
   background: var(--surface);
   transform-origin: right;
-  animation: uncover 300ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  transform: scaleX(0); /* not covering until the animation starts */
+  animation: uncover 300ms cubic-bezier(0.3, 0.7, 0.2, 1) forwards;
   animation-delay: calc(var(--land, 0) * 1ms);
 }
 @keyframes uncover { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .widget.is-landing .hbar rect {
   transform-box: fill-box;
   transform-origin: left;
-  animation: grow-x 300ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  animation: grow-x 300ms cubic-bezier(0.3, 0.7, 0.2, 1) forwards;
   animation-delay: calc(var(--land, 0) * 1ms);
 }
 @keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .widget.is-landing .chart-heatmap svg {
-  animation: fade-in 300ms ease-out both;
+  animation: fade-in 300ms ease-out forwards;
   animation-delay: calc(var(--land, 0) * 1ms);
 }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
@@ -817,7 +820,8 @@ body {
 ::view-transition-group(workspace-bar) { overflow: clip; }
 /* Each widget's snapshot fills its moving box exactly, so scaling the box
    scales the picture with it. */
-::view-transition-group(.widget) { perspective: 1400px; }
+/* The controller's transforms place a box by its top-left corner. */
+::view-transition-group(.widget) { perspective: 1400px; transform-origin: 0 0; }
 ::view-transition-image-pair(.widget) { border-radius: 6px; }
 ::view-transition-old(.widget), ::view-transition-new(.widget) {
   width: 100%;
@@ -887,3 +891,88 @@ body {
   .widget:hover { transform: none; }
   ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 120ms; animation-fill-mode: both; }
 }
+
+/* ==========================================================================
+   Task 7: panels (timer, about), the timer strip, and widget states
+   ========================================================================== */
+
+/* A centred modal panel, used by "Time a task" and "About". */
+.panel {
+  width: min(44rem, calc(100vw - 1.5rem));
+  max-height: calc(100vh - 3rem);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-raised);
+}
+.panel[open] { display: flex; flex-direction: column; }
+.panel::backdrop { background: rgb(0 0 0 / 0.4); }
+.panel-head { @apply flex items-center justify-between gap-3 px-4 py-3; border-bottom: 1px solid var(--line); }
+.panel-head h2 { @apply text-lg font-semibold; font-family: var(--font-display); }
+.panel-body { @apply min-h-0 flex-1 overflow-y-auto px-4 py-3 text-sm; }
+.panel-body p { @apply mb-2; }
+.panel-subhead { @apply mb-1.5 mt-4 text-2xs font-semibold uppercase tracking-wide; color: var(--muted); }
+.panel-subhead:first-child { @apply mt-0; }
+.about-steps { @apply mb-2 list-decimal pl-5; }
+.about-notes { @apply mb-2 list-disc pl-5; }
+.about-steps li, .about-notes li { @apply mb-1.5; }
+.about-foot, .timer-how, .timer-note { color: var(--muted); @apply text-xs; }
+
+.timer-start { @apply my-3 flex flex-wrap gap-2; }
+.timer-status { @apply font-semibold; color: var(--accent); }
+.timer-status:empty { display: none; }
+.timer-table { @apply mb-3 w-full; }
+.timer-caption { @apply pb-1 text-left text-xs; color: var(--muted); }
+.timer-compare { @apply mb-4; }
+.timer-empty { color: var(--muted); }
+
+/* While a run is timed: a strip pinned near the bottom of the window, above
+   the dock. Not at the top: the header's "Synthetic demo data" label must
+   stay visible. */
+.timer-strip {
+  position: fixed;
+  bottom: 4.75rem;
+  left: 50%;
+  z-index: 60;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 1rem);
+  @apply flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg px-3 py-2 text-sm;
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--accent);
+  box-shadow: var(--shadow-raised);
+}
+.timer-strip[hidden], .timer-answer[hidden], .timer-actions[hidden] { display: none; }
+.timer-badge { @apply rounded px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wide; background: var(--accent); color: var(--surface); }
+.timer-clock { @apply text-base font-semibold; min-width: 4.5rem; }
+.timer-actions, .timer-answer { @apply flex flex-wrap items-center gap-2; }
+.timer-answer label { @apply flex items-center gap-1 text-xs font-semibold; color: var(--ink-2); }
+.timer-answer select { @apply rounded border px-1.5 py-1 text-sm; border-color: var(--line); background: var(--surface); color: var(--ink); }
+.timer-error { color: var(--danger); @apply text-xs font-semibold; }
+.timer-error:empty { display: none; }
+/* Static-dashboard runs: no command bar, so nothing can morph. */
+:root[data-timing="dashboard"] .workspace-bar { display: none; }
+:root[data-timing] .timer-open { display: none; }
+
+/* ---- Widget states: loading, empty, error --------------------------------- */
+/* Turbo marks a frame "busy" while its content is being fetched. */
+turbo-frame.widget-body { position: relative; transition: opacity 120ms ease-out; }
+turbo-frame.widget-body[busy] { opacity: 0.45; }
+turbo-frame.widget-body[busy]::before {
+  content: "Loading…";
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  @apply rounded px-1.5 py-0.5 text-2xs font-semibold;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.widget-state { @apply flex h-full flex-col items-start justify-center gap-2 py-2 text-sm; color: var(--ink-2); }
+.widget-state strong { color: var(--ink); }
+.widget-state-error strong { color: var(--danger); }
+:root[data-motion="none"] turbo-frame.widget-body { transition: none; }
+@media (prefers-reduced-motion: reduce) { turbo-frame.widget-body { transition: none; } }

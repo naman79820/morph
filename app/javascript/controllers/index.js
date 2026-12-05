@@ -7,5 +7,11 @@ application.register("morph", MorphController)
 import ProfileController from "./profile_controller"
 application.register("profile", ProfileController)
 
+import TimerController from "./timer_controller"
+application.register("timer", TimerController)
+
+import DialogController from "./dialog_controller"
+application.register("dialog", DialogController)
+
 import ThemeController from "./theme_controller"
 application.register("theme", ThemeController)

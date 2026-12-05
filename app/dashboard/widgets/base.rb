@@ -31,11 +31,36 @@ module Widgets
 
     def partial = "widgets/#{id}"
 
+    # :ready, :empty (nothing to show for this time range and these
+    # filters) or :error (its queries failed). One failing widget must not
+    # take the page down with it, so the failure is logged and shown in
+    # the widget's own box.
+    def state
+      @state ||= empty? ? :empty : :ready
+    rescue StandardError => error
+      Rails.logger.error("[widget #{id}] #{error.class}: #{error.message}")
+      @state = :error
+    end
+
+    # True when everything the widget loaded is blank: no rows, and every
+    # count and total zero. Labels and timestamps alone are not content.
+    def empty? = !content?(locals)
+
     def render_in(view_context)
       view_context.render(partial: "widgets/frame", locals: { widget: self })
     end
 
     private
+
+    def content?(value)
+      case value
+      when Numeric then !value.zero?
+      when Hash then value.values.any? { |inner| content?(inner) }
+      when Enumerable then value.any? { |inner| content?(inner) }
+      when nil, true, false, String, Symbol, Time, Date, ActiveSupport::TimeWithZone, ActiveSupport::Duration then false
+      else value.respond_to?(:to_h) ? content?(value.to_h) : true # a record or other object
+      end
+    end
 
     def load(_context)
       raise NotImplementedError, "#{self.class} must implement load(context)"

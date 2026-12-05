@@ -1,6 +1,14 @@
 <%# A widget's content, as a Turbo Frame so it can be reloaded for another
     goal's entities and time range without touching the widget's box.
     data-context records which goal the content was loaded for. %>
-<turbo-frame id="widget-body-<%= widget.id %>" class="widget-body" target="_top" data-context="<%= context_key %>">
-  <%= render partial: widget.partial, locals: widget.locals.merge(context: widget.context) %>
+<%# Every widget has three states besides its content: loading (Turbo marks
+    the frame busy while it reloads; see the stylesheet), empty and error. %>
+<turbo-frame id="widget-body-<%= widget.id %>" class="widget-body" target="_top" data-context="<%= context_key %>" data-state="<%= widget.state %>">
+  <% if widget.state == :error %>
+    <%= render "widgets/error" %>
+  <% elsif widget.state == :empty %>
+    <%= render "widgets/empty", context: widget.context %>
+  <% else %>
+    <%= render partial: widget.partial, locals: widget.locals.merge(context: widget.context) %>
+  <% end %>
 </turbo-frame>

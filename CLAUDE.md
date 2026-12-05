@@ -78,6 +78,16 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
   `data-motion="none"` or `prefers-reduced-motion`; a new morph calls
   `settle()` first so nothing is left half-done. See `docs/motion.md` and
   `spec/system/choreography_spec.rb`.
+- Task timer: `TimerRun` (model, table `timer_runs`), `TimerRunsController`
+  (`GET`/`POST /timer_runs`), `app/javascript/controllers/timer_controller.js`
+  and `app/views/layouts/_timer.html.erb`. The browser measures seconds and
+  clicks; the server checks the answer against the planted incident. Runs
+  are per visitor, never seeded, and survive a feedback reset.
+- Widget states: `Widgets::Base#state` (`:ready`, `:empty`, `:error`) and
+  `app/views/widgets/_body.html.erb`, `_empty`, `_error`. Loading is the
+  frame's `busy` attribute (stylesheet); a failed reload is handled by
+  `frameFailed` in the morph controller. `layouts/_about.html.erb` is the
+  about panel.
 - `app/controllers/dashboard_controller.rb`: renders the dashboard, or with
   `?goal=<typed text>` runs the engine and renders that plan server-side
   (viewport class comes from the `morph_viewport` cookie the browser sets).
@@ -114,10 +124,12 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
 - Inferred intent never surprises: an alert waits for a pause (or asks, in
   the ask-first profiles) and offers Undo; a suggestion is only an offer.
 - Never claim conformance to an accessibility standard. Say what was tested.
-- Write endpoints (`/feedback`, `/profile`, `/alerts/simulate`) keep CSRF protection, validate input and are
+- Write endpoints (`/feedback`, `/profile`, `/alerts/simulate`, `/timer_runs`) keep CSRF protection, validate input and are
   rate limited. `POST /morph` skips CSRF only because it changes nothing.
 - "Reset what Morph has learned" must only delete feedback tables; other data
-  stored against a visitor (Task 7 timer runs) has to survive it.
+  stored against a visitor (timer runs) has to survive it. Never seed,
+  fake or pre-fill a timer run: every row must be a run someone made.
+- Features are frozen after Task 7. Only fixes and documentation from here.
 - The language model's output is only ever used as IntentSpec fields, after
   validation. The UI must say truthfully which tier answered. The API key
   lives in `.env` (git-ignored) and is never committed or logged.

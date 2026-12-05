@@ -1,0 +1,53 @@
+<%# The task timer. The strip is on screen only while a run is being timed;
+    the dialog starts runs and shows the recorded results. Clicks inside
+    either (data-timer-ignore) are not counted. %>
+<div class="timer-strip" data-timer-target="strip" data-timer-ignore hidden role="region" aria-label="Task timer">
+  <span class="timer-badge">Timing</span>
+  <strong class="timer-mode" data-timer-target="mode"></strong>
+  <span class="num timer-clock" data-timer-target="clock" role="timer" aria-live="off">0.0 s</span>
+  <span class="num" data-timer-target="clicks">0 clicks</span>
+  <span class="timer-actions" data-timer-target="running">
+    <button type="button" class="btn btn-primary" data-action="timer#found">Root cause found</button>
+    <button type="button" class="btn" data-action="timer#discard">Cancel</button>
+  </span>
+  <form class="timer-answer" data-timer-target="answer" data-action="submit->timer#save" hidden>
+    <span class="timer-question">Clock stopped. What was the cause?</span>
+    <label>Bank
+      <select data-timer-target="bank" required>
+        <option value="">Choose…</option>
+        <% Bank.order(:name).pluck(:name, :code).each do |name, code| %><option value="<%= code %>"><%= name %></option><% end %>
+      </select>
+    </label>
+    <label>Payment method
+      <select data-timer-target="method" required>
+        <option value="">Choose…</option>
+        <% { "upi" => "UPI", "card" => "Cards", "netbanking" => "Netbanking" }.each do |code, name| %><option value="<%= code %>"><%= name %></option><% end %>
+      </select>
+    </label>
+    <button type="submit" class="btn btn-primary">Save run</button>
+    <button type="button" class="btn" data-action="timer#discard">Discard</button>
+    <span class="timer-error" data-timer-target="error" role="alert"></span>
+  </form>
+</div>
+
+<dialog class="panel timer-panel" data-timer-target="dialog" data-timer-ignore aria-labelledby="timer-title">
+  <header class="panel-head">
+    <h2 id="timer-title">Time a task</h2>
+    <button type="button" class="btn" data-action="timer#close">Close</button>
+  </header>
+  <div class="panel-body">
+    <p><strong>The task:</strong> find the root cause of today's failed payments: which bank and which payment method.
+       Press <em>Root cause found</em> the moment you know, then say what it was.</p>
+    <p class="timer-how">Each run starts from the full dashboard. On the static dashboard the command bar is hidden, so nothing morphs.
+       In the morphed workspace the timer states the goal "<%= SampleIntents::ALL.fetch("investigate_failures")[:goal_text] %>" for you as the first action, counted as one click.</p>
+    <p class="timer-status" data-timer-target="status" role="status"></p>
+    <div class="timer-start">
+      <button type="button" class="btn btn-primary" data-action="timer#start" data-timer-mode-param="dashboard" data-timer-label-param="Static dashboard">Start on the static dashboard</button>
+      <button type="button" class="btn btn-primary" data-action="timer#start" data-timer-mode-param="workspace" data-timer-label-param="Morphed workspace">Start in the morphed workspace</button>
+    </div>
+    <h3 class="panel-subhead">Results</h3>
+    <turbo-frame id="timer-results" src="<%= timer_runs_path %>" loading="lazy" data-timer-target="results">
+      <p class="timer-empty">Loading your runs…</p>
+    </turbo-frame>
+  </div>
+</dialog>

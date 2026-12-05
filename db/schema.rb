@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_120001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_100001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -136,6 +136,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_120001) do
     t.index ["key_hash"], name: "index_solid_cache_entries_on_key_hash", unique: true
   end
 
+  create_table "timer_runs", force: :cascade do |t|
+    t.bigint "visitor_id", null: false
+    t.string "mode", null: false
+    t.integer "clicks", null: false
+    t.integer "duration_ms", null: false
+    t.string "answer_bank", null: false
+    t.string "answer_method", null: false
+    t.boolean "correct", null: false
+    t.string "viewport"
+    t.datetime "created_at", null: false
+    t.index ["visitor_id", "created_at"], name: "index_timer_runs_on_visitor_id_and_created_at"
+    t.index ["visitor_id"], name: "index_timer_runs_on_visitor_id"
+  end
+
   create_table "transactions", force: :cascade do |t|
     t.string "reference", null: false
     t.bigint "merchant_id", null: false
@@ -192,6 +206,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_120001) do
   add_foreign_key "refunds", "merchants"
   add_foreign_key "refunds", "transactions", column: "payment_id"
   add_foreign_key "settlements", "merchants"
+  add_foreign_key "timer_runs", "visitors"
   add_foreign_key "transactions", "banks"
   add_foreign_key "transactions", "failure_reasons"
   add_foreign_key "transactions", "merchants"

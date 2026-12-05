@@ -10,23 +10,192 @@ operator is trying to do. Built for SNH'26, web track, problem SNH-WD-02
 > organisation. The app shows a "Synthetic demo data" label and the pinned
 > demo day on every page.
 
-**Status: work in progress (Task 6 of 7).** This build has the data model, the
-seeded dataset with a planted incident, the dashboard of 20 widgets, the
-layout planner (`docs/planner.md`), the morph, and the intent engine
-(`docs/intent-engine.md`): type a goal in the command bar (Ctrl+K) and the
-dashboard becomes a workspace for it. A rules tier reads the goal first; on a
-hand-labelled fixture of 47 phrasings it gets 41 fully right. A language-model
-tier is used only for goals the rules are unsure about, and only if a key is
-set; the app works fully without one. Morph also learns from each anonymous
-visitor (`docs/feedback.md`): pinning, dismissing and reading widgets changes
-the layout the same goal gives next time, and the "Why this layout" inspector
-shows every widget's score and reason. An alert or the visitor's recent
-activity can suggest a goal nobody typed; on a phone a goal becomes one step
-at a time; and five accessibility profiles change the plan as well as the
-styling (`docs/accessibility.md`). The morph itself is choreographed with
-the browser's View Transitions API and CSS transforms, no animation or 3D
-library (`docs/motion.md`, with measured frame rates and a full-speed capture
-in `docs/screenshots/morph-full-speed.gif`).
+**Live demo:** `<LIVE URL: to be added once the Render deploy is confirmed>`
+The demo runs on a free hosting tier that sleeps when idle, so **the first
+load may take up to a minute**. After that it responds normally.
+
+![The flagship morph and the return to the dashboard, at real speed](docs/screenshots/morph-full-speed.gif)
+
+## 1. The problem
+
+An operations dashboard shows everything at once. That is right for a calm
+day and wrong for an incident: when payments start failing, the four panels
+that matter are scattered among twenty, and the person on call has to find
+them, in the right order, under pressure. Responsive design does not help,
+because it only resizes the same arrangement. The brief asks for an
+interface that changes its information hierarchy, component arrangement,
+navigation, interaction sequence, density and controls according to what the
+user is trying to do.
+
+## 2. Target users
+
+- **Payments operations and support staff** at a payment processor or a
+  large merchant: the people who investigate failed payments, prepare
+  settlement reports and work refund queues.
+- **People who use the same console differently**: on a phone, by keyboard
+  alone, with low vision, or with a preference for less motion or less on
+  screen. For them the layout itself changes, not only the styling.
+
+## 3. The solution
+
+Morph starts as a dense dashboard of 20 widgets. When the user states a
+goal ("Investigate today's failed transactions"), or the app infers one from
+an alert or from recent activity, the same widgets move, resize and park
+themselves into a workspace for that goal, with its own step navigation:
+Failed transactions, Root cause, Related events, Resolution.
+
+The layout is **computed, not chosen from templates**. A deterministic
+planner on the server scores every widget against the goal and builds the
+steps from what the widgets declare about themselves, so a goal nobody
+scripted still gets a sensible workspace. Every placement carries a reason,
+and "Why this layout" shows all of them.
+
+## 4. Key features
+
+- **Stated or inferred intent.** A command bar (Ctrl+K) for typed goals;
+  suggested goals on first load; an alert (a labelled simulation) that
+  morphs the layout toward investigation with an undo; an offer to switch
+  when recent activity points at another task.
+- **Two-tier intent engine.** A rules classifier answers first with no
+  network. A language model is asked only when the rules are unsure and a
+  key is set. The screen says which tier answered, and the understood goal
+  is shown as editable tokens.
+- **Computed layout.** Score, select, size, pack, fill; steps derived from
+  widget stages (`docs/planner.md`).
+- **The morph.** Widgets fly to their new places, parked widgets shrink
+  into a dock they can be restored from, and one action returns to the
+  dashboard (`docs/motion.md`).
+- **Feedback and adaptation.** Pin, dismiss, restore and reading time
+  change per-task widget weights for this visitor; the same goal then gives
+  a different layout, and the inspector says why. There is a reset.
+- **Phone flow.** At phone width the same goal becomes one step at a time.
+- **Accessibility profiles.** Low vision, keyboard only, reduced motion and
+  simplified change the plan (budget, sizes, step order, flow), not just
+  font size (`docs/accessibility.md`).
+- **Task timer.** "Time a task" measures seconds and clicks to find the
+  planted root cause on the static dashboard and in the morphed workspace,
+  stores each run and shows the comparison.
+- **States.** Every widget has loading, empty and error states; a failed
+  plan request leaves the layout on screen and says so.
+
+### The six expected outputs
+
+| Expected output | Feature | Where |
+|---|---|---|
+| Intent detection | Rules classifier, optional language-model tier, alert-driven and activity-inferred intent, editable tokens | `app/intent/` (`rules_classifier.rb`, `llm_classifier.rb`, `intent_engine.rb`, `alert_intent.rb`), `app/feedback/suggestion_detector.rb`, `docs/intent-engine.md` |
+| Dynamic UI generation | A layout plan computed per goal, viewport, profile and visitor; no templates | `app/planner/layout_planner.rb`, `app/planner/layout_plan.rb`, `app/controllers/morph_controller.rb`, `docs/planner.md` |
+| Component prioritization | Every widget scored (task fit, entity match, urgency, learned weight), selected to a budget, sized, or parked with a reason | `app/planner/layout_planner.rb`, widget declarations in `app/dashboard/widgets/*.rb` |
+| Task-specific navigation | Steps built from widget stages; stepper, step headings, keyboard shortcuts; one step at a time on phones | `LayoutPlanner` (steps), `app/views/dashboard/`, `app/javascript/controllers/morph_controller.js` |
+| Real-time interface transformation | The choreographed morph, dock, return, goal-to-goal and alert morphs | `app/javascript/controllers/morph_controller.js`, `app/assets/stylesheets/application.tailwind.css`, `docs/motion.md` |
+| User feedback and adaptation | Pins, dismissals, restores and dwell time become learned weights; the inspector explains every score | `app/feedback/`, `app/controllers/feedback_controller.rb`, `docs/feedback.md` |
+
+## 5. Technical implementation
+
+Everything that decides runs in Ruby on the server, where it is tested. The
+browser collects signals and animates the result. The language model never
+generates layout or UI.
+
+```mermaid
+flowchart LR
+  subgraph Browser["Browser (Stimulus, Turbo Frames, CSS)"]
+    S["Signals: typed goal, viewport,<br/>profile, alert, activity"]
+    R["Morph renderer:<br/>applies the plan in a view transition"]
+    I["Inspector: Why this layout"]
+    T["Task timer"]
+  end
+
+  subgraph Server["Rails server"]
+    M["POST /morph"]
+    E["Intent engine"]
+    RC["Rules classifier<br/>(pure, no network)"]
+    LC["LLM classifier<br/>(optional, validated)"]
+    P["Layout planner<br/>(pure function)"]
+    W["Widget registry:<br/>20 declarations"]
+    F["Feedback rules"]
+    WC["GET /widgets/:id<br/>(Turbo Frame)"]
+  end
+
+  DB[("PostgreSQL:<br/>synthetic payments data,<br/>visitors, feedback, timer runs")]
+  G["Groq API<br/>openai/gpt-oss-20b"]
+
+  S --> M --> E
+  E --> RC
+  E -. "only if unsure and a key is set" .-> LC -.-> G
+  E -- IntentSpec --> P
+  W --> P
+  F -- "weights, pins, dismissals" --> P
+  P -- "LayoutPlan JSON:<br/>steps, placements, parked, reasons" --> R
+  R --> I
+  R -- "pin, dismiss, restore, dwell" --> F
+  F <--> DB
+  R -- "reload for the goal's entities" --> WC --> DB
+  T --> DB
+```
+
+- **Intent engine** (`app/intent/`). `RulesClassifier` is a pure function:
+  keyword votes for the task type, a catalogue lookup for entities, stems
+  and one-typo tolerance. Below a confidence of 0.6, and only with
+  `GROQ_API_KEY` set, `LlmClassifier` asks a model for the same fields under
+  a strict JSON schema; anything invalid, slow or failing falls back to the
+  rules with no error on screen. Answers are cached and rate limited.
+- **Widget registry** (`app/dashboard/widgets/`). Each widget declares its
+  purpose, how well it fits each task type, its stage, the entities it can
+  filter by, its urgency boost and three sizes. Adding a widget needs its
+  class and its view.
+- **Layout planner** (`app/planner/layout_planner.rb`). A pure function:
+  no database, clock or randomness, and a spec fails if a widget id ever
+  appears in its source. `score = (task fit + 0.3 x entity match + urgency
+  boost) x learned weight`; then select to a budget, choose sizes, pack the
+  grid and fill the rows. Profiles and viewport adjust it through one table.
+- **Morph renderer** (`app/javascript/controllers/morph_controller.js`).
+  Copies a plan onto one CSS grid inside `document.startViewTransition` and
+  choreographs each widget's snapshot with the Web Animations API, using
+  transform and opacity only. Without the API the plan is applied at once.
+- **Feedback** (`app/feedback/`). An anonymous signed cookie identifies a
+  visitor; no login and no personal data. Pure arithmetic turns actions into
+  weights clamped to 0.5 to 1.5.
+
+### Measured: the rules tier
+
+On a hand-labelled fixture of 47 goal phrasings
+(`spec/fixtures/goal_phrasings.yml`, never tuned to flatter the result), the
+rules tier alone gets **41 of 47** fully right (task type and entities). It
+answered 35 of them confidently, and **34 of those 35** were correct; the
+rest are the ones handed to the language model when a key is set. Reproduce
+with `bin/rails intent:accuracy`; the suite prints the same line.
+
+### Measured: frame rate of the morph
+
+Measured by `script/morph_capture.rb` on 5 December 2026: the time between
+animation frames from the trigger until everything has settled, in a
+1440 by 900 window, and again with Chrome's CPU throttle at 4x (the same
+control as the Performance panel). The machine was headless Chrome inside
+WSL2 with **no GPU**, so every frame was composited in software.
+
+| | Average | Worst frame | Frames over 33 ms |
+|---|---|---|---|
+| Morph, desktop | 52 fps | 100 ms | 4 of 66 |
+| Return, desktop | 49 fps | 117 ms | 2 of 51 |
+| Morph, CPU throttled 4x | 41 fps | 317 ms | 4 of 71 |
+| Return, CPU throttled 4x | 34 fps | 383 ms | 5 of 50 |
+
+The worst frame in each row is the single pause at the start, when the
+browser takes its pictures of the widgets. These are single runs, not
+averages; details and caveats are in `docs/motion.md`.
+
+### Measured: the task timer
+
+> **PLACEHOLDER: timer results not yet recorded.**
+> The author will perform the runs in the app ("Time a task" in the header)
+> and paste the figures here: number of runs, average seconds and average
+> clicks to reach the root cause, for the static dashboard and for the
+> morphed workspace. No figure will be entered that the app did not record.
+
+How it measures: the clock runs in the browser from Start until "Root cause
+found"; clicks are real activations anywhere on the page except the timer's
+own controls; the server checks the answer against the planted incident and
+averages only the runs that named it. In the morphed mode the timer states
+the goal itself as the first action and counts it as one click.
 
 ### Accessibility: what was tested
 
@@ -40,13 +209,24 @@ in `docs/screenshots/morph-full-speed.gif`).
   accessibility problems.
 
 This project does not claim conformance to WCAG or any other accessibility
-standard. The full README (problem, users, solution,
-architecture, impact) is written in Task 7.
+standard.
 
-## Run it
+## 6. Technologies used
 
-Requirements: Ruby 3.4, Node 24 with Yarn 1, PostgreSQL 14+ and Chrome (for
-system specs).
+Ruby 3.4 and Ruby on Rails 8.1, PostgreSQL, Hotwire (Turbo Frames and
+Stimulus), plain JavaScript bundled with esbuild, Tailwind CSS 4, the
+browser's View Transitions and Web Animations APIs, server-rendered SVG
+charts, RSpec with Capybara and headless Chrome, RuboCop and Brakeman. No
+React, Vue or other SPA framework; no chart, animation or 3D library. The
+full list with licences is under "Third-party and AI disclosure".
+
+## 7. How to run the working demo
+
+**Hosted:** open the live URL above. Try a suggested goal, then "Why this
+layout", then pin or dismiss a widget and run the goal again.
+
+**Locally.** Requirements: Ruby 3.4, Node 24 with Yarn 1, PostgreSQL 14+ and
+Chrome (for system specs).
 
 ```sh
 bin/setup --skip-server   # gems, packages, asset build, databases, demo seed
@@ -57,26 +237,86 @@ bin/rails "planner:show[investigate_failures]"   # print a layout plan
 bin/rubocop               # lint
 ```
 
+Everything works with no API key: every suggested goal is understood by the
+rules tier. Deployment (Docker on Render) is described in `docs/deploy.md`.
+
+## 8. Potential impact
+
+- **Faster incident response.** The planted incident is found by reading
+  four steps in order instead of scanning twenty panels. The task timer
+  exists to measure exactly this; its results go in the placeholder above
+  once the runs are done, and no claim is made before then.
+- **One console for different people.** The same planner serves a phone, a
+  keyboard-only user and a low-vision user by changing what is shown and in
+  what order, which is where fixed dashboards usually fall back to "the same
+  thing, smaller".
+- **Explainable by construction.** Because the layout is computed from
+  declared widget metadata, every decision has a stated reason and the
+  approach extends to new widgets and new task types without new templates.
+- **Beyond payments.** Nothing in the planner is specific to payments: any
+  console whose panels can declare a purpose, a stage and their filters
+  could be planned the same way.
+
+## Known limitations
+
+- **All data is synthetic**, and one incident is planted in it. The alert is
+  a simulation and the resolution actions do nothing outside the page.
+- **The rules tier is imperfect**: 6 of the 47 fixture phrasings are not
+  fully right by rules alone, and one confident answer in 35 is wrong.
+- **The language-model tier is optional and external.** Without a key it is
+  never called. With one, its answers depend on Groq being reachable within
+  a 4 second limit; otherwise the rules answer is used.
+- **Task timer results are self-timed by the author** in one browser. They
+  are not a user study. The clock and click count are measured in the
+  browser, so they are honest but not tamper-proof; a recorded run cannot be
+  deleted from the app.
+- **Frame rates were measured without a GPU**, as single runs. A real
+  desktop browser has not been measured.
+- **Travel needs the View Transitions API.** Browsers without it get the
+  new layout at once with no motion. System specs run in Chrome only; other
+  browsers were not tested.
+- **A click during a morph ends the remaining motion**, because the browser
+  blocks pointer input while a view transition runs and the click is passed
+  on by hand.
+- **Accessibility was tested with automated tools only** (see above), and
+  no conformance is claimed.
+- **Learning is per browser.** A visitor is an anonymous cookie: clearing
+  cookies or changing device starts again. Weights are simple, bounded
+  arithmetic, not a trained model.
+- **The empty state is generic**: a widget with nothing to show for a goal's
+  filters says so in words rather than with a tailored view.
+- **Free hosting sleeps**, so the first request after idle is slow, and the
+  production Docker image was built by the host, not tested locally.
+- **Not built for scale as it stands**: widget queries run live against one
+  PostgreSQL database with no pre-aggregation, which suits a demo dataset of
+  a few thousand payments.
+
 ## Third-party and AI disclosure
 
 | Component | Use | Licence |
 |---|---|---|
-| Ruby on Rails 8.1, Turbo, Stimulus | Application framework, Hotwire front end | MIT |
+| Ruby on Rails 8.1 (with Propshaft, Puma, Thruster, Solid Cache) | Application framework, asset pipeline, server, cache store | MIT |
+| Turbo 8 and Stimulus 3 (Hotwire) | Turbo Frames for widget content; Stimulus controllers | MIT |
 | PostgreSQL | Database | PostgreSQL |
-| Tailwind CSS 4, esbuild | CSS and JS bundling | MIT |
+| Tailwind CSS 4 | Styling | MIT |
+| esbuild | JavaScript bundling | MIT |
 | Inter (via `@fontsource-variable/inter`) | Text typeface, self-hosted in `app/assets/fonts` | SIL OFL 1.1 |
 | Space Grotesk (via `@fontsource-variable/space-grotesk` 5.3.0) | Display typeface for headings and large figures, self-hosted in `app/assets/fonts` with its licence file | SIL OFL 1.1 |
-| RSpec, Capybara, Selenium, WebMock, RuboCop | Tests and linting | MIT |
+| RSpec, Capybara, Selenium WebDriver, WebMock | Tests | MIT / Apache 2.0 (Selenium) |
+| RuboCop (Rails Omakase, rubocop-rspec), Brakeman | Linting and security scan | MIT |
 | axe-core (via `axe-core-rspec`, `axe-core-capybara`) | Automated accessibility checks in the test suite | MPL 2.0 |
 | Groq API, model `openai/gpt-oss-20b` | Optional second tier of the intent engine: reads goals the rules are unsure about | Groq terms; model Apache 2.0 |
+| Pillow (Python) | Only in `script/assemble_capture.py`, to build the GIF above from captured frames; not part of the app | MIT-CMU |
 
 No chart library is used; the four chart types are server-rendered SVG written
-for this project (`app/dashboard/charts`).
+for this project (`app/dashboard/charts`). No animation or 3D library is used.
 
-AI assistance: code in this repository was written with Claude Code (Anthropic)
-working from the project spec in `SPEC.md`, with design decisions made and
-reviewed by the author. At run time the app calls one AI model, and only when `GROQ_API_KEY`
-is set: the Groq-hosted `openai/gpt-oss-20b`, for goals the rules tier scores
-below 0.6. Its answer is validated and used only as intent fields (task type,
-entities, time range, urgency); it never produces layout or UI, and the screen
-says when it was the model that understood a goal.
+**AI assistance.** The code in this repository was written with Claude Code
+(Anthropic), working from the project spec in `SPEC.md`, under the author's
+direction and review: the author set each task, made the design decisions,
+and reviewed and accepted the results. At run time the app calls one AI
+model, and only when `GROQ_API_KEY` is set: the Groq-hosted
+`openai/gpt-oss-20b`, for goals the rules tier scores below 0.6. Its answer
+is validated and used only as intent fields (task type, entities, time
+range, urgency); it never produces layout or UI, and the screen says when it
+was the model that understood a goal.

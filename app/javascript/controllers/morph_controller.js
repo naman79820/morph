@@ -70,7 +70,7 @@ const ENTITY_TOKENS = [
 export default class extends Controller {
   static targets = ["bar", "return", "form", "input", "pending", "message", "goals", "active", "understanding",
                     "stepper", "grid", "dock", "dockList", "dockCount", "status", "inspector", "inspectorBody",
-                    "pager", "pagerText", "pagerCount", "pagerBar", "previous", "next", "barToggle", "barToggleText",
+                    "pager", "pagerText", "pagerCount", "pagerBar", "previous", "errorTemplate", "next", "barToggle", "barToggleText",
                     "alertBanner", "alertText", "alertNow", "alertLater", "alertUndo", "alertClose",
                     "suggestion", "suggestionText",
                     "headingTemplate", "stepTemplate", "chipTemplate"]
@@ -98,6 +98,12 @@ export default class extends Controller {
       [window, "scroll", () => this.markCurrentStep(), { passive: true }],
       [window, "resize", () => this.measureBars()],
       [window, "morph:profile", () => this.profileChanged()],
+      [this.gridTarget, "turbo:frame-load", (event) => this.frameLoaded(event)],
+      [this.gridTarget, "turbo:frame-missing", (event) => this.frameFailed(event)],
+      // An error answer with no page in it (a bare 404 or 500) raises no
+      // frame-missing event, so the response itself is checked too.
+      [this.gridTarget, "turbo:before-fetch-response", (event) => { if (!event.detail.fetchResponse.succeeded) this.frameFailed(event) }],
+      [this.gridTarget, "turbo:fetch-request-error", (event) => this.frameFailed(event)],
       [document.documentElement, "click", (event) => this.clickThrough(event), true],
       [document, "keydown", () => this.noteActivity(), { passive: true }],
       [document, "input", () => this.noteActivity(), { passive: true }],
@@ -511,8 +517,11 @@ export default class extends Controller {
       answer = await this.fetchPlan(request)
     } catch (error) {
       if (ticket !== this.ticket) return
-      // Fall back to the server-rendered page for that goal.
-      window.location.assign(this.urlFor(request?.goal || this.goal))
+      // The planner could not be reached or answered with an error: keep
+      // the layout that is on screen, say so, and let the user try again.
+      this.showMessage(error.problem || "Could not work out a layout just now. The layout on screen is unchanged; press Go to try again.")
+      this.messageTarget.dataset.kind = "error"
+      this.setState("idle")
       return
     } finally {
       clearTimeout(pending)
@@ -604,7 +613,13 @@ export default class extends Controller {
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(body),
     })
-    if (!response.ok) throw new Error(`POST ${this.urlValue} answered ${response.status}`)
+    if (!response.ok) {
+      const failure = new Error(`POST ${this.urlValue} answered ${response.status}`)
+      // 422 lists what was wrong with the request; 429 is the rate limit.
+      const details = await response.json().catch(() => null)
+      if (details?.errors?.length) failure.problem = `Could not plan that: ${details.errors.join("; ")}. The layout on screen is unchanged.`
+      throw failure
+    }
     return response.json()
   }
 
@@ -852,6 +867,7 @@ export default class extends Controller {
   }
 
   showMessage(message) {
+    delete this.messageTarget.dataset.kind
     this.messageTarget.textContent = message || ""
     this.messageTarget.hidden = !message
     this.measureBars()
@@ -887,20 +903,57 @@ export default class extends Controller {
     const loads = plan.placements.map((placement) => {
       const frame = this.widget(placement.widget_id)?.querySelector("turbo-frame")
       if (!frame || frame.dataset.context === key) return null
-      const url = new URL(this.widgetUrlValue.replace("__ID__", placement.widget_id), window.location.origin)
-      if (plan.intent) url.searchParams.set("intent", JSON.stringify(plan.intent))
       return new Promise((resolve) => {
         const timer = setTimeout(resolve, FRAME_TIMEOUT_MS)
+        // A failed load shows the widget's error state; the morph does not wait for it.
+        ;["turbo:frame-missing", "turbo:fetch-request-error"].forEach((type) => frame.addEventListener(type, resolve, { once: true }))
+        frame.addEventListener("turbo:before-fetch-response", (event) => { if (!event.detail.fetchResponse.succeeded) resolve() }, { once: true })
         frame.addEventListener("turbo:frame-load", () => {
           frame.dataset.context = key
           this.figureLoaded(placement.widget_id)
           clearTimeout(timer)
           resolve()
         }, { once: true })
-        frame.src = url.pathname + url.search
+        frame.src = this.frameUrl(placement.widget_id)
       })
     })
     return Promise.all(loads)
+  }
+
+  // Where a widget's content is loaded from for the goal on screen.
+  frameUrl(id) {
+    const url = new URL(this.widgetUrlValue.replace("__ID__", id), window.location.origin)
+    if (this.plan.intent) url.searchParams.set("intent", JSON.stringify(this.plan.intent))
+    return url.pathname + url.search
+  }
+
+  // Fresh content arrived: the frame is ready, or has nothing to show.
+  frameLoaded(event) {
+    const frame = event.target.closest?.("turbo-frame.widget-body")
+    if (frame) frame.dataset.state = frame.querySelector(".widget-state-empty") ? "empty" : "ready"
+  }
+
+  // A widget's reload failed (the server answered with an error, or could
+  // not be reached): say so in the widget's own box and offer a retry.
+  // While a reload is in flight the stylesheet shows the loading state.
+  frameFailed(event) {
+    const frame = event.target.closest?.("turbo-frame.widget-body")
+    if (!frame) return
+    event.preventDefault() // otherwise Turbo would leave the page for the error response
+    frame.replaceChildren(this.errorTemplateTarget.content.cloneNode(true))
+    frame.dataset.state = "error"
+    frame.dataset.context = "" // not loaded for any goal: the next morph tries again
+  }
+
+  retryWidget(event) {
+    const frame = event.target.closest("turbo-frame.widget-body")
+    const id = frame.closest(".widget").dataset.widgetId
+    frame.addEventListener("turbo:frame-load", () => {
+      frame.dataset.context = this.plan.context_key || this.contextKeyValue
+      this.figureLoaded(id)
+    }, { once: true })
+    frame.removeAttribute("src") // so that setting it again always fetches
+    frame.src = this.frameUrl(id)
   }
 
   // ---- Small helpers -------------------------------------------------------------
@@ -1099,29 +1152,28 @@ export default class extends Controller {
 
     const moves = []
     new Set([...before.keys(), ...after.keys()]).forEach((name) => {
-      // A picture exists only for what was on screen at that end.
-      const from = before.get(name)?.seen ? before.get(name) : null
-      const to = after.get(name) && (after.get(name).seen || from) ? after.get(name) : null
-      if (!from && !to) return
+      const was = before.get(name)
+      const is = after.get(name)
+      // Something off screen at both ends has no picture and does not move.
+      if (!was?.seen && !is?.seen) return
       const delay = departure.get(name) || 0
-      // Something that was, or will be, off screen comes from that side or
-      // leaves towards it, so even a fade says where the thing went.
-      const elsewhere = (from ? after : before).get(name)
-      const here = (from || to).box
-      const drift = elsewhere ? Math.sign(elsewhere.box.top - here.top) * 56 : 0
-      if (from && to) {
-        const still = Math.abs(from.box.left - to.box.left) < 1 && Math.abs(from.box.top - to.box.top) < 1 &&
-                      Math.abs(from.box.width - to.box.width) < 1 && Math.abs(from.box.height - to.box.height) < 1
-        const docking = from.kind !== to.kind // widget to chip, or chip to widget
-        moves.push({ name, kind: still ? "stay" : "travel", from: from.box, to: to.box, lifted: !docking && to.kind === "widget",
-                     delay, duration: docking ? DOCK_MS : TRAVEL_MS, id: to.id, lands: to.kind === "widget" })
-      } else if (to) {
+      if (was && is) {
+        // It exists at both ends, so it flies the real path between its two
+        // boxes, even when one of them is past the edge of the window: a
+        // widget from below the fold flies up into view, and one that is
+        // moving below the fold flies down out of it.
+        const still = Math.abs(was.box.left - is.box.left) < 1 && Math.abs(was.box.top - is.box.top) < 1 &&
+                      Math.abs(was.box.width - is.box.width) < 1 && Math.abs(was.box.height - is.box.height) < 1
+        const docking = was.kind !== is.kind // widget to chip, or chip to widget
+        moves.push({ name, kind: still ? "stay" : "travel", from: was.box, to: is.box, lifted: !docking && is.kind === "widget",
+                     hadPicture: was.seen, hasPicture: is.seen, delay, duration: docking ? DOCK_MS : TRAVEL_MS,
+                     id: is.id, lands: is.kind === "widget" && is.seen, isNew: !was.seen || docking })
+      } else if (is) {
         // Headings arrive as their step's first widget is landing.
-        const wait = to.kind === "heading" ? delay + TRAVEL_MS - ENTER_MS : delay
-        moves.push({ name, kind: "enter", drift: drift || 10, delay: Math.max(0, wait), duration: drift ? TRAVEL_MS : ENTER_MS,
-                     id: to.id, lands: to.kind === "widget", isNew: true })
+        const wait = is.kind === "heading" ? delay + TRAVEL_MS - ENTER_MS : delay
+        moves.push({ name, kind: "enter", delay: Math.max(0, wait), duration: ENTER_MS, id: is.id, lands: is.kind === "widget", isNew: true })
       } else {
-        moves.push({ name, kind: "exit", drift: drift || -6, delay: 0, duration: drift ? 220 : 180 })
+        moves.push({ name, kind: "exit", delay: 0, duration: 180 })
       }
     })
     return moves
@@ -1140,43 +1192,58 @@ export default class extends Controller {
         // No snapshot by that name (it was off screen): nothing to animate.
       }
     }
+    // Read every moving box's size first, then start the animations, so
+    // reading and writing are never interleaved.
+    const travelling = moves.filter((move) => move.kind === "travel")
+    travelling.forEach((move) => {
+      const style = getComputedStyle(root, `::view-transition-group(${move.name})`)
+      move.box = { width: parseFloat(style.width), height: parseFloat(style.height) }
+    })
     moves.forEach((move) => {
       const timing = { delay: move.delay, duration: move.duration, easing: TRAVEL_EASING }
       if (move.kind === "travel") {
-        // The box already has its new size and place; start it at the old
-        // ones and let it come home. One transform, nothing else.
-        const start = `translate(${move.from.left}px, ${move.from.top}px) scale(${move.from.width / move.to.width}, ${move.from.height / move.to.height})`
-        run("group", move.name, [{ transform: start, offset: 0 }], { ...timing, fill: "backwards" })
+        if (!move.box.width || !move.box.height) return // no picture was taken
+        // One transform takes the box from where the widget was to where it
+        // is now. The box's own size is whichever picture the browser took
+        // (the new one if there is one), hence the scale at both ends.
+        const at = (place) => `translate(${place.left}px, ${place.top}px) scale(${place.width / move.box.width}, ${place.height / move.box.height})`
+        run("group", move.name, [{ transform: at(move.from) }, { transform: at(move.to) }], timing)
         // Lift off the grid and tilt a little at the top of the arc.
         if (move.lifted) run("image-pair", move.name, [{ transform: "none" }, { transform: "translateZ(70px) rotateX(2.5deg)", offset: 0.4 }, { transform: "none" }], timing)
-        run("old", move.name, [{ opacity: 1 }, { opacity: 0, offset: 0.55 }, { opacity: 0 }], timing)
-        run("new", move.name, [{ opacity: 0 }, { opacity: 1, offset: 0.6 }, { opacity: 1 }], timing)
+        if (move.hadPicture && move.hasPicture) {
+          run("old", move.name, [{ opacity: 1 }, { opacity: 0, offset: 0.55 }, { opacity: 0 }], timing)
+          run("new", move.name, [{ opacity: 0 }, { opacity: 1, offset: 0.6 }, { opacity: 1 }], timing)
+        } else {
+          // Only one end was on screen: its picture makes the whole trip.
+          run("old", move.name, [{ opacity: move.hadPicture ? 1 : 0 }, { opacity: move.hadPicture ? 1 : 0 }], timing)
+          run("new", move.name, [{ opacity: move.hadPicture ? 0 : 1 }, { opacity: move.hadPicture ? 0 : 1 }], timing)
+        }
       } else if (move.kind === "stay") {
         run("old", move.name, [{ opacity: 0 }, { opacity: 0 }], { duration: 1 })
       } else if (move.kind === "enter") {
-        run("new", move.name, [{ opacity: 0 }, { opacity: 1, offset: 0.7 }, { opacity: 1 }], timing)
-        run("image-pair", move.name, [{ transform: `translateY(${move.drift}px)` }, { transform: "none" }], timing)
+        run("new", move.name, [{ opacity: 0 }, { opacity: 1 }], timing)
+        run("image-pair", move.name, [{ transform: "translateY(10px)" }, { transform: "none" }], timing)
       } else {
         run("old", move.name, [{ opacity: 1 }, { opacity: 0 }], timing)
-        run("image-pair", move.name, [{ transform: "none" }, { transform: `translateY(${move.drift}px)` }], timing)
+        run("image-pair", move.name, [{ transform: "none" }, { transform: "translateY(-6px)" }], timing)
       }
     })
   }
 
-  // The draw-in: charts are uncovered and bars grow (both in the stylesheet,
-  // timed by --land). Only a widget that was not on screen before does
-  // this, and it starts as the widget starts to appear, so nothing is ever
-  // seen blank. A widget that travels was already on screen: it keeps its
-  // charts and its figures exactly as they were, all the way.
+  // The draw-in: charts are uncovered and bars grow (in the stylesheet, at
+  // --land ms). Only a widget that was not on screen before does this, and
+  // only once it has landed: until that moment its charts are complete, so
+  // nothing is ever seen travelling blank. A widget that was already on
+  // screen keeps its charts and its figures exactly as they were.
   startLanding(moves) {
     const arriving = moves.filter((move) => move.lands && move.isNew)
     arriving.forEach((move) => {
       const widget = this.widget(move.id)
       if (!widget) return
-      widget.style.setProperty("--land", move.delay)
+      widget.style.setProperty("--land", move.delay + move.duration)
       widget.classList.add("is-landing")
     })
-    const last = Math.max(0, ...arriving.map((move) => move.delay))
+    const last = Math.max(0, ...arriving.map((move) => move.delay + move.duration))
     if (arriving.length) this.landingTimer = this.after(last + UNCOVER_MS + 60, () => this.endLanding())
   }
 

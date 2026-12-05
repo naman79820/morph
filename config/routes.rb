@@ -18,6 +18,9 @@ Rails.application.routes.draw do
   # Fires the seeded alert again, as a labelled simulation.
   post "alerts/simulate" => "alerts#simulate"
 
+  # The task timer: this visitor's recorded runs, and recording one.
+  resources :timer_runs, only: %i[index create]
+
   # One widget's body as a Turbo Frame, for a goal's entities and time range.
   get "widgets/:id" => "widgets#show", as: :widget
 end
