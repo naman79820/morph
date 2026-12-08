@@ -1253,15 +1253,39 @@ export default class extends Controller {
   // Where every named thing is on screen right now, by its transition name.
   rects() {
     const found = new Map()
-    const add = (name, element, kind) => {
+    const view = { top: 0, bottom: window.innerHeight }
+    const add = (name, element, kind, clip = view) => {
       const box = element.getBoundingClientRect()
-      const seen = box.bottom > 0 && box.top < window.innerHeight
-      if (box.width > 0 && box.height > 0) found.set(name, { box, kind, seen, element, id: element.dataset.widgetId || element.dataset.step })
+      if (box.width === 0 || box.height === 0) return
+      // A snapshot is not clipped by a scroll box, so a chip scrolled out of
+      // the library would fly over the sidebar around it. It is left out:
+      // a widget parking into it fades where it is instead.
+      const middle = box.top + box.height / 2
+      if (clip !== view && (middle < clip.top || middle > clip.bottom)) {
+        element.style.viewTransitionName = "none"
+        return
+      }
+      const seen = box.bottom > clip.top && box.top < clip.bottom
+      found.set(name, { box, kind, seen, element, id: element.dataset.widgetId || element.dataset.step })
     }
+    const library = this.visibleBox(this.dockListTarget, view)
     this.gridTarget.querySelectorAll(".widget:not([hidden]):not([data-off-step])").forEach((el) => add(`widget-${el.dataset.widgetId}`, el, "widget"))
-    this.dockListTarget.querySelectorAll(".dock-chip").forEach((el) => add(`widget-${el.dataset.widgetId}`, el, "chip"))
+    this.dockListTarget.querySelectorAll(".dock-chip").forEach((el) => add(`widget-${el.dataset.widgetId}`, el, "chip", library))
     this.gridTarget.querySelectorAll(".step-heading:not([data-off-step])").forEach((el) => add(`step-${el.dataset.step}`, el, "heading"))
     return found
+  }
+
+  // The part of the window an element can show through: the window cut down
+  // by every box around it that clips (the library's scroll box, for chips).
+  visibleBox(element, view) {
+    let { top, bottom } = view
+    for (let node = element; node && node !== document.body; node = node.parentElement) {
+      if (getComputedStyle(node).overflowY === "visible") continue
+      const box = node.getBoundingClientRect()
+      top = Math.max(top, box.top)
+      bottom = Math.min(bottom, box.bottom)
+    }
+    return { top, bottom }
   }
 
   // The browser takes a picture of every element that has a transition

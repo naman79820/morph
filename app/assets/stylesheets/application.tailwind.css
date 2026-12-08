@@ -653,6 +653,13 @@
 .sidebar { view-transition-name: sidebar; }
 .workspace-bar { view-transition-name: workspace-bar; }
 .dock { view-transition-name: dock; }
+/* In the sidebar the library scrolls, and a snapshot is not clipped by the
+   scroll box around it: the dock's would spill over the sidebar's footer.
+   So there the scroll box itself is the steady part; its picture is cut to
+   what it shows. (Chips scrolled out of it are left out of the flight in
+   morph_controller.js for the same reason.) */
+.library-slot { view-transition-name: library; }
+.library-slot .dock { view-transition-name: none; }
 
 /* Widgets, dock chips and step headings are choreographed as one family. */
 .widget, .dock-chip, .step-heading { view-transition-class: widget; }

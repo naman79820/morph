@@ -194,6 +194,32 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
     expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship, viewport: :phone)))
   end
 
+  it "leaves chips scrolled out of the library out of the flight, so nothing flies over the sidebar" do
+    resize_window(1440, 700)
+    visit app_path
+    choose_goal(flagship)
+    # For each chip: is its middle inside the library's scroll box, and what is its transition name?
+    chips = page.evaluate_script(<<~JS)
+      (() => {
+        const list = document.querySelector("[data-morph-target~='dockList']")
+        let top = 0, bottom = innerHeight
+        for (let node = list; node && node !== document.body; node = node.parentElement) {
+          if (getComputedStyle(node).overflowY === "visible") continue
+          const box = node.getBoundingClientRect(); top = Math.max(top, box.top); bottom = Math.min(bottom, box.bottom)
+        }
+        return [...list.querySelectorAll(".dock-chip")].map((chip) => {
+          const box = chip.getBoundingClientRect(), middle = box.top + box.height / 2
+          return [middle >= top && middle <= bottom, chip.style.viewTransitionName, chip.dataset.widgetId]
+        })
+      })()
+    JS
+    hidden, shown = chips.partition { |inside, _, _| !inside }
+
+    expect(hidden).not_to be_empty
+    expect(hidden.map { |_, name, _| name }).to all(eq("none"))
+    expect(shown.map { |_, name, id| name == "widget-#{id}" }).to all(be(true))
+  end
+
   it "still works with reduced motion requested" do
     visit app_path
     page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: [ { name: "prefers-reduced-motion", value: "reduce" } ])

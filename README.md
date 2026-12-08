@@ -14,9 +14,9 @@ operator is trying to do. Built for SNH'26, web track, problem SNH-WD-02
 The demo runs on a free hosting tier that sleeps when idle, so **the first
 load may take up to a minute**. After that it responds normally.
 
-![A first visit: the hero hands over to the flagship workspace in one shot, then the return (real speed)](docs/screenshots/hero-handoff-full-speed.gif)
+![The home page: picking a suggested goal hands the hero's miniature widgets over to the dashboard at /app in one movement, then the workspace morphs (real speed)](docs/screenshots/hero-handoff-full-speed.gif)
 
-The same morph for a returning visitor, from the compact top bar:
+The same morph and the return for a returning visitor, from the dashboard's command bar:
 [`docs/screenshots/morph-full-speed.gif`](docs/screenshots/morph-full-speed.gif).
 
 ## 1. The problem
@@ -201,30 +201,30 @@ with `bin/rails intent:accuracy`; the suite prints the same line.
 
 ### Measured: frame rate of the morph
 
-Measured by `script/morph_capture.rb` on 5 December 2026: the time between
-animation frames from the trigger until everything has settled, in a
-1440 by 900 window, and again with Chrome's CPU throttle at 4x (the same
-control as the Performance panel). The machine was headless Chrome inside
-WSL2 with **no GPU**, so every frame was composited in software. A goal can
-start from the first-visit hero or from the compact top bar, so both are
-measured, 3 runs each; the table gives the median run and the range.
+Measured by `script/morph_capture.rb` on 8 December 2026: the time between
+animation frames from the trigger until everything has settled, and again
+with Chrome's CPU throttle at 4x (the same control as the Performance
+panel). The machine was headless Chrome inside WSL2 with **no GPU**, so
+every frame was composited in software. The morph and the return start from
+the dashboard's command bar; the hand-off runs from the home page at `/`
+into the dashboard at `/app`. 3 runs each; the table gives the median run
+and the range.
 
 | | Movement | Median | Range of 3 runs | Worst frame (median run) |
 |---|---|---|---|---|
-| Normal speed | Morph, from the first-visit hero | 50 fps | 48 to 52 | 117 ms |
-| Normal speed | Return, from the first-visit hero | 48 fps | 40 to 50 | 167 ms |
-| Normal speed | Morph, from the compact bar | 51 fps | 48 to 51 | 100 ms |
-| Normal speed | Return, from the compact bar | 44 fps | 42 to 44 | 117 ms |
-| CPU throttled 4x | Morph, from the first-visit hero | 38 fps | 33 to 39 | 367 ms |
-| CPU throttled 4x | Return, from the first-visit hero | 35 fps | 34 to 35 | 367 ms |
-| CPU throttled 4x | Morph, from the compact bar | 42 fps | 41 to 43 | 317 ms |
-| CPU throttled 4x | Return, from the compact bar | 35 fps | 35 to 37 | 367 ms |
+| Normal speed | Morph, from the command bar | 50 fps | 50 to 50 | 67 ms |
+| Normal speed | Return, from the command bar | 47 fps | 47 to 50 | 50 ms |
+| Normal speed | Hand-off, home page to dashboard | 32 fps | 32 to 34 | 67 ms |
+| CPU throttled 4x | Morph, from the command bar | 41 fps | 41 to 42 | 217 ms |
+| CPU throttled 4x | Return, from the command bar | 41 fps | 40 to 43 | 200 ms |
+| CPU throttled 4x | Hand-off, home page to dashboard | 25 fps | 19 to 27 | 300 ms |
 
-The worst frame in each row is the single pause at the start, when the
-browser takes its pictures of the widgets. At normal speed the first-visit
-hand-off costs nothing measurable. Under the 4x throttle its first frame is
-longer, which lowers that one case (38 fps against 42 from the compact
-bar). Details, the experiments behind that, and caveats: `docs/motion.md`.
+The worst frame of the morph and the return is the single pause at the
+start, when the browser takes its pictures of the widgets. The hand-off is
+slower: it flies about 20 snapshots at once while the arriving page lays
+itself out, all composited in software here; a visitor meets it once per
+visit, and never in the reduced-motion and simplified profiles. Details and
+caveats: `docs/motion.md`.
 
 ### Measured: the task timer
 

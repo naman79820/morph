@@ -8,7 +8,7 @@ Checked on 8 December 2026 on the `homepage` branch.
 - **Partly**: built, with a limit stated here.
 - **Not covered**: missing.
 
-Every spec named below runs in the full suite (`bin/rspec`, 589 examples on
+Every spec named below runs in the full suite (`bin/rspec`, 590 examples on
 Chrome 157), together with RuboCop, Brakeman and the asset build.
 
 ## The six expected outputs
@@ -88,12 +88,12 @@ with the window's width.
 
 - **Live demo URL.** The README still has a placeholder: the Render deploy
   has not been confirmed. (Not covered until it is.)
-- **Captures.** `docs/screenshots/hero-handoff-full-speed.gif` still shows
-  the earlier in-page hero, not the hand-off from the home page. New frames
-  are captured (`tmp/morph-frames/`); turning them into GIFs needs Pillow,
-  which is not installed on the machine used. (Partly.)
+- **Captures are of headless Chrome.** `hero-handoff-full-speed.gif` and
+  `morph-full-speed.gif` are rebuilt from frames of the current design, taken
+  in headless Chrome without a GPU, so they play at the frame rates below,
+  not a real desktop's. (Partly.)
 - **Frame rates were measured without a GPU.** The hand-off from the home
-  page runs at 32 fps there (25 throttled), below the morph's 47
+  page runs at about 32 fps there (22 to 25 throttled), below the morph's 50
   (`docs/motion.md`). A real desktop browser has not been measured. (Partly.)
 - **The rules tier** misses some phrasings (6 of 47 not fully right); the
   language-model tier needs a Groq key. The bar shows which tier answered

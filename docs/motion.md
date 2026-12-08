@@ -150,12 +150,19 @@ rate, and the range across the runs. Raw figures are in
 
 | | Movement | Median | Range of 3 runs | Worst frame (median run) | Frames over 33 ms |
 |---|---|---|---|---|---|
-| Normal speed | Morph, from the top bar | 47 fps | 46 to 47 | 67 ms | 1 |
-| Normal speed | Return, from the top bar | 47 fps | 47 to 47 | 33 ms | 3 |
-| Normal speed | Hand-off, home page to dashboard | 32 fps | 31 to 34 | 67 ms | 6 |
-| CPU throttled 4x | Morph, from the top bar | 38 fps | 38 to 39 | 217 ms | 5 |
-| CPU throttled 4x | Return, from the top bar | 38 fps | 38 to 38 | 200 ms | 5 |
-| CPU throttled 4x | Hand-off, home page to dashboard | 25 fps | 22 to 26 | 300 ms | 7 |
+| Normal speed | Morph, from the top bar | 50 fps | 50 to 50 | 67 ms | 2 |
+| Normal speed | Return, from the top bar | 47 fps | 47 to 50 | 50 ms | 4 |
+| Normal speed | Hand-off, home page to dashboard | 32 fps | 32 to 34 | 67 ms | 5 |
+| CPU throttled 4x | Morph, from the top bar | 41 fps | 41 to 42 | 217 ms | 4 |
+| CPU throttled 4x | Return, from the top bar | 41 fps | 40 to 43 | 200 ms | 6 |
+| CPU throttled 4x | Hand-off, home page to dashboard | 25 fps | 19 to 27 | 300 ms | 8 |
+
+These are from 8 December, after the library's scroll box became the
+steady part of the sidebar (so nothing scrolled out of it flies over the
+footer). Two other runs that day, on the same machine, gave 46 to 47 fps
+for the morph and the return and 31 to 32 for the hand-off at normal speed,
+and 37 to 38 and 22 to 25 throttled: that spread is this machine's
+variation, and it is largest for the throttled hand-off.
 
 On 5 December, with the hero still at the top of the dashboard, this
 document recorded (same method): from the compact bar, morph 51 fps and
@@ -167,12 +174,12 @@ What these do and do not say:
 - The machine was headless Chrome inside WSL2 **without a GPU**, so every
   frame was composited in software. A browser with a GPU should do better;
   that has not been measured.
-- **The morph and the return are where they were**: 47 fps each at normal
-  speed against 44 to 51 before, and 38 fps throttled against 35 to 42. The
+- **The morph and the return are where they were**: 50 and 47 fps at normal
+  speed against 44 to 51 before, and 41 fps each throttled against 35 to 42. The
   differences are within what this machine varies between sessions. The
   worst frame is still the pause at the start, when the browser takes its
   pictures of the widgets.
-- **The hand-off is slower: 32 fps at normal speed, 25 throttled.** Its
+- **The hand-off is slower: about 32 fps at normal speed, 22 to 25 throttled.** Its
   frames during the flight are mostly 33 to 50 ms (the frame gaps are
   printed by `GAPS=1`). It flies about 20 snapshots at once, each scaled,
   over a cross-fade of the whole page, all composited in software here, and
