@@ -81,7 +81,16 @@ and "Why this layout" shows all of them.
 - **Feedback and adaptation.** Pin, dismiss, restore and reading time
   change per-task widget weights for this visitor; the same goal then gives
   a different layout, and the inspector says why. There is a reset.
-- **Phone flow.** At phone width the same goal becomes one step at a time.
+- **Screen space and device, apart.** A phone (touch) gets the goal one
+  step at a time, with Next and Previous and finger-sized targets; a desktop
+  window just as narrow gets one column with every step in one scroll.
+- **"Why this layout", in the brief's terms.** The inspector opens on one
+  line naming the factors in play (for example `Task: Investigate ·
+  Urgency: High · Screen: Wide · Device: Mouse · History: 1 pin · Profile:
+  Default · Density: Compact`), then what each changed, in the planner's own
+  words (`app/planner/plan_factors.rb`).
+- **Density follows the goal.** Comfortable on the overview, compact in a
+  goal's workspace, spacious for low vision and simplified.
 - **Accessibility profiles.** Low vision, keyboard only, reduced motion and
   simplified change the plan (budget, sizes, step order, flow), not just
   font size (`docs/accessibility.md`).
@@ -119,7 +128,7 @@ generates layout or UI.
 ```mermaid
 flowchart LR
   subgraph Browser["Browser (Stimulus, Turbo Frames, CSS)"]
-    S["Signals: typed goal, viewport,<br/>profile, alert, activity"]
+    S["Signals: typed goal, viewport,<br/>device, profile, alert, activity"]
     R["Morph renderer:<br/>applies the plan in a view transition"]
     I["Inspector: Why this layout"]
     T["Task timer"]
@@ -167,7 +176,8 @@ flowchart LR
   no database, clock or randomness, and a spec fails if a widget id ever
   appears in its source. `score = (task fit + 0.3 x entity match + urgency
   boost) x learned weight`; then select to a budget, choose sizes, pack the
-  grid and fill the rows. Profiles and viewport adjust it through one table.
+  grid and fill the rows. Profiles, viewport and device adjust it through
+  one table, and `PlanFactors` says in words which of them shaped the plan.
 - **Control planner** (`app/planner/control_planner.rb`). Part of the plan:
   which simulated controls the goal gets (notify a bank, route UPI around
   it, review a merchant's refunds, export the view, page the on-call
@@ -230,13 +240,13 @@ itself out, all composited in software here; a visitor meets it once per
 visit, and never in the reduced-motion and simplified profiles. Details and
 caveats: `docs/motion.md`.
 
-### Measured: the task timer
+### The task timer
 
-> **PLACEHOLDER: timer results not yet recorded.**
-> The author will perform the runs in the app ("Time a task" in the sidebar)
-> and paste the figures here: number of runs, average seconds and average
-> clicks to reach the root cause, for the static dashboard and for the
-> morphed workspace. No figure will be entered that the app did not record.
+"Time a task" in the sidebar measures how long it takes to find the planted
+root cause, on the static dashboard and in the morphed workspace, and the
+app shows each visitor the comparison of their own runs. No timer results
+are reported in this README: none had been recorded for this submission,
+and no figure is ever entered by hand.
 
 How it measures: the clock runs in the browser from Start until "Root cause
 found"; clicks are real activations anywhere on the page except the timer's
@@ -293,8 +303,7 @@ rules tier. Deployment (Docker on Render) is described in `docs/deploy.md`.
 
 - **Faster incident response.** The planted incident is found by reading
   four steps in order instead of scanning twenty panels. The task timer
-  exists to measure exactly this; its results go in the placeholder above
-  once the runs are done, and no claim is made before then.
+  exists to measure exactly this; no result from it is claimed here.
 - **One console for different people.** The same planner serves a phone, a
   keyboard-only user and a low-vision user by changing what is shown and in
   what order, which is where fixed dashboards usually fall back to "the same
@@ -316,10 +325,14 @@ rules tier. Deployment (Docker on Render) is described in `docs/deploy.md`.
 - **The language-model tier is optional and external.** Without a key it is
   never called. With one, its answers depend on Groq being reachable within
   a 4 second limit; otherwise the rules answer is used.
-- **Task timer results are self-timed by the author** in one browser. They
-  are not a user study. The clock and click count are measured in the
-  browser, so they are honest but not tamper-proof; a recorded run cannot be
-  deleted from the app.
+- **The task timer times one person in one browser.** It is not a user
+  study, and no results from it are reported here. The clock and click count
+  are measured in the browser, so they are honest but not tamper-proof; a
+  recorded run cannot be deleted from the app.
+- **Device is read from the browser's primary pointer** (`pointer: coarse`).
+  A phone or tablet counts as touch; a laptop with a touch screen and a
+  trackpad counts as a mouse. To see the phone plan on a desktop, choose a
+  phone in Chrome's device toolbar, which turns on touch.
 - **Frame rates were measured without a GPU**, as single runs. A real
   desktop browser has not been measured.
 - **The home page's scene shows three of the five sample goals**, plus the
