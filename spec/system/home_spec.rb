@@ -82,7 +82,7 @@ RSpec.describe "The home page", type: :system do
 
   # Every link and button, clicked in turn from a fresh home page: none may
   # leave a bare "#" (or "/#") at the end of the address.
-  it "never puts a bare # in the address, whatever is clicked" do
+  it "never puts a # in the address, whatever is clicked" do
     count = page.evaluate_script("document.querySelectorAll('a, button').length")
     expect(count).to be > 20
     count.times do |index|
@@ -95,7 +95,7 @@ RSpec.describe "The home page", type: :system do
         })()
       JS
       sleep 0.15
-      expect(page.current_url).not_to end_with("#"), "clicking #{label} left #{page.current_url}"
+      expect(page.current_url).not_to include("#"), "clicking #{label} left #{page.current_url}"
     end
   end
 

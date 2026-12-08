@@ -3,14 +3,14 @@
 <% typed = HeroScene::GOALS.map { |name| typed_chars(HeroScene.goal_text(name)) } %>
 <div class="home">
   <header class="home-nav">
-    <%= link_to root_path, class: "brand", aria: { label: "Morph home page" } do %>
+    <%= link_to root_path, class: "brand", aria: { label: "Morph home" } do %>
       <%= render "shared/mark", size: 26 %><span class="brand-name" translate="no">Morph</span>
     <% end %>
     <nav class="home-links" aria-label="On this page">
       <a href="#how-it-works">How it works</a>
       <a href="#before-and-after">Before and after</a>
       <a href="#what-is-real">What is real</a>
-      <a href="#your-timer-runs">Your timer runs</a>
+      <% if @runs.any? %><a href="#your-timer-runs">Your timer runs</a><% end %>
     </nav>
     <span class="home-nav-end">
       <%= render "dashboard/data_labels", css: "home-label" %>
@@ -190,19 +190,16 @@
       </ul>
     </section>
 
-    <section class="home-section" id="your-timer-runs" aria-labelledby="runs-title">
-      <h2 class="home-h2" id="runs-title" data-reveal>Your timer runs</h2>
-      <p class="home-lede" data-reveal>“Time a task” measures how long it takes you to find the cause of today’s failed payments, once on the static dashboard and once in the morphed workspace.</p>
-      <% if @runs.empty? %>
-        <div class="home-empty" data-reveal>
-          <p>You have not timed a task in this browser yet, so there is nothing to show. No example runs are ever shown.</p>
-          <%= link_to "Time a task", app_path(anchor: "time-a-task"), class: "btn" %>
-        </div>
-      <% else %>
+    <%# Only this visitor's own recorded runs, and only once there are some:
+        no example or placeholder results are ever shown. %>
+    <% if @runs.any? %>
+      <section class="home-section" id="your-timer-runs" aria-labelledby="runs-title">
+        <h2 class="home-h2" id="runs-title" data-reveal>Your timer runs</h2>
+        <p class="home-lede" data-reveal>“Time a task” measures how long it takes you to find the cause of today’s failed payments, once on the static dashboard and once in the morphed workspace.</p>
         <%= render "timer_runs/results", runs: @runs, total: @run_total, summary: @run_summary %>
-        <p><%= link_to "Time another task", app_path(anchor: "time-a-task"), class: "btn" %></p>
-      <% end %>
-    </section>
+        <p><%= link_to "Time another task", app_path(timer: "open"), class: "btn" %></p>
+      </section>
+    <% end %>
   </main>
 
   <footer class="home-foot">

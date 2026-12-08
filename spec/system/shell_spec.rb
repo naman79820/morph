@@ -104,7 +104,8 @@ RSpec.describe "The app shell", type: :system do
       page.evaluate_script(<<~JS)
         (async () => {
           // The library's entries sit inert under its icon in the rail: out of reach until it opens.
-          const controls = [...document.querySelectorAll(".sidebar :is(a, button, select)")].filter((el) => el.getClientRects().length > 0 && !el.closest("[inert]"))
+          // The logo links home as logos do, named "Morph home" (brand_spec.rb), with no tooltip.
+          const controls = [...document.querySelectorAll(".sidebar :is(a, button, select)")].filter((el) => el.getClientRects().length > 0 && !el.closest("[inert]") && !el.matches(".brand"))
           const facts = []
           for (const control of controls) {
             control.focus()

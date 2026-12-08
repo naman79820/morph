@@ -23,7 +23,7 @@
       <%# Small screens have no sidebar on show, so the name and the data
           label sit in a strip above the bar. %>
       <div class="phone-head">
-        <span class="brand"><%= render "shared/mark", size: 22 %><span class="brand-name" translate="no">Morph</span></span>
+        <%= link_to root_path, class: "brand", aria: { label: "Morph home" } do %><%= render "shared/mark", size: 22 %><span class="brand-name" translate="no">Morph</span><% end %>
         <%= render "data_labels", css: "phone-labels" %>
       </div>
 

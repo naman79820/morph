@@ -9,13 +9,15 @@ import "./controllers"
 Turbo.session.drive = false
 Turbo.session.history.stop()
 
-// "Skip to content" moves focus to the content without writing "#main" into
-// the address; its href is only the fallback without JavaScript.
+// Links within the page ("Skip to content", the home page's section links)
+// scroll to and focus their target without writing "#..." into the address;
+// the href is only the fallback without JavaScript.
 document.addEventListener("click", (event) => {
-  const link = event.target.closest?.("a.skip-link")
-  const target = link && document.getElementById(link.hash.slice(1))
-  if (!target) return
+  const link = event.target.closest?.("a[href^='#']")
+  const target = link && link.hash.length > 1 && document.getElementById(link.hash.slice(1))
+  if (!target || event.ctrlKey || event.metaKey || event.shiftKey) return
   event.preventDefault()
-  target.tabIndex = -1
-  target.focus()
+  if (!target.matches("a, button, input, select, textarea, [tabindex]")) target.tabIndex = -1
+  target.scrollIntoView({ block: "start" })
+  target.focus({ preventScroll: true })
 })

@@ -64,20 +64,21 @@ RSpec.describe "Home page", type: :request do
     expect(response.location).to end_with("/app?size=compact") # only what the dashboard reads is passed on
   end
 
-  it "shows no timer runs until this visitor makes one, and never another visitor's" do
+  it "has no timer section, and no link to one, until this visitor makes a run, and never shows another visitor's" do
     get root_path
-    expect(Nokogiri::HTML(response.body).at_css("#your-timer-runs").text).to include("You have not timed a task in this browser yet")
+    page = Nokogiri::HTML(response.body)
+    expect([ page.at_css("#your-timer-runs"), page.at_css(".home-links a[href='#your-timer-runs']") ]).to eq([ nil, nil ])
 
     other = open_session
     record_run(session: other, clicks: 99)
     get root_path
-    expect(Nokogiri::HTML(response.body).css("#your-timer-runs table")).to be_empty
+    expect(Nokogiri::HTML(response.body).at_css("#your-timer-runs")).to be_nil
 
     record_run(clicks: 7)
     get root_path
-    runs = Nokogiri::HTML(response.body).css("#your-timer-runs .timer-runs tbody tr")
-    expect(runs.size).to eq(1)
-    expect(runs.first.text).to include("7")
-    expect(runs.first.text).not_to include("99")
+    page = Nokogiri::HTML(response.body)
+    runs = page.css("#your-timer-runs .timer-runs tbody tr")
+    expect([ runs.size, runs.first.text.include?("7"), runs.first.text.include?("99") ]).to eq([ 1, true, false ])
+    expect(page.at_css(".home-links a[href='#your-timer-runs']")).to be_present
   end
 end

@@ -6,10 +6,14 @@
     accessible name). On small screens it is a drawer. %>
 <aside class="sidebar" id="sidebar" data-morph-target="sidebar" aria-label="Morph">
   <div class="side-head">
-    <span class="brand">
-      <%= render "shared/mark", size: 26 %>
-      <span class="brand-text"><span class="brand-name" translate="no">Morph</span><span class="brand-sub">Payments operations</span></span>
-    </span>
+    <%# The link is the mark and the wordmark, named "Morph home"; the line
+        under it is not part of the link, so the name holds all its text. %>
+    <div class="side-brand">
+      <%= link_to root_path, class: "brand", aria: { label: "Morph home" } do %>
+        <%= render "shared/mark", size: 26 %><span class="brand-name" translate="no">Morph</span>
+      <% end %>
+      <span class="brand-sub">Payments operations</span>
+    </div>
     <button type="button" class="side-item side-icon rail-toggle" data-action="morph#toggleRail" data-morph-target="railToggle" aria-pressed="false">
       <%= icon("sidebar-simple") %><span class="side-text">Collapse sidebar</span>
     </button>

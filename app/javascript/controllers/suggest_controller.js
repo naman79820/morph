@@ -54,6 +54,12 @@ export default class extends Controller {
   }
 
   keydown(event) {
+    // While an input method is composing (Japanese, Chinese, Korean), Enter
+    // and the arrows belong to it: they confirm or pick text, not a goal.
+    if (event.isComposing || event.keyCode === 229) {
+      if (event.key === "Enter") event.preventDefault() // nor does it submit the form
+      return
+    }
     const open = !this.popupTarget.hidden
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault()
@@ -182,6 +188,10 @@ export default class extends Controller {
 
     this.listTarget.replaceChildren(...groups)
     this.popupTarget.hidden = false
+    // As tall as the room between the field and the bottom of the window
+    // (it scrolls inside itself beyond that), so it is never cut off.
+    const room = window.innerHeight - this.inputTarget.getBoundingClientRect().bottom - 18
+    this.popupTarget.style.maxHeight = `${Math.max(160, Math.min(416, room))}px`
     this.inputTarget.setAttribute("aria-expanded", "true")
     this.activate(activeId ? this.options.findIndex((option) => option.id === activeId) : -1)
   }
