@@ -100,7 +100,7 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
       visit current_url
       wait_for_goal(flagship)
       expect(page).to have_css("html[data-profile='default']")
-      expect(find("label.profile-picker select").value).to eq("default")
+      expect(find(".profile-menu input[name='profile'][checked]", visible: :all).value).to eq("default")
       expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship)))
     end
 

@@ -74,7 +74,7 @@ RSpec.describe "Keyboard-only use", type: :system do
     visit app_path
     choose_goal("investigate_failures")
     controls = [ ".return-link", "#goal-input", ".inspector-open", ".simulate-alert", "[data-token='task_type']", ".step-button",
-                 ".widget-pin", ".widget-dismiss", ".dock summary", ".dock-chip", "label.profile-picker select" ]
+                 ".widget-pin", ".widget-dismiss", ".dock summary", ".dock-chip", ".profile-summary" ]
     page.execute_script("document.activeElement.blur()")
 
     reached = []

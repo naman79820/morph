@@ -147,8 +147,11 @@ module MorphSystemHelpers
   end
 
   # Chooses an accessibility profile in the header and waits for the new plan.
+  # The menu is left closed again, as a visitor would leave it.
   def choose_profile(label)
-    select label, from: "Accessibility"
+    find(".profile-summary").click
+    within(".profile-menu[open]") { choose label }
+    find(".profile-summary").click
     expect(page).to have_css("html[data-profile='#{label.parameterize(separator: '_')}']")
     expect(page).to have_css("#dashboard-grid[data-state='idle']")
   end

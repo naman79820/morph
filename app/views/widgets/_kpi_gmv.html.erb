@@ -1,7 +1,9 @@
 <%= render "widgets/kpi_tile", figure: inr_figure(gmv), title: title, range: range, context: context,
       delta: change(gmv, previous), up_is_good: true,
       spark: Charts::Sparkline.new(values: hourly, label: "Payment value per hour") %>
-<dl class="kv w-detail">
+<%# The breakdown, label left and figure right, one per row. A card too
+    short for all of it shows none of it rather than squeezing it. %>
+<dl class="kpi-breakdown w-detail">
   <div><dt>Payments</dt><dd class="num"><%= count(payments) %></dd></div>
   <% Transaction::PAYMENT_METHODS.each do |method| %>
     <div><dt><%= method == "upi" ? "UPI" : method.humanize %></dt><dd class="num"><%= inr(by_method[method].to_i, compact: true) %></dd></div>

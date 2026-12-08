@@ -156,7 +156,7 @@
   --radius-sm: 10px; /* buttons and fields */
   --radius-tag: 4px; /* tags */
   --card-pad: 1.5rem;
-  --kpi-pad: 1.25rem 1.5rem;
+  --kpi-pad: 1rem 1.25rem;
   /* In pixels on purpose: a profile with larger text must not widen the
      sidebar, or the grid beside it would lose its desktop plan. */
   --side-w: 232px;
@@ -694,7 +694,9 @@
    All sizes are in rem, so a larger root font scales the whole interface,
    grid rows included.
    ========================================================================== */
-:root { --target: 1.5rem; --focus-w: 2px; }
+/* --list-row: a row in the sidebar's lists (the library, the profiles):
+   about 34 pixels, 42 in low vision (it is in rem), 44 on touch. */
+:root { --target: 1.5rem; --focus-w: 2px; --list-row: 2.125rem; }
 /* Larger targets make every widget's header taller, so these two profiles
    also get a taller grid row; a one-row tile still fits its figure. */
 :root[data-profile="low_vision"] { font-size: 125%; --target: 2.75rem; --focus-w: 3px; --row-h: 10rem; }
@@ -702,11 +704,11 @@
 :root[data-profile="keyboard_only"] { --target: 2rem; --focus-w: 3px; }
 /* A touch device (the plan's device, not the window's width) gets
    finger-sized targets, and the taller row they need, in any profile. */
-:root[data-device="touch"] { --target: 2.75rem; --row-h: 10rem; }
+:root[data-device="touch"] { --target: 2.75rem; --row-h: 10rem; --list-row: max(2.75rem, 44px); }
 
 :focus-visible { outline-width: var(--focus-w); }
 .btn, .chip, .dock-chip, .step-button, .widget-pin, .widget-dismiss, .command-input,
-.token select, .profile-picker select, .dock summary { min-height: var(--target); }
+.token select, .dock summary { min-height: var(--target); }
 .widget-dismiss, .widget-pin { min-width: var(--target); }
 
 /* Stronger text and borders: the low-vision profile, and anyone whose
@@ -1079,9 +1081,8 @@ html { -webkit-tap-highlight-color: transparent; }
 .side-head { @apply flex items-center justify-between gap-2; padding: 0.125rem 0.25rem 0.75rem 0.375rem; }
 .brand { @apply flex min-w-0 items-center gap-2.5; color: inherit; text-decoration: none; border-radius: 6px; }
 .brand:focus-visible { outline-style: solid; outline-offset: 3px; }
-/* The sidebar's mark and wordmark (the link), with its line under the name. */
+/* The sidebar's mark and wordmark: the link home. */
 .side-brand { display: grid; min-width: 0; }
-.side-brand .brand-sub { margin: -0.3125rem 0 0 calc(26px + 0.625rem); line-height: 1.15; }
 .brand-text { @apply flex min-w-0 flex-col; line-height: 1.15; }
 .brand-name { @apply text-lg font-semibold; color: #fff; }
 .brand-sub { @apply truncate; font-size: 0.6875rem; color: var(--navy-muted); }
@@ -1093,7 +1094,9 @@ html { -webkit-tap-highlight-color: transparent; }
 .side-item {
   position: relative;
   @apply flex w-full items-center gap-2.5 text-left font-medium;
-  min-height: max(2.25rem, var(--target));
+  /* The profile's target size, up to 44 pixels: big profiles keep a
+     sidebar with room for its lists. */
+  min-height: max(2.25rem, min(var(--target), 44px));
   padding: 0 0.625rem;
   border-radius: 8px;
   font-size: 0.8125rem;
@@ -1132,25 +1135,52 @@ html { -webkit-tap-highlight-color: transparent; }
 }
 .sidebar .step-button:hover { background: rgb(255 255 255 / 0.07); color: #fff; }
 .sidebar .step-button .step-number { width: 1.375rem; height: 1.375rem; background: rgb(255 255 255 / 0.13); color: #fff; }
-.sidebar .step-button .step-title { @apply min-w-0 flex-1 truncate; }
+/* A long step name wraps to a second line rather than being cut. */
+.sidebar .step-button .step-title { @apply min-w-0 flex-1; line-height: 1.3; padding-block: 0.25rem; overflow-wrap: anywhere; }
+.side-command .side-text { flex-wrap: wrap; row-gap: 0.25rem; }
 .sidebar .step-button[aria-current="step"] { background: rgb(255 255 255 / 0.09); color: #fff; box-shadow: inset 3px 0 0 var(--marigold); }
 .sidebar .step-button[aria-current="step"] .step-number { background: var(--marigold); color: #0c1a33; }
 .side-foot { @apply mt-auto flex flex-col pt-2; gap: 2px; border-top: 1px solid rgb(255 255 255 / 0.08); }
-.profile-picker { cursor: pointer; flex-wrap: wrap; row-gap: 0.25rem; padding-block: 0.375rem; }
-.profile-label { font-size: 0.8125rem; }
-.profile-picker select {
-  flex: 1 0 calc(100% - 1.75rem);
-  max-width: none;
-  margin-left: 1.75rem; /* under the label, clear of the icon */
-  min-height: var(--target);
-  padding: 0.125rem 0.25rem;
-  border-radius: 6px;
-  font-size: 0.75rem;
+/* The accessibility profile: a button naming the profile in use, opening a
+   short list of the five as radio buttons, styled like the sidebar's rows. */
+.profile-menu { position: relative; }
+.profile-summary { list-style: none; cursor: pointer; }
+.profile-summary::-webkit-details-marker { display: none; }
+.profile-summary .side-text { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; overflow: visible; white-space: normal; }
+.profile-current { font-size: 0.75rem; font-weight: 500; color: var(--navy-muted); }
+.profile-options { margin: 0.125rem 0 0.375rem; padding: 0.25rem; border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
+.profile-legend { @apply sr-only; }
+.profile-option {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: var(--list-row);
+  padding: 0.25rem 0.5rem;
+  border-radius: 7px;
+  font-size: 0.8125rem;
   font-weight: 500;
-  background-color: #14264a;
-  color: #fff;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  line-height: 1.3;
+  color: var(--navy-ink);
+  cursor: pointer;
 }
+.profile-option:hover { background: rgb(255 255 255 / 0.07); color: #fff; }
+.profile-option:has(:checked) { background: var(--navy-active); color: #fff; }
+.profile-option input {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.45);
+  cursor: pointer;
+}
+.profile-option input:checked { box-shadow: inset 0 0 0 2px var(--navy-mark); }
+.profile-option input:checked::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 999px; background: var(--navy-mark); }
+.profile-option input:focus-visible { outline: var(--focus-w) solid var(--navy-mark); outline-offset: 2px; }
+.profile-hint { margin: 0; padding: 0.375rem 0.5rem 0.25rem; font-size: 0.75rem; line-height: 1.4; color: var(--navy-muted); }
 
 /* The rail: icons only. Each control's name is still there as text; it
    becomes a tooltip beside the icon, shown on hover and on keyboard focus. */
@@ -1167,13 +1197,21 @@ html { -webkit-tap-highlight-color: transparent; }
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 50;
-    width: var(--side-w);
+    /* Over the page it costs the grid nothing, so it grows with the text. */
+    width: max(var(--side-w), 15.5rem);
     box-shadow: var(--shadow-flight);
     animation: rail-open 220ms var(--ease-drawer) both;
   }
   :root:not([data-rail="collapsed"]) .scrim { display: block; position: fixed; inset: 0; z-index: 45; background: rgb(7 14 28 / 0.35); }
 }
 @keyframes rail-open { from { transform: translateX(-24px); opacity: 0; } }
+/* When the open sidebar holds more than the window's height (large text, a
+   goal's steps), it scrolls up and down, and the library keeps room for a
+   few rows instead of shrinking to nothing. */
+@media (min-width: 900px) {
+  :root:not([data-rail="collapsed"]) .sidebar { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  :root:not([data-rail="collapsed"]) .library-section { min-height: 9rem; }
+}
 @media (min-width: 900px) {
   :root[data-rail="collapsed"] .app-shell { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
   :root[data-rail="collapsed"] .sidebar { align-items: center; padding-inline: 0.5rem; }
@@ -1212,8 +1250,18 @@ html { -webkit-tap-highlight-color: transparent; }
     transform: translate(0, -50%);
   }
   :root[data-rail="collapsed"] .side-kbd { margin-left: 0.4rem; color: inherit; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); }
-  /* The profile menu sits invisibly over its icon, so a click opens it. */
-  :root[data-rail="collapsed"] .profile-picker select { position: absolute; inset: 0; width: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  /* In the rail the profile list opens beside its icon, over the page. */
+  :root[data-rail="collapsed"] .profile-options {
+    position: absolute;
+    left: calc(100% + 0.75rem);
+    bottom: 0;
+    z-index: 60;
+    width: 15rem;
+    margin: 0;
+    background: var(--navy);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), var(--shadow-flight);
+  }
+  :root[data-rail="collapsed"] .profile-menu[open] .profile-summary .side-text { opacity: 0; }
 }
 
 /* Small screens: the sidebar is a drawer behind the menu button. */
@@ -1948,7 +1996,8 @@ body { font-size: 0.875rem; line-height: 1.45; }
    widgets are grouped by area; each entry shows its reason beside it on
    hover and on focus. */
 .library-section { flex: 1 1 auto; margin-top: 0.25rem; }
-.library-slot { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
+/* It scrolls up and down only: nothing in it is ever wider than the sidebar. */
+.library-slot { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
 .library-rail { display: none; }
 .dock.library { position: static; z-index: auto; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
 .library-summary {
@@ -1981,17 +2030,39 @@ body { font-size: 0.875rem; line-height: 1.45; }
   color: #fff;
   background: rgb(255 255 255 / 0.1);
 }
-.library-groups { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.125rem; }
-.library-group-title { display: flex; justify-content: space-between; padding: 0.375rem 0.625rem 0.125rem; font-size: 0.75rem; color: var(--navy-muted); }
+.library-groups { display: flex; flex-direction: column; gap: 0.125rem; margin-top: 0.125rem; min-width: 0; }
+/* Each group folds away from its title: the name at the left, a caret and
+   the count at the right, inside the sidebar. */
+.library .library-group-title {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: calc(var(--list-row) - 0.375rem);
+  padding: 0 0.625rem;
+  border-radius: 7px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--navy-muted);
+}
+.library .library-group-title::-webkit-details-marker { display: none; }
+.library .library-group-title:hover { color: #fff; }
+.library-group-name { min-width: 0; flex: 1; }
+.library-group-title::before { content: ""; flex: none; width: 0.375rem; height: 0.375rem; margin-right: 0.125rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translate(-1px, -1px); transition: transform 140ms var(--ease-out); }
+.library-group:not([open]) > .library-group-title::before { transform: rotate(-45deg); }
+.library-summary .dock-label { white-space: nowrap; }
+.library-group-title .num { flex: none; }
 .library-items { display: flex; flex-direction: column; gap: 1px; }
 .sidebar .dock-chip {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   width: 100%;
-  min-height: max(2rem, var(--target));
+  min-height: var(--list-row);
   height: auto;
-  padding: 0 0.625rem;
+  padding: 0.25rem 0.625rem;
+  line-height: 1.3;
   border: 0;
   border-radius: 8px;
   text-align: left;
@@ -2003,6 +2074,8 @@ body { font-size: 0.875rem; line-height: 1.45; }
 .sidebar .dock-chip::before { content: ""; flex: none; width: 0.375rem; height: 0.375rem; border-radius: 2px; background: rgb(255 255 255 / 0.28); }
 .sidebar .dock-chip:is(:hover, :focus-visible) { background: rgb(255 255 255 / 0.07); color: #fff; }
 .dock-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* In the sidebar a long name wraps to a second line rather than being cut. */
+.sidebar .dock-chip-label { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 /* The reason: beside the entry (or above it, in the drawer), never clipped
    by the scrolling list. Anchored where the browser can; otherwise it sits
    just above the entry. */
@@ -2124,11 +2197,51 @@ body { font-size: 0.875rem; line-height: 1.45; }
 /* The subtitle wraps rather than being cut off; one-row cards drop it. */
 .widget-sub { display: block; -webkit-line-clamp: unset; overflow: visible; font-size: 0.75rem; }
 .widget-range { border: 0; border-radius: var(--radius-tag); padding: 0.125rem 0.375rem; font-size: 0.75rem; background: var(--surface-2); color: var(--muted); }
-/* Pin and dismiss: always there, quiet until wanted. */
-.widget-pin, .widget-dismiss { display: inline-flex; align-items: center; justify-content: center; margin: 0; }
-.widget-pin { padding: 0 0.375rem; border-radius: 6px; font-size: 0.75rem; letter-spacing: 0; text-transform: none; font-weight: 550; }
-.widget-dismiss { width: 1.5rem; height: 1.5rem; border-radius: 6px; color: var(--muted); }
-.widget-pin:hover, .widget-dismiss:hover { background: var(--surface-2); color: var(--ink); border-color: transparent; }
+/* Pin and dismiss: small icon buttons at the card's top right, quiet until
+   wanted. Each is the profile's target size, but never over 44 pixels, so
+   a card's heading row stays short. */
+.widget-controls { position: relative; display: inline-flex; flex: none; align-items: center; gap: 0.125rem; margin-left: auto; }
+.widget-controls > :is(.widget-pin, .widget-dismiss) {
+  --ctl: max(1.75rem, min(var(--target), 44px));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ctl);
+  min-width: 0;
+  height: var(--ctl);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--muted);
+  background: none;
+}
+.widget-controls > :is(.widget-pin, .widget-dismiss):hover { background: var(--surface-2); color: var(--ink); }
+.widget-controls > .widget-pin[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.widget-pin[aria-pressed="true"] .pin-head { fill: currentColor; }
+/* The tooltip: under its button, inside the card, on hover and on keyboard focus. */
+.widget-tip {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  right: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: 14rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.35;
+  background: var(--ink);
+  color: var(--canvas);
+  box-shadow: var(--shadow-raised);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 120ms ease, visibility 0s linear 120ms;
+}
+:is(.widget-pin, .widget-dismiss):is(:hover, :focus-visible) + .widget-tip { opacity: 1; visibility: visible; transition-delay: 0s; }
 .widget-body { gap: 0.75rem; }
 
 /* The lead line: one large figure, then a muted label. */
@@ -2157,60 +2270,72 @@ body { font-size: 0.875rem; line-height: 1.45; }
 }
 
 /* ---- KPI cards ------------------------------------------------------------------
-   Identical in structure: the figure, the label at the same height in
-   every card, a sparkline beside both, the trend at the foot. The card's
-   heading is kept for assistive technology; the label repeats it on screen. */
+   One line per row. The heading row: the card's name and range at the
+   left, pin and dismiss at the right. Then the figure, with a sparkline
+   beside it that gives way to the figure, never under it; then the trend;
+   then the card's detail, which comes whole or not at all. */
 .widget:has(.kpi) { padding: var(--kpi-pad); }
-.widget:has(.kpi) .widget-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.widget:has(.kpi) .widget-head { position: absolute; top: 0.625rem; right: 0.625rem; z-index: 1; margin: 0; }
-.widget:has(.kpi) .widget-head > .widget-range,
-.widget:has(.kpi) .widget-note { display: none; }
+.widget:has(.kpi) .widget-head { margin-bottom: 0.375rem; align-items: center; }
+.widget:has(.kpi) .widget-heading { flex: 0 1 auto; }
+.widget:has(.kpi) .widget-title { overflow: visible; white-space: normal; text-overflow: clip; font-size: 0.8125rem; font-weight: 500; line-height: 1.3; color: var(--muted); }
+.widget:has(.kpi) :is(.widget-sub, .widget-note) { display: none; }
+.widget:has(.kpi) .widget-head > .widget-range { flex: none; margin-right: auto; padding: 0; background: none; font-size: 0.8125rem; line-height: 1.3; color: var(--muted); }
+.widget:has(.kpi) .widget-head > .widget-range::before { content: "· "; }
+/* What does not fit below the tile wraps into a second column, out of
+   sight, instead of being squeezed or laid over the tile. */
+.widget-body:has(> .kpi) { flex-flow: column wrap; align-content: flex-start; column-gap: 1rem; overflow: clip; overflow-clip-margin: 0.375rem; }
+.widget-body:has(> .kpi) > * { width: 100%; flex: none; }
 .kpi {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 5.75rem;
-  grid-template-rows: 2.25rem 1.25rem 1fr;
-  gap: 0 0.75rem;
-  flex: 1 1 auto;
+  grid-template-columns: auto minmax(0, 5.75rem);
+  grid-template-areas: "metric spark" "trend trend";
+  justify-content: space-between;
+  align-items: end;
+  gap: 0.375rem 0.75rem;
   min-height: 0;
-  align-items: start;
 }
-/* A flex row, so the smaller ₹ and unit sit on the figure's baseline
-   without making the line taller than its row. */
-.kpi .metric { grid-area: 1 / 1; display: flex; align-items: baseline; height: 2.25rem; font-size: 2rem; font-weight: 650; line-height: 2.25rem; letter-spacing: -0.03em; white-space: nowrap; color: var(--ink); }
-.kpi-label { grid-area: 2 / 1; display: flex; gap: 0.375rem; min-width: 0; font-size: 0.8125rem; line-height: 1.25rem; color: var(--muted); white-space: nowrap; }
-.kpi-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.kpi-label .kpi-range { flex: none; padding: 0; border: 0; background: none; font-size: inherit; font-weight: 400; color: var(--muted); }
-.kpi-label .kpi-range::before { content: "· "; }
-/* The sparkline sits beside the figure and label, below the card's pin
-   and dismiss controls, so the two never overlap. */
-.kpi-spark { grid-area: 1 / 2 / 3 / 3; width: 5.75rem; height: 2.25rem; max-width: none; align-self: end; }
-/* "· Today" only where the label has room for it; the page header gives the day. */
-.kpi-label .kpi-range { display: none; }
-@container card (min-width: 18rem) { .kpi-label .kpi-range { display: inline; } }
-.kpi-trend { grid-area: 3 / 1 / 4 / 3; align-self: end; display: flex; align-items: center; gap: 0.375rem; min-width: 0; font-size: 0.75rem; line-height: 1rem; white-space: nowrap; }
-.kpi-vs { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
-/* Taller KPI cards (row fill can stretch one) keep the same head, then let
-   the sparkline take the room below it, so the card is used, not padded. */
-@container widget (min-height: 9rem) {
-  .kpi { flex: 1 1 auto; display: grid; grid-template-rows: 2.25rem 1.25rem auto minmax(2.5rem, 1fr); row-gap: 0; }
-  .kpi-trend { grid-area: 3 / 1 / 4 / 3; align-self: start; margin-top: 0.5rem; }
-  .kpi-spark { grid-area: 4 / 1 / 5 / 3; width: 100%; height: 100%; min-height: 0; max-width: none; margin-top: 0.75rem; align-self: stretch; }
+/* A flex row, so the smaller ₹ and unit sit on the figure's baseline. */
+.kpi .metric { grid-area: metric; display: flex; align-items: baseline; min-width: 0; font-size: 2rem; font-weight: 650; line-height: 2.25rem; letter-spacing: -0.03em; white-space: nowrap; color: var(--ink); }
+.kpi-spark { grid-area: spark; display: block; width: 100%; height: 2.25rem; min-width: 0; max-width: none; }
+.kpi-trend { grid-area: trend; display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem 0.375rem; min-width: 0; font-size: 0.75rem; line-height: 1.125rem; }
+.kpi-vs { color: var(--muted); }
+/* A taller card puts the sparkline under the trend, across the card, and
+   lets it take the room left; low vision and simplified always do, so the
+   card is one column inside. */
+@container widget (min-height: 7rem) {
+  .kpi { grid-template-columns: minmax(0, 1fr); grid-template-areas: "metric" "trend" "spark"; grid-template-rows: auto auto minmax(2.5rem, 1fr); }
+  .widget-body > .kpi { flex: 1 1 auto; }
+  .kpi-spark { height: 100%; margin-top: 0.375rem; }
 }
+:root:is([data-profile="low_vision"], [data-profile="simplified"]) .kpi { grid-template-columns: minmax(0, 1fr); grid-template-areas: "metric" "trend" "spark"; grid-template-rows: auto auto minmax(2.5rem, 1fr); }
+:root:is([data-profile="low_vision"], [data-profile="simplified"]) .widget-body > .kpi { flex: 1 1 auto; }
+:root:is([data-profile="low_vision"], [data-profile="simplified"]) .kpi-spark { height: 100%; margin-top: 0.375rem; }
+@container widget (max-height: 6.99rem) {
+  :root:is([data-profile="low_vision"], [data-profile="simplified"]) .kpi { grid-template-rows: auto auto; }
+  :root:is([data-profile="low_vision"], [data-profile="simplified"]) .kpi-spark { display: none; }
+}
+/* The value breakdown: label left, figure right, one per row. */
+.kpi-breakdown { display: flex; flex-direction: column; font-size: 0.8125rem; }
+.kpi-breakdown > div { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 0.3125rem 0; border-top: 1px solid var(--line); }
+.kpi-breakdown dt { min-width: 0; color: var(--muted); }
+.kpi-breakdown dd { flex: none; font-weight: 550; text-align: right; color: var(--ink); }
+/* On a KPI card the controls wait until wanted: on hover and on keyboard
+   focus, and always in keyboard-only, on touch (the plan's device), and
+   once pinned. Their room is kept, so nothing moves when they appear. */
+.widget:has(.kpi) .widget-controls > button { transition: opacity 120ms ease, transform 90ms ease-out; }
+:root:not([data-profile="keyboard_only"], [data-device="touch"]) .widget:has(.kpi):not(:hover, :focus-within) .widget-controls > :is(.widget-pin[aria-pressed="false"], .widget-dismiss) { opacity: 0; }
 /* Lists that can outgrow a short card scroll, and say so to screen readers. */
 .scroll-y { overflow-y: auto; overscroll-behavior: contain; }
 .scroll-y:focus-visible, .table-scroll:focus-visible { outline-offset: -2px; }
 /* A narrow card two rows tall keeps its room for the content. */
 @container card (max-width: 28rem) { .widget-sub { display: none; } }
-@container widget (max-width: 14rem) {
-  .kpi { grid-template-columns: minmax(0, 1fr) 4rem; column-gap: 0.5rem; }
-  .kpi .metric { font-size: 1.75rem; }
+@container widget (max-width: 14rem) { .kpi .metric { font-size: 1.75rem; } }
+/* Too narrow for a sparkline beside the figure: the figure alone. */
+@container widget (max-width: 11rem) and (max-height: 6.99rem) {
+  .kpi { grid-template-columns: minmax(0, 1fr); grid-template-areas: "metric" "trend"; }
+  .kpi-spark { display: none; }
 }
-@container widget (max-width: 14rem) and (max-height: 8.99rem) { .kpi-spark { width: 4rem; } }
-@container widget (max-width: 13rem) { .kpi-spark { display: block; } }
-@container widget (min-width: 30rem) and (max-height: 8.99rem) {
-  .kpi { grid-template-columns: minmax(0, 1fr) 10rem; }
-  .kpi-spark { width: 10rem; }
-}
+@container widget (min-width: 30rem) and (max-height: 6.99rem) { .kpi { grid-template-columns: auto minmax(0, 10rem); } }
 
 /* The trend: an arrow, the change, and what it is compared with. Green or
    red says whether the change is good; the arrow says which way it went. */

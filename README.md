@@ -371,7 +371,7 @@ rules tier. Deployment (Docker on Render) is described in `docs/deploy.md`.
 | esbuild | JavaScript bundling | MIT |
 | Geist (via `@fontsource-variable/geist` 5.3.1, by Vercel) | The typeface for the whole interface, with tabular numerals for figures; the variable Latin file, self-hosted in `app/assets/fonts` with its licence file. No font is loaded from another site | SIL OFL 1.1 |
 | JetBrains Mono (via `@fontsource-variable/jetbrains-mono` 5.3.0) | Monospace for payment references and UTRs only, self-hosted in `app/assets/fonts` with its licence file | SIL OFL 1.1 |
-| Phosphor Icons (`@phosphor-icons/core` 2.1.1, regular weight) | The icons in the sidebar and top bar: 17 SVG files vendored in `app/assets/icons` with the licence file, inlined by a helper. Not installed as a package. The widget library icon (`library.svg`) is drawn for this project in the same style | MIT |
+| Phosphor Icons (`@phosphor-icons/core` 2.1.1, regular weight) | The icons in the sidebar and top bar: 17 SVG files vendored in `app/assets/icons` with the licence file, inlined by a helper. Not installed as a package. The widget library icon (`library.svg`) and the pin icon on each card (`push-pin.svg`) are drawn for this project in the same style | MIT |
 | RSpec, Capybara, Selenium WebDriver, WebMock | Tests | MIT / Apache 2.0 (Selenium) |
 | RuboCop (Rails Omakase, rubocop-rspec), Brakeman | Linting and security scan | MIT |
 | axe-core (via `axe-core-rspec`, `axe-core-capybara`) | Automated accessibility checks in the test suite | MPL 2.0 |

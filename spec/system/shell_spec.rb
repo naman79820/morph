@@ -25,7 +25,7 @@ RSpec.describe "The app shell", type: :system do
         expect(page).to have_link("Dashboard")
         expect(page).to have_button("Time a task")
         expect(page).to have_button("About")
-        expect(page).to have_select("Accessibility")
+        expect(page).to have_css("summary.profile-summary", text: /Accessibility\s*Default/)
         expect(page).to have_button("Theme")
         expect(page).to have_no_css(".stepper li", visible: :visible) # no goal, no steps
         expect(page).to have_css("#widget-library .library-total", text: "12", visible: :visible)
@@ -105,7 +105,7 @@ RSpec.describe "The app shell", type: :system do
         (async () => {
           // The library's entries sit inert under its icon in the rail: out of reach until it opens.
           // The logo links home as logos do, named "Morph home" (brand_spec.rb), with no tooltip.
-          const controls = [...document.querySelectorAll(".sidebar :is(a, button, select)")].filter((el) => el.getClientRects().length > 0 && !el.closest("[inert]") && !el.matches(".brand"))
+          const controls = [...document.querySelectorAll(".sidebar :is(a, button, summary.side-item)")].filter((el) => el.getClientRects().length > 0 && !el.closest("[inert]") && !el.matches(".brand"))
           const facts = []
           for (const control of controls) {
             control.focus()
@@ -113,7 +113,7 @@ RSpec.describe "The app shell", type: :system do
             const holder = control.closest(".side-item, .step-button") || control
             const tip = holder.querySelector(".side-text, .step-title")
             const style = tip && getComputedStyle(tip)
-            const name = control.tagName === "SELECT" ? control.labels[0].querySelector(".side-text").textContent : (control.textContent || "")
+            const name = control.textContent || ""
             facts.push({ name: name.replace(/\\s+/g, " ").trim(), tip: tip ? tip.textContent.replace(/\\s+/g, " ").trim() : "", shown: Boolean(tip) && style.opacity === "1" && tip.getBoundingClientRect().left >= holder.getBoundingClientRect().right })
           }
           return facts

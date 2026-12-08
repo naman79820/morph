@@ -903,17 +903,23 @@ export default class extends Controller {
     const { order = [], of = {} } = this.areasValue
     const groups = new Map(order.map((area) => [area, []]))
     parked.forEach((entry) => groups.get(of[entry.widget_id])?.push(entry))
+    // A group the visitor folded away stays folded.
+    const folded = new Set([...this.dockListTarget.querySelectorAll("details.library-group:not([open])")].map((group) => group.dataset.area))
     const sections = [...groups].filter(([, entries]) => entries.length > 0).map(([area, entries]) => {
-      const section = document.createElement("section")
+      const section = document.createElement("details")
       section.className = "library-group"
+      section.dataset.area = area
+      section.open = !folded.has(area)
       section.setAttribute("aria-label", `${area}, ${entries.length} ${entries.length === 1 ? "widget" : "widgets"}`)
-      const title = document.createElement("p")
+      const title = document.createElement("summary")
       title.className = "library-group-title"
-      title.setAttribute("aria-hidden", "true")
+      const name = document.createElement("span")
+      name.className = "library-group-name"
+      name.textContent = area
       const count = document.createElement("span")
       count.className = "num"
       count.textContent = entries.length
-      title.append(`${area} `, count)
+      title.append(name, " ", count)
       const list = document.createElement("ul")
       list.className = "library-items"
       list.append(...entries.map((entry) => this.buildChip(entry, widgets)))
@@ -949,7 +955,7 @@ export default class extends Controller {
 
   // "Your goal" with no goal on screen: this browser's recent goals, or a hint.
   renderRecent() {
-    const recent = this.recentGoals().slice(0, 4)
+    const recent = this.recentGoals().slice(0, 3)
     this.recentListTarget.replaceChildren(...recent.map((goal) => {
       const item = this.recentTemplateTarget.content.firstElementChild.cloneNode(true)
       const button = item.querySelector("button")
