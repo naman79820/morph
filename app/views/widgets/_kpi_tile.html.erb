@@ -1,0 +1,10 @@
+<%# The headline tile, the same for every KPI, one line per row under the
+    card's heading (its name and range, with pin and dismiss at the right):
+    the figure with a sparkline beside it that ends on the latest value,
+    then the trend. Low vision and simplified put the sparkline under the
+    trend instead; a card too short for it drops it. %>
+<div class="kpi">
+  <p class="metric num"><%= figure %></p>
+  <div class="kpi-spark"><%= render spark %></div>
+  <p class="kpi-trend num"><%= trend(delta, up_is_good: up_is_good) %> <span class="kpi-vs"><%= context.comparison %></span></p>
+</div>

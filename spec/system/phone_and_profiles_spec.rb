@@ -11,8 +11,8 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
     let(:plan) { plan_for_goal(flagship, viewport: :phone) }
 
     before do
-      resize_window(390, 844)
-      visit root_path
+      emulate_phone
+      visit app_path
       wait_for_goal("")
       choose_goal(flagship)
     end
@@ -54,7 +54,9 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
     it "keeps the bar to one compact row that opens on tap" do
       bar = "document.querySelector('.workspace-bar').getBoundingClientRect().height"
       compact = page.evaluate_script(bar)
-      expect(compact).to be <= 60 # it used to take about a third of the screen
+      # It used to take about a third of the screen. One row of 44 px touch
+      # targets and its padding is about 61 px.
+      expect(compact).to be <= 64
       expect(page).to have_no_css("#goal-input", visible: :visible)
       expect(page).to have_css(".bar-toggle[aria-expanded='false']", text: "Investigate today's failed transactions")
       expect(page).to have_button("Next")
@@ -78,7 +80,7 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
   end
 
   it "scrolls through every step on one page on a desktop window" do
-    visit root_path
+    visit app_path
     choose_goal(flagship)
     expect(page).to have_css("#dashboard-grid[data-flow='scroll']")
     expect(page).to have_no_css(".pager", visible: :visible)
@@ -87,7 +89,7 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
 
   describe "accessibility profiles" do
     before do
-      visit root_path
+      visit app_path
       wait_for_goal("")
       choose_goal(flagship)
     end
@@ -98,7 +100,7 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
       visit current_url
       wait_for_goal(flagship)
       expect(page).to have_css("html[data-profile='default']")
-      expect(find("label.profile-picker select").value).to eq("default")
+      expect(find(".profile-menu input[name='profile'][checked]", visible: :all).value).to eq("default")
       expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship)))
     end
 
@@ -162,7 +164,7 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
   end
 
   it "announces every morph to screen readers with a short summary" do
-    visit root_path
+    visit app_path
     wait_for_goal("")
     choose_goal(flagship)
     expect(page).to have_css("[role='status'].sr-only", text: "Layout changed. 4 steps, 10 widgets. Step 1: Failed transactions.", visible: :all)
@@ -170,7 +172,7 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
 
     click_link "Dashboard"
     wait_for_goal("")
-    expect(page).to have_css("[role='status'].sr-only", text: "Layout changed. The full dashboard, 20 widgets.", visible: :all)
+    expect(page).to have_css("[role='status'].sr-only", text: "Layout changed. The dashboard: 8 widgets, 12 in the widget library.", visible: :all)
     expect(focused).to eq("goal-input")
   end
 end

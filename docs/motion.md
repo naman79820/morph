@@ -27,8 +27,10 @@ alert morph and the return to the dashboard.
    lifts 70px towards the viewer with a small tilt and a deeper shadow. Steps leave
    40 ms apart and widgets within a step 15 ms apart, capped at 160 ms, so
    they land in step order.
-4. **Parked widgets fly into the dock**, shrinking into their own chip
-   (340 ms). On the way back they grow out of it.
+4. **Parked widgets fly into the widget library**, shrinking into their own
+   entry in the sidebar (340 ms); in the collapsed rail into the library's
+   icon, and on phones into the drawer at the foot of the page. On the way
+   back they grow out of it.
 5. **Draw-in.** Only a widget that was not on screen before has its charts
    uncovered and bars grown (300 ms), and only once it has landed: until
    then its charts are complete.
@@ -36,36 +38,137 @@ alert morph and the return to the dashboard.
 The longest path (last step's last widget, then its draw-in) ends about
 860 ms after the layout changes.
 
-## The first-visit hero
+## The home page and the hand-off
 
-The top of the dashboard on a first visit (`docs/screenshots/hero-handoff-full-speed.gif`).
+The hero of the home page at `/` (`docs/screenshots/hero-handoff-full-speed.gif`).
+
+Every moving part of the home page shows a step of how Morph works. All of
+it is CSS on HTML the server rendered (no images, video or animation
+library), all of it is transform and opacity, and none of it plays when
+motion is not wanted (see "Still version" below).
 
 - **The mark assembles** on load: four cells slide into place, the Marigold
-  one last (560 ms, once). The headline, command bar and suggested goals rise
-  in after it, 55 ms apart.
-- **The scene** is a miniature of the 20 widgets. `HeroScene` asks the layout
-  planner for the full dashboard and for three sample goals and writes each
-  widget's place in each layout onto its card as custom properties; one CSS
-  animation (14 s, transform and opacity) steps the cards from layout to
-  layout, a short ripple apart. Parked widgets shrink into the scene's dock.
-  It pauses when it is off screen, when the tab is hidden, and with its pause
-  button (a loop this long must be stoppable).
-- **The hand-off.** Choosing a goal on a first visit is one view transition,
-  the same one the morph always uses:
-  - a placed widget takes off from its real box if that box is on screen,
-    otherwise from its miniature in the scene, which flies and grows into it;
-  - miniatures of parked widgets fly into their dock chips;
-  - a miniature whose widget lands off screen fades with the hero;
-  - the command bar (one element, moved from the hero to the top bar) glides
-    up and shrinks into place.
-  The rule keeps every flight honest: something only ever leaves from a place
-  where it, or its stand-in, was on screen.
-- **Afterwards** a cookie keeps the hero collapsed for that browser, rendered
-  that way by the server. "Replay the intro" in About opens it again.
+  one last (560 ms, once).
+- **The headline rises in word by word** (520 ms each, the gaps between
+  words shrinking, `HomeHelper#rising_words`), the line under it faster
+  (420 ms), then the command bar (from 640 ms) and the suggested goals.
+  Every word holds its place from the start, so nothing reflows.
+- **The demonstration** (`scene_controller.js`) loops through four sample
+  goals:
+  1. the goal is "typed" into the command bar: a picture laid over the
+     empty field (never its value), each character fading in at its moment
+     (`HomeHelper#typed_chars`, 30 to 75 ms apart). On a phone a goal wider
+     than the field slides left as it is typed, as a real field scrolls;
+  2. the rules tier's tokens for that goal (`GoalReading`, the same reading
+     the suggestion list shows) rise in under the bar, 70 ms apart, into a
+     row whose height is reserved for the longest set;
+  3. the miniature (each card showing its widget's real title and a small
+     excerpt of what it shows today, `MiniPreview`: the figure, the line,
+     the first rows; parked cards keep only their title) moves into the
+     layout the planner gives that goal: each
+     card carries its place in every layout as custom properties, the
+     stage's `data-frame` picks one, and the change is a CSS transition
+     (720 ms, strong ease-in-out), each card waiting 28 ms per row further
+     down it lands, so it settles in reading order. A card is stretched
+     unevenly between layouts, so its content is laid out at the card's
+     real size and counter-scaled on the same transition: text is never
+     squashed at rest, and nothing but transform moves. A
+     one-step-at-a-time layout shows only its first step, as the real page
+     first does;
+  4. it holds 2.8 s, the goal and tokens fade, and the next goal is typed;
+     after the last, back to the dashboard.
+  It holds still while the pointer is over the field or the scene, while
+  anything in the hero has focus, with its pause button, off screen and in
+  a hidden tab, and stops for good once the visitor types: nothing animates
+  while someone is typing.
+- **How it works**: each of the four cards plays its step once as it scrolls
+  into view: dots run along three signal lines into "One goal"; a goal's
+  tokens rise in under it; six widgets' scores fill as bars in registry
+  order, then the rows sort by score; the miniature rearranges from the
+  dashboard into the workspace. The final state is the default, and the
+  start state applies only before the card has been seen.
+- **Before and after**: the miniature from the dashboard to the flagship
+  workspace, driven by the visitor: a slider (the cards follow it directly,
+  interpolated with `--t`) or the two ends (a full transition).
+- **One goal, five ways of working**: the flagship workspace re-planned for
+  each accessibility profile as its button is pressed. Profiles whose plan
+  asks for no motion (reduced motion, simplified) are reached the way the
+  real page reaches them, with a quick cross-fade instead of travel. The
+  note under it says what changed, in a box sized for the longest note.
+- **Numbers** roll once into place as they scroll into view: each digit is a
+  column of 0 to 9 that slides to its value (transform only, fixed-width
+  digits). The real number sits beside it for screen readers.
+- **Depth**: headings, ledes and cards rise 14 px and fade in once as they
+  scroll into view (520 ms, cards in a row 70, 50 and 30 ms apart); cards
+  tilt up to 2.5° toward a mouse (fine pointers with hover only); buttons
+  press in like every button; "Open the dashboard" leans its caret 2 px on
+  hover. The scroll reveal is armed by the head script before the first
+  frame, only on `/` and only when motion is wanted, so nothing is drawn and
+  then hidden.
+- **The hand-off.** Choosing a goal (or "Open the dashboard") loads `/app`,
+  and the two documents share one cross-document view transition
+  (`@view-transition`, where the browser supports it; elsewhere the page
+  simply loads):
+  - as the home page goes, each miniature that can be seen takes its
+    widget's transition name (`scene_controller.js`), and the command bar
+    takes `command`;
+  - on arrival the dashboard's widgets and its command bar carry the same
+    names, so each miniature flies and grows into its real widget, and the
+    command bar glides up and shrinks into the top bar, while the rest of
+    the page cross-fades (old page out in 180 ms, new in 320 ms);
+  - each flight is 480 ms on the strong ease-in-out, together, with no
+    stagger: it is one gesture, seen once per visit. The browser's own
+    flight animates width and height, so the head script keeps only where
+    it starts and ends and flies there with a translate and a scale;
+  - widgets with no miniature on screen fade in with the page, and library
+    entries do too (a snapshot is drawn unclipped and would show through
+    the sidebar's scrolled list).
+  Only `/` to `/app` gets it: back to the home page, and every other
+  navigation, is plain (both checked in `spec/system/home_spec.rb`).
 - **Still version.** In the reduced-motion and simplified profiles, and under
-  `prefers-reduced-motion`, the scene rests on the flagship layout, nothing
-  assembles or rises in, there is no pause button because nothing moves, and
-  choosing a goal is the usual 120 ms cross-fade.
+  `prefers-reduced-motion`, the scene rests on the flagship layout with that
+  goal's tokens shown, nothing assembles, rises, types, tilts, reveals or
+  counts (every figure is drawn in its final state), there is no pause
+  button because nothing moves, the visitor's own choices in the two
+  interactive miniatures cross-fade, and choosing a goal simply loads the
+  dashboard: the hand-off is skipped (`skipTransition()` on both pages for
+  the profiles; the stylesheet does not opt in at all under the system
+  setting).
+
+## Small motions on the dashboard
+
+Only where a change would otherwise be missed, each 140 to 220 ms, transform
+and opacity, and none in the profiles without motion or under
+`prefers-reduced-motion`:
+
+- **the widget library's count** rises into place when it changes (a widget
+  parked or brought back), so the change is seen where the eye is not;
+- **a notice arriving in the bar** (a simulated alert, or a suggestion) drops
+  in 6 px, readable from its first frame;
+- **the step that becomes current** settles its number (`scale(0.8)` to 1);
+- **a library entry's reason** grows a little out of its entry as it opens,
+  and lingers 160 ms as it closes instead of vanishing.
+
+## Simulated controls
+
+The Resolution actions widget offers the controls the plan chose for the
+goal (`ControlPlanner`). Running one is feedback, seen a few times a visit,
+so it is small and quick (`controls_controller.js`):
+
+- the button presses in (`scale(0.97)`, 100 ms), like every button;
+- while it "works" (700 ms, a stand-in for a real request, not an
+  animation) an arc turns beside the word Running (linear, 800 ms a turn);
+- when done, a tick settles in (opacity and `scale(0.85)` to 1, 180 ms on
+  the strong ease-out) and the line "Simulated: nothing was sent and no
+  data changed." fades in (180 ms). A screen reader hears the same line.
+- the button keeps one width for Run, Running and Done, so nothing in the
+  row moves when the word changes;
+- a change of goal reorders the list at once, inside the morph: the widget's
+  own flight is the movement, so the rows do not animate on their own.
+
+In the reduced-motion and simplified profiles, and under
+`prefers-reduced-motion`, the words change and nothing turns, settles or
+fades (`spec/system/controls_spec.rb`).
 
 ## Rules
 
@@ -99,53 +202,100 @@ The top of the dashboard on a first visit (`docs/screenshots/hero-handoff-full-s
 
 ## Measured frame rates
 
-Measured by `script/morph_capture.rb` on 5 December 2026, after the visual
-refresh: the time between animation frames from the trigger until everything
-has settled, at a 1440 by 900 window, and again with Chrome's CPU throttle
-at 4x (`Emulation.setCPUThrottlingRate`, the same control as the Performance
-panel). A goal can start from two places, so both are measured: the
-first-visit hero, whose scene hands over to the workspace, and the compact
-top bar a returning visitor has. Each case was run 3 times; the table
-gives the run with the median frame rate, and the range across the runs.
-Raw figures are in `docs/screenshots/morph-frame-rates.json`.
+Measured by `script/morph_capture.rb` on 8 December 2026, after the home
+page moved to `/` and the dashboard to `/app`, at a 1440 by 900 window, and
+again with Chrome's CPU throttle at 4x (`Emulation.setCPUThrottlingRate`,
+the same control as the Performance panel). Two kinds of movement:
 
-| | Movement | Median | Range of 3 runs | Worst frame (median run) |
-|---|---|---|---|---|
-| Normal speed | Morph, from the first-visit hero | 50 fps | 48 to 52 | 117 ms |
-| Normal speed | Return, from the first-visit hero | 48 fps | 40 to 50 | 167 ms |
-| Normal speed | Morph, from the compact bar | 51 fps | 48 to 51 | 100 ms |
-| Normal speed | Return, from the compact bar | 44 fps | 42 to 44 | 117 ms |
-| CPU throttled 4x | Morph, from the first-visit hero | 38 fps | 33 to 39 | 367 ms |
-| CPU throttled 4x | Return, from the first-visit hero | 35 fps | 34 to 35 | 367 ms |
-| CPU throttled 4x | Morph, from the compact bar | 42 fps | 41 to 43 | 317 ms |
-| CPU throttled 4x | Return, from the compact bar | 35 fps | 35 to 37 | 367 ms |
+- **the morph and the return on the dashboard**, from the top bar: the time
+  between animation frames from the trigger until everything has settled;
+- **the hand-off from the home page**: on the arriving dashboard, from its
+  first frame until the view transition has finished and everything has
+  settled. This includes the new page's own first frames, so it is a
+  harder measure than the morph's.
 
-Before the refresh this document recorded, from single runs: morph 52 fps
-and return 49 fps at normal speed; morph 41 fps and return 34 fps throttled.
+Each case was run 3 times; the table gives the run with the median frame
+rate, and the range across the runs. Raw figures are in
+`docs/screenshots/morph-frame-rates.json`.
+
+| | Movement | Median | Range of 3 runs | Worst frame (median run) | Frames over 33 ms |
+|---|---|---|---|---|---|
+| Normal speed | Morph, from the top bar | 48 fps | 46 to 49 | 83 ms | 3 |
+| Normal speed | Return, from the top bar | 48 fps | 47 to 49 | 50 ms | 4 |
+| Normal speed | Hand-off, home page to dashboard | 31 fps | 29 to 33 | 67 ms | 6 |
+| CPU throttled 4x | Morph, from the top bar | 37 fps | 37 to 39 | 233 ms | 5 |
+| CPU throttled 4x | Return, from the top bar | 40 fps | 37 to 40 | 217 ms | 3 |
+| CPU throttled 4x | Hand-off, home page to dashboard | 12 fps | 12 to 15 | 333 ms | 4 |
+
+These are from the evening of 8 December, after the KPI cards and the
+sidebar were reworked (one line per row in the cards, icon buttons for pin
+and dismiss, a compact library with folding groups). A first run minutes
+earlier gave 48, 48 and 33 fps at normal speed and 37, 39 and 13 throttled.
+
+**The throttled hand-off is slower than before this rework** (12 to 15 fps,
+against 18 to 24 earlier the same day). The frame gaps (`GAPS=1`) show where:
+the arriving page's first two frames take 250 to 370 ms each while it is
+laid out, and the flight after them runs at 17 to 33 ms a frame, as before.
+At normal speed the hand-off is where it was. The cause inside the first
+layout has not been isolated.
+
+Before the rework, after the home page's motion pass (the hero's miniature
+now moves by frames, and the dashboard gained the small motions listed
+above), the same method gave 50, 49 and 33 fps at normal speed and 40, 40
+and 23 throttled. Earlier that day, after the library's scroll box became the
+steady part of the sidebar, the same method gave 50, 47 and 32 fps at normal
+speed and 41, 41 and 25 throttled. Two other runs that day gave 46 to 47 fps
+for the morph and the return and 31 to 32 for the hand-off at normal speed,
+and 37 to 38 and 22 to 25 throttled: that spread is this machine's
+variation, and it is largest for the throttled hand-off.
+
+On 5 December, with the hero still at the top of the dashboard, this
+document recorded (same method): from the compact bar, morph 51 fps and
+return 44 fps at normal speed, 42 and 35 fps throttled; from the
+first-visit hero, morph 50 fps and return 48 fps, 38 and 35 fps throttled.
 
 What these do and do not say:
 
 - The machine was headless Chrome inside WSL2 **without a GPU**, so every
   frame was composited in software. A browser with a GPU should do better;
   that has not been measured.
-- The worst frame in every row is the single pause at the start, when the
-  browser takes its pictures of the widgets. After it, frames are mostly
-  17 to 33 ms.
-- **At normal speed nothing changed**: 50 fps from the hero and 51 fps
-  from the compact bar, against 52 before.
-- **Throttled, the compact-bar morph is where it was** (42 fps against 41).
-  **The first-visit morph is a little lower** (38 fps), because its first
-  frame is longer: about 367 ms against 317 ms. Two experiments, one
-  with the miniature flights turned off and one with the command bar's
-  flight turned off, did not shorten that frame (34.5 and 36.2 fps against
-  36.1 in the same session). The cost is in replacing a larger first
-  screen, not in the hand-off's animation. A visitor meets it once.
-- A second session the same day, five runs per case, gave: from the hero
-  51 and 49 fps at normal speed and 39 and 34 fps throttled (morph and
-  return); from the compact bar 53 and 51, and 40 and 34.
-- Throttled figures move between sessions on this machine. The code from
-  before the refresh, re-measured in the same session as three single runs,
-  gave 34, 37.5 and 42 fps for the morph.
+- **The morph and the return are where they were**: 48 fps each at normal
+  speed against 44 to 51 before, and 37 and 40 fps throttled against 35 to 42. The
+  differences are within what this machine varies between sessions. The
+  worst frame is still the pause at the start, when the browser takes its
+  pictures of the widgets.
+- **The hand-off is slower: about 31 fps at normal speed, 12 to 15 throttled
+  (see above).** At normal speed its
+  frames during the flight are mostly 33 to 50 ms (the frame gaps are
+  printed by `GAPS=1`). It flies about 20 snapshots at once, each scaled,
+  over a cross-fade of the whole page, all composited in software here, and
+  the arriving page lays itself out in the same window. One experiment,
+  turning off the browser's plus-lighter blending of each snapshot pair,
+  made no measurable difference (31 to 34 fps), so it was not kept. A
+  visitor meets the hand-off once per visit, and in the reduced-motion and
+  simplified profiles never.
+- Throttled figures move between sessions on this machine.
+
+### The home page
+
+Measured by `script/home_frame_rates.rb` on 8 December 2026, same machine,
+window and method (3 runs each, median run; raw figures in
+`docs/screenshots/home-frame-rates.json`): 10 seconds of the hero's
+demonstration, and a scroll gesture from the top of the page to the bottom
+(`Input.synthesizeScrollGesture`, 1,600 px/s) through every reveal, figure
+and count.
+
+| | Movement | Median | Worst frame | Frames over 33 ms |
+|---|---|---|---|---|
+| Normal speed | Hero demonstration | 60 fps | 17 ms | 0 |
+| Normal speed | Scrolling the page | 60 fps (59.7) | 33 ms | 0 |
+| CPU throttled 4x | Hero demonstration | 60 fps (59.9) | 33 ms | 0 |
+| CPU throttled 4x | Scrolling the page | 59 fps (58.6) | 33 ms | 2 |
+
+Both run at the display's rate, above the dashboard's morph: the cards move
+by CSS transitions of transform and opacity, which the compositor runs, and
+the page does no layout work per frame (10 layouts in the 10 seconds of the
+demonstration, one per change of goal or token row).
 
 ## Known limits
 

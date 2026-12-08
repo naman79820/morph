@@ -1,12 +1,27 @@
-<p class="summary"><strong class="num"><%= actions.size %></strong> suggested from <span class="num"><%= alert_count %></span> open alerts</p>
-<ul class="actions w-detail" tabindex="0" aria-label="Suggested actions, scrollable">
-  <% actions.each do |action| %>
-    <li>
-      <div>
-        <p class="feed-title"><%= action[:title] %></p>
-        <p class="note"><%= action[:detail] %></p>
-      </div>
-      <button type="button" class="btn" disabled title="Actions are simulated and are wired in a later task">Simulated</button>
-    </li>
-  <% end %>
-</ul>
+<%# The controls the plan chose for this goal, in its order; the others are
+    hidden, so another goal's choice needs no reload. Running one is a
+    simulation in the browser (controls_controller.js). %>
+<div class="controls-box" data-controller="controls">
+  <p class="lead summary">
+    <span class="lead-figure num" data-controls-target="count"><%= offered %></span>
+    <span class="lead-label">offered for <span data-controls-target="scope"><%= context.controls.first&.score ? "this goal" : "the open alerts" %></span>, simulated</span>
+  </p>
+  <ul class="actions controls-list w-detail" tabindex="0" aria-label="Controls, simulated, scrollable" data-controls-target="list">
+    <% controls.each do |control| %>
+      <li class="control" data-control="<%= control[:key] %>" data-state="idle" <%= "hidden" unless control[:shown] %>>
+        <div class="control-text">
+          <p class="feed-title"><%= control[:title] %></p>
+          <p class="note"><%= control[:detail] %></p>
+          <p class="note control-reason" data-controls-target="reason"><%= control[:reason] %></p>
+          <p class="note control-done" hidden>Simulated: nothing was sent and no data changed.</p>
+        </div>
+        <button type="button" class="btn control-run" data-action="controls#run">
+          <svg class="control-spin" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" pathLength="100"/></svg>
+          <svg class="control-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>
+          <span class="control-label">Run</span><span class="sr-only"> (simulated): <%= control[:title] %></span>
+        </button>
+      </li>
+    <% end %>
+  </ul>
+  <p class="sr-only" aria-live="polite" data-controls-target="status"></p>
+</div>

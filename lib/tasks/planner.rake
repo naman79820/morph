@@ -8,7 +8,7 @@ namespace :planner do
   desc "List the sample intents"
   task samples: :environment do
     SampleIntents::ALL.each { |name, intent| puts format("%-22s %s", name, intent[:goal_text]) }
-    puts format("%-22s %s", "none", "(no intent: the full dashboard)")
+    puts format("%-22s %s", "none", "(no intent: the dashboard overview)")
   end
 
   desc "Print the plan for a sample intent: planner:show[name,viewport]"
@@ -20,7 +20,7 @@ namespace :planner do
     registry = Widgets.registry
     plan = LayoutPlanner.plan(intent: intent, registry: registry, viewport: viewport, entity_labels: labels)
 
-    puts "Goal:     #{intent ? intent.goal_text : '(none: full dashboard)'}"
+    puts "Goal:     #{intent ? intent.goal_text : '(none: the dashboard overview)'}"
     if intent
       named = intent.named_entity_kinds.map { |kind| "#{kind}=#{intent.entities[kind].join(',')}" }
       puts "Intent:   #{intent.task_type}, urgency #{intent.urgency}#{named.any? ? ", #{named.join(' ')}" : ''}"

@@ -85,7 +85,7 @@ RSpec.describe "Feedback", type: :request do
 
   it "persists across requests and page loads for the same visitor" do
     give("pin", "latency_percentiles")
-    get root_path(goal: goal)
+    get app_path(goal: goal)
 
     page = Nokogiri::HTML(response.body)
     widget = page.at_css("#widget-latency_percentiles")
@@ -169,7 +169,8 @@ RSpec.describe "Feedback", type: :request do
   describe "protecting the write endpoints" do
     it "rejects invalid input with clear errors" do
       feedback({ feedback_action: "pin", task_type: "dance", widget_id: "alerts" })
-      expect(response.parsed_body["errors"]).to eq([ "task_type must be one of: investigate, report, resolve, compare, monitor" ])
+      # "dashboard" is the scope of feedback given with no goal.
+      expect(response.parsed_body["errors"]).to eq([ "task_type must be one of: investigate, report, resolve, compare, monitor, dashboard" ])
       feedback({ feedback_action: "pin", task_type: "investigate", widget_id: "nonsense" })
       expect(response.parsed_body["errors"]).to eq([ "widget_id must be a widget id" ])
       feedback({ feedback_action: "explode", task_type: "investigate", widget_id: "alerts" })
@@ -183,7 +184,7 @@ RSpec.describe "Feedback", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
       expect(WidgetFeedback.count).to eq(0)
 
-      get root_path
+      get app_path
       token = Nokogiri::HTML(response.body).at_css("meta[name='csrf-token']")["content"]
       post "/feedback", params: { feedback_action: "pin", task_type: "investigate", widget_id: "alerts" }.to_json,
                         headers: json_headers.merge("X-CSRF-Token" => token)

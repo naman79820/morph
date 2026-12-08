@@ -1,0 +1,80 @@
+<title><%= content_for(:title) || "Morph" %></title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="application-name" content="Morph">
+<meta name="color-scheme" content="light dark">
+<% if content_for?(:description) %><meta name="description" content="<%= yield :description %>"><% end %>
+<%= csrf_meta_tags %>
+<%= csp_meta_tag %>
+<%# Apply the saved theme and sidebar state before first paint so there is no flash. %>
+<script>
+  // Light unless the visitor chose dark, or chose to follow the system.
+  var t = "light"; try { t = localStorage.getItem("theme") || "light" } catch (e) {}
+  if (t !== "system") document.documentElement.dataset.theme = t === "dark" ? "dark" : "light"
+  // The sidebar is an icon rail when the window is too narrow for both
+  // it and the full grid, or when the visitor collapsed it.
+  try { if (innerWidth < 1400 || localStorage.getItem("morph.rail") === "collapsed") document.documentElement.dataset.rail = "collapsed" } catch (e) {}
+
+  // The hand-off from the home page to the dashboard: one cross-document
+  // view transition (the stylesheet opts in with @view-transition). It runs
+  // only from / to /app, and never in the profiles without motion or under
+  // the system's reduced-motion setting; every other navigation is plain.
+  // This is a classic script in the head so it is listening before the
+  // first frame, when "pagereveal" fires.
+  (function () {
+    var root = document.documentElement
+    var still = function () {
+      return root.dataset.profile === "reduced_motion" || root.dataset.profile === "simplified" ||
+             matchMedia("(prefers-reduced-motion: reduce)").matches
+    }
+    var path = function (url) { try { return new URL(url).pathname } catch (e) { return "" } }
+    // The home page's sections rise in as they scroll into view. Set before
+    // the first frame, so nothing is drawn and then hidden; without motion
+    // (or without JavaScript) everything is simply there.
+    if (location.pathname === "/" && !still() && "IntersectionObserver" in window) root.dataset.reveal = ""
+    addEventListener("pageswap", function (event) {
+      if (!event.viewTransition) return
+      var to = event.activation && event.activation.entry ? path(event.activation.entry.url) : ""
+      if (location.pathname !== "/" || to !== "/app" || still()) return event.viewTransition.skipTransition()
+      document.dispatchEvent(new CustomEvent("morph:handoff")) // the scene names its miniatures
+    })
+    addEventListener("pagereveal", function (event) {
+      if (!event.viewTransition) return
+      var from = window.navigation && navigation.activation && navigation.activation.from
+      if (location.pathname !== "/app" || !from || path(from.url) !== "/" || still()) return event.viewTransition.skipTransition()
+      root.dataset.arrival = "handoff"
+      var flights = []
+      // The browser's own flight animates width and height. Keep where it
+      // starts and ends, and fly there with transform alone instead.
+      event.viewTransition.ready.then(function () {
+        document.getAnimations().forEach(function (flight) {
+          var pseudo = (flight.effect && flight.effect.pseudoElement) || ""
+          if (pseudo.indexOf("::view-transition-group(") !== 0 || pseudo === "::view-transition-group(root)") return
+          var from = flight.effect.getKeyframes()[0], to = getComputedStyle(root, pseudo)
+          if (!from || !from.width) return
+          var sx = parseFloat(from.width) / parseFloat(to.width), sy = parseFloat(from.height) / parseFloat(to.height)
+          flight.cancel()
+          flights.push(root.animate([{ transform: from.transform + " scale(" + sx + ", " + sy + ")" }, { transform: to.transform }],
+                                    { pseudoElement: pseudo, duration: 480, easing: "cubic-bezier(0.77, 0, 0.175, 1)", fill: "both" }))
+        })
+      }).catch(function () {})
+      event.viewTransition.finished.finally(function () {
+        flights.forEach(function (flight) { flight.cancel() }) // their snapshots are gone
+        delete root.dataset.arrival
+      })
+    })
+  })()
+</script>
+
+<%= yield :head %>
+
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a111e" media="(prefers-color-scheme: dark)">
+
+<%# The text face is fetched at once, not when the stylesheet first asks for it. %>
+<%= preload_link_tag "geist-latin-wght-normal.woff2", as: "font", type: "font/woff2", crossorigin: "anonymous" %>
+<%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
+<%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>

@@ -5,6 +5,7 @@ module Widgets
             purpose: "Lists each merchant's payout and any that are held",
             serves: { report: 1.0, resolve: 0.5, compare: 0.6, monitor: 0.3, investigate: 0.1 },
             entities: %i[merchants], reads: %i[settlements merchants],
+            area: :settlements, dashboard: [ 12, 3 ],
             sizes: { compact: [ 3, 1 ], standard: [ 8, 2 ], expanded: [ 12, 3 ] }
 
     def range_label = "Latest batch"

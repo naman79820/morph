@@ -5,6 +5,7 @@ module Widgets
             purpose: "Shows how many payments failed",
             serves: { investigate: 0.9, monitor: 0.9, resolve: 0.6, compare: 0.5, report: 0.3 },
             entities: %i[banks merchants payment_methods failure_reasons], reads: %i[transactions failure_reasons],
+            area: :payments,
             sizes: { compact: [ 3, 1 ], standard: [ 4, 1 ], expanded: [ 6, 2 ] }, default_size: :compact,
             urgency_boost: 0.3
 

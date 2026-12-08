@@ -7,7 +7,7 @@ RSpec.describe "Keyboard-only use", type: :system do
   let(:goal) { "Investigate today's failed transactions" }
 
   it "completes the flagship flow with the keyboard alone" do
-    visit root_path
+    visit app_path
     wait_for_goal("")
 
     # The skip link is the first stop and jumps past the header.
@@ -44,14 +44,14 @@ RSpec.describe "Keyboard-only use", type: :system do
     wait_for_goal(goal)
     expect(focused("className")).to include("widget-pin")
 
-    # Dismiss a widget; focus follows it to its dock chip.
+    # Dismiss a widget; focus follows it to its entry in the widget library.
     tab_to("#widget-resolution_actions .widget-dismiss")
     press(:enter)
     expect(page).to have_css(".dock-chip[data-widget-id='resolution_actions']")
     wait_for_goal(goal)
     expect(focused("dataset.widgetId")).to eq("resolution_actions")
 
-    # Restore it from the dock; focus follows it back.
+    # Restore it from the library; focus follows it back.
     press(:enter)
     expect(page).to have_css("#widget-resolution_actions", visible: :visible)
     wait_for_goal(goal)
@@ -67,14 +67,14 @@ RSpec.describe "Keyboard-only use", type: :system do
     # Escape again leaves the goal for the dashboard.
     press(:escape)
     wait_for_goal("")
-    expect(page).to have_css("article.widget", count: 20, visible: :visible)
+    expect(page).to have_css("article.widget", count: 8, visible: :visible)
   end
 
   it "reaches every control in a workspace with Tab, and never traps focus" do
-    visit root_path
+    visit app_path
     choose_goal("investigate_failures")
     controls = [ ".return-link", "#goal-input", ".inspector-open", ".simulate-alert", "[data-token='task_type']", ".step-button",
-                 ".widget-pin", ".widget-dismiss", ".dock summary", ".dock-chip", "label.profile-picker select" ]
+                 ".widget-pin", ".widget-dismiss", ".dock summary", ".dock-chip", ".profile-summary" ]
     page.execute_script("document.activeElement.blur()")
 
     reached = []
@@ -92,7 +92,7 @@ RSpec.describe "Keyboard-only use", type: :system do
   end
 
   it "shows a visible focus ring on what it focuses" do
-    visit root_path
+    visit app_path
     choose_goal("investigate_failures")
     [ ".return-link", ".step-button", ".widget-pin", ".dock-chip" ].each do |selector|
       tab_to(selector)

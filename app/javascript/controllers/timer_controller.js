@@ -22,6 +22,14 @@ export default class extends Controller {
   connect() {
     this.count = this.count.bind(this)
     document.addEventListener("click", this.count, true)
+    // "Time a task" on the home page links here with ?timer=open.
+    const params = new URLSearchParams(window.location.search)
+    if (params.get("timer") === "open") {
+      params.delete("timer")
+      const rest = params.toString()
+      window.history.replaceState(window.history.state, "", window.location.pathname + (rest ? `?${rest}` : ""))
+      this.open()
+    }
   }
 
   disconnect() {

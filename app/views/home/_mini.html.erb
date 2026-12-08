@@ -1,0 +1,34 @@
+<%# A miniature of the 20 widgets (see HeroScene): each card carries its place
+    in every layout as custom properties, and the stage's data-frame says
+    which layout is on show. Changing it moves the cards (CSS transitions,
+    transform and opacity only). Each card shows its widget's real title and
+    a small excerpt of what it shows today (MiniPreview), unless the
+    miniature is too small to read (plain: true). It demonstrates the
+    mechanism, so it is hidden from assistive technology; the text and
+    controls beside it say the same thing in words.
+    locals: scene, previews, stage_data (data attributes for the stage), css, plain %>
+<%= tag.div class: [ "scene-stage", local_assigns[:css] ], data: { frame: 0, **local_assigns.fetch(:stage_data, {}) }, aria: { hidden: true } do %>
+  <% scene.headings.each do |frames| %>
+    <span class="scene-heading" style="<%= frame_style(frames, %w[y o]) %>"></span>
+  <% end %>
+  <% scene.cells.each_with_index do |cell, index| %>
+    <span class="scene-cell" data-kind="<%= cell.kind %>" data-widget-id="<%= cell.id %>"
+          style="--i: <%= index %>; --w: <%= cell.width %>; --h: <%= cell.height %>; <%= frame_style(cell.frames, %w[x y sx sy o]) %>"><% unless local_assigns[:plain] %><% preview = previews.fetch(cell.id) %>
+      <span class="cell-body">
+        <span class="cell-title"><%= preview.title %></span>
+        <% if preview.figure %><span class="cell-figure"><%= preview.figure %></span><% end %>
+        <% if preview.heat %>
+          <span class="cell-heat"><% preview.heat.each do |shades| %><span style="<%= heat_style(shades) %>"></span><% end %></span>
+        <% end %>
+        <% if preview.rows.any? %>
+          <span class="cell-rows">
+            <% preview.rows.each do |label, value, share| %>
+              <span class="cell-row"><span class="cell-label"><%= label %></span><% if value %><span class="cell-value"><%= value %></span><% end %><% if share %><span class="cell-bar" style="--f: <%= share %>"></span><% end %></span>
+            <% end %>
+          </span>
+        <% end %>
+        <% if preview.series %><%= mini_line(preview.series) %><% end %>
+      </span>
+    <% end %></span>
+  <% end %>
+<% end %>

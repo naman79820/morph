@@ -1,12 +1,10 @@
-<% delta = change(gmv, previous) %>
-<div class="kpi">
-  <div class="kpi-main">
-    <p class="metric num"><%= inr(gmv, compact: true) %></p>
-    <p class="kpi-line"><span class="delta is-<%= delta[:direction] == :down ? 'bad' : 'good' %> num"><%= delta[:text] %></span> <span class="note"><%= context.comparison %>, <%= count(payments) %> paid</span></p>
-  </div>
-  <div class="kpi-spark"><%= render Charts::Sparkline.new(values: hourly, label: "Payment value per hour") %></div>
-</div>
-<dl class="kv w-detail">
+<%= render "widgets/kpi_tile", figure: inr_figure(gmv), title: title, range: range, context: context,
+      delta: change(gmv, previous), up_is_good: true,
+      spark: Charts::Sparkline.new(values: hourly, label: "Payment value per hour") %>
+<%# The breakdown, label left and figure right, one per row. A card too
+    short for all of it shows none of it rather than squeezing it. %>
+<dl class="kpi-breakdown w-detail">
+  <div><dt>Payments</dt><dd class="num"><%= count(payments) %></dd></div>
   <% Transaction::PAYMENT_METHODS.each do |method| %>
     <div><dt><%= method == "upi" ? "UPI" : method.humanize %></dt><dd class="num"><%= inr(by_method[method].to_i, compact: true) %></dd></div>
   <% end %>

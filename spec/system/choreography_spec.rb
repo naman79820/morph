@@ -10,7 +10,7 @@ RSpec.describe "The morph choreography", type: :system do
   let(:report) { "Prepare yesterday's settlement report" }
 
   before do
-    visit root_path
+    visit app_path
     wait_for_goal("")
   end
 
@@ -80,7 +80,7 @@ RSpec.describe "The morph choreography", type: :system do
 
     click_link "Dashboard"
     wait_for_goal("")
-    expect(page).to have_css("article.widget", count: 20, visible: :visible)
+    expect(page).to have_css("article.widget", count: 8, visible: :visible)
     expect(boxes).to eq(original)
     expect(page).to have_no_css(".step-heading")
     nothing_left_running
@@ -97,7 +97,7 @@ RSpec.describe "The morph choreography", type: :system do
     plan = plan_for_goal(report)
     expect(measured_layout).to eq(planned_layout(plan))
     expect(page.all("article.widget", visible: :visible).map { |w| w["data-widget-id"] }).to eq(plan.placements.map(&:widget_id))
-    expect(page.all(".dock-chip").map { |chip| chip["data-widget-id"] }).to eq(plan.parked.map(&:widget_id))
+    expect(page.all(".dock-chip").map { |chip| chip["data-widget-id"] }).to eq(library_order(plan))
 
     # No two visible widgets overlap, and none is stranded outside the grid.
     overlaps = page.evaluate_script(<<~JS)
@@ -144,7 +144,7 @@ RSpec.describe "The morph choreography", type: :system do
       # The real value is there throughout, visually hidden; the changing digits are hidden from assistive technology.
       expect(find("#widget-kpi_failed .metric .sr-only", visible: :all).text(:all)).to eq(kaveri_failed)
       spoken = page.evaluate_script(<<~JS)
-        [...document.querySelector("#widget-kpi_failed .metric").childNodes]
+        [...document.querySelector("#widget-kpi_failed .metric .metric-num").childNodes]
           .filter((node) => node.nodeType !== 1 || node.getAttribute("aria-hidden") !== "true")
           .map((node) => node.textContent).join("")
       JS
@@ -155,7 +155,7 @@ RSpec.describe "The morph choreography", type: :system do
 
       slow_motion(1)
       wait_for_goal(kaveri)
-      expect(page.evaluate_script("document.querySelector('#widget-kpi_failed .metric').innerHTML")).to eq(kaveri_failed)
+      expect(page.evaluate_script("document.querySelector('#widget-kpi_failed .metric .metric-num').innerHTML")).to eq(kaveri_failed)
     end
 
     it "counts only the large KPI figures" do

@@ -10,7 +10,7 @@ require "uri"
 
 BASE = ENV.fetch("MORPH_URL", "http://localhost:3000")
 OUT = File.expand_path("../docs/screenshots", __dir__)
-GOAL_URL = "#{BASE}/?goal=#{URI.encode_www_form_component("Investigate today's failed transactions")}".freeze
+GOAL_URL = "#{BASE}/app?goal=#{URI.encode_www_form_component("Investigate today's failed transactions")}".freeze
 PROFILES = %w[default low_vision keyboard_only reduced_motion simplified].freeze
 
 FileUtils.mkdir_p(OUT)

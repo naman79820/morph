@@ -1,10 +1,11 @@
-<p class="summary">
-  <% if worst_cell && worst_cell[:value].to_f > 0 %>
-    Worst: <strong><%= worst_bank.short_name %></strong>, <span class="num"><%= format("%02d:00", worst_cell[:hour]) %></span>, <strong class="num"><%= pct(worst_cell[:value]) %></strong> failed
-  <% else %>
-    No failures <%= context.period %>
-  <% end %>
-</p>
+<% if worst_cell && worst_cell[:value].to_f > 0 %>
+  <p class="lead summary">
+    <span class="lead-figure num"><%= pct_figure(worst_cell[:value]) %></span>
+    <span class="lead-label">failed at <%= worst_bank.short_name %>, <span class="num"><%= format("%02d:00", worst_cell[:hour]) %></span>, the worst hour</span>
+  </p>
+<% else %>
+  <p class="lead summary"><span class="lead-label">No failures <%= context.period %></span></p>
+<% end %>
 <div class="w-detail chart-fill">
   <%= render Charts::Heatmap.new(label: "Failure rate by issuer bank and hour",
         rows: rows.map { |r| { label: r[:bank].short_name,

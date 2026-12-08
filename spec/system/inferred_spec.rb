@@ -7,7 +7,7 @@ RSpec.describe "Inferred intent in the browser", type: :system do
   let(:inferred_intent) { AlertIntent.from_alert(Alert.critical.find_by!(metric: "upi_success_rate")) }
 
   before do
-    visit root_path
+    visit app_path
     wait_for_goal("")
   end
 
@@ -36,7 +36,7 @@ RSpec.describe "Inferred intent in the browser", type: :system do
       end
       # 4.5 seconds have passed, longer than the pause the morph waits for.
       expect(page).to have_css("#dashboard-grid[data-mode='dashboard'][data-goal='']")
-      expect(page).to have_css("article.widget", count: 20, visible: :visible)
+      expect(page).to have_css("article.widget", count: 8, visible: :visible)
 
       wait_for_goal(alert_goal) # once the typing stops
     end
@@ -62,8 +62,8 @@ RSpec.describe "Inferred intent in the browser", type: :system do
 
       click_button "Undo"
       wait_for_goal("")
-      expect(page).to have_css("article.widget", count: 20, visible: :visible)
-      expect(page.all("article.widget").map { |w| w["data-widget-id"] }).to eq(Widgets::ORDER)
+      expect(page).to have_css("article.widget", count: 8, visible: :visible)
+      expect(page.all("article.widget").map { |w| w["data-widget-id"] }).to eq(overview_plan.placements.map(&:widget_id))
       expect(page).to have_no_css(".notice-alert", visible: :visible)
     end
 

@@ -6,8 +6,16 @@ plan, and it never touches the database, the clock or a random number.
 
 ```
 IntentSpec + widget registry + viewport            ->   LayoutPlan
-(+ learned weights, pins, dismissals, profile)          steps, placements, parked
+(+ learned weights, pins, dismissals, profile)          steps, placements, parked, controls
 ```
+
+`controls` comes from `ControlPlanner` (`app/planner/control_planner.rb`),
+pure in the same way: which simulated controls the goal gets, best first,
+scored `task fit + 0.3 × entity match + urgency boost` (urgent goals only),
+offered from 0.5 up and at most four, ties in catalogue order, each with
+its reason. With no goal the dashboard gets the controls the open alerts
+call for. The browser copies the choice and order onto the Resolution
+actions widget, as it copies widget positions.
 
 There are no templates. The planner never names a widget; it reads only what
 each widget declares about itself (`app/dashboard/widgets/*.rb`): how well it
@@ -40,7 +48,7 @@ Code: `app/planner/layout_planner.rb`. Try it:
   any other step, and every step of a task type with no flow of its own,
   has to earn its place on score.
 - Ties always go to the widget that comes first on the dashboard.
-- Whatever is relevant but did not fit is parked with "restore it from the dock".
+- Whatever is relevant but did not fit is parked with "Bring it back from the widget library".
 
 **3. Choose sizes.** The best widget in each step is *expanded*. The others
 are *standard* if they score 0.7 or more, otherwise *compact*.
@@ -129,9 +137,32 @@ investigating; filtered to Kaveri Bank and UPI, the bank and payment method in
 your goal; raised because the goal is urgent; the main view for this step".
 
 The same goal on a phone keeps the same four steps with a budget of 6, one
-column wide. With no intent at all the planner returns the default plan: all
-20 widgets at their default sizes in dashboard order, which a browser spec
-checks against the positions the page really renders.
+column wide.
+
+## The dashboard with no goal
+
+With no intent the planner returns the default plan: a calm overview, not
+all 20 widgets at once. Every widget is scored by how well it serves
+keeping watch (its `monitor` fit). The four headline figures lead, then the
+best scores, up to the overview budget (8; 6 in the low vision and
+simplified profiles). On desktop that is the four KPI tiles, payments over
+time with alerts beside it, then issuer bank health and failure rate by
+method. The other 12 are parked in the widget library with the reason
+"Hidden to keep the overview calm".
+
+Pin, dismiss and restore work here too, recorded under the dashboard's own
+feedback scope: a widget brought back from the library is shown after the
+overview, and one moved to the library is parked. Neither changes which
+widgets make up the overview.
+
+On the dashboard a widget takes its declared *dashboard span* (for example,
+payments over time is 8x3 there, with alerts 4x3 beside it, and 12x3 when
+expanded in a goal), and the plan packs the
+widgets the way the browser's grid does (`grid-auto-flow: dense`, no heading
+row, no growing), so a browser spec can check the plan against the positions
+the page really renders. Goal layouts do not use dashboard spans: every
+sample goal on every viewport gives the same placements as before they were
+added.
 
 ## Profiles, the stepped flow and motion
 
@@ -141,8 +172,18 @@ given, the density, which steps there are, and whether the goal is shown one
 step at a time. The plan states the result as `flow` (`scroll` or `stepped`)
 and `motion` (`move` or `none`); the browser does not decide either.
 
-- Default: stepped on phones only. In a stepped plan each step's rows are
-  numbered from 1, heading first, because only one step is on screen.
+- Default: stepped on phones only. A phone is a narrow viewport used by
+  touch (the `device` input, from the browser's `pointer: coarse`); a
+  desktop window just as narrow keeps every step in one scroll. When the
+  device is not given, a phone-sized viewport is taken as touch. In a
+  stepped plan each step's rows are numbered from 1, heading first,
+  because only one step is on screen.
+- Density: comfortable on the overview, compact in a goal's workspace,
+  spacious for low vision and simplified.
+
+Every plan also carries `factors` (`app/planner/plan_factors.rb`): task,
+urgency, screen, device, history, profile and density, each with what it
+changed, which "Why this layout" shows first.
 - Low vision: fewer, larger widgets, none compact, one step at a time.
 - Simplified: at most five widgets, only the task's own flow without the
   context stage, and the cause before the symptom.

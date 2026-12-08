@@ -84,7 +84,7 @@ until the user says so.
 
 **Recent activity** (`SuggestionDetector`, pure Ruby). The rule: in the last
 10 minutes the visitor showed interest in at least 3 different widgets
-(pinning, restoring from the dock, or reading for 10 seconds or more) whose
+(pinning, restoring from the widget library, or reading for 10 seconds or more) whose
 strongest task type is the same one, and that is not the task of the
 workspace they are in. The page then offers a switch ("It looks like you are
 investigating a problem. Switch to a layout for that?"). It never switches by
@@ -96,7 +96,7 @@ itself, and a declined suggestion is not offered again on that page.
   steps, 10 widgets. Step 1: Failed transactions."
 - After a goal runs, focus lands on the first step's heading. After pinning,
   dismissing or restoring, focus follows the widget (to its pin button, its
-  dock chip, or the widget itself). After returning to the dashboard it lands
+  widget library entry, or the widget itself). After returning to the dashboard it lands
   in the command bar.
 - A skip link is the first tab stop. Every control is a real link, button,
   select or input. Scrollable tables and feeds are tab stops so they can be
@@ -108,10 +108,12 @@ itself, and a declined suggestion is not offered again on that page.
 
 Automated, in the spec suite:
 
-- **axe-core** (4.14, through `axe-core-rspec`) on three pages: the dashboard,
-  the flagship workspace, and the workspace with the inspector open; in each
-  of the five profiles and both themes (30 checks). They report no
-  violations. Two kinds of problem were found and fixed on the way: scrollable
+- **axe-core** (4.14, through `axe-core-rspec`) on four pages: the home
+  page, the dashboard, the flagship workspace, and the workspace with the
+  inspector open; in each of the five profiles and both themes (40 checks).
+  Also a simulated control in its finished state, in both themes, and the
+  home page at 1440 and 390 pixels in both themes (`home_spec.rb`). They
+  report no violations. Two kinds of problem were found and fixed on the way: scrollable
   regions without keyboard access, and a skipped heading level.
 - **Keyboard only:** the flagship flow from typing the goal to stepping,
   pinning, dismissing, restoring, opening the inspector and returning, using
@@ -133,7 +135,7 @@ Not tested:
 
 This project makes **no claim of conformance** to WCAG or any other standard.
 
-## The shell and the hero
+## The shell and the home page
 
 - The sidebar is a landmark with its own label; its icon rail keeps every
   control's name as real text, shown as a tooltip beside the icon on hover
@@ -141,11 +143,19 @@ This project makes **no claim of conformance** to WCAG or any other standard.
 - On small screens the sidebar is a drawer: the menu button says whether it
   is open, focus moves into it, Escape closes it and returns focus to the
   button, and it is out of the tab order while closed.
-- The hero's moving scene is decorative and hidden from assistive
-  technology; the line beside it says the same thing in words. It has a
-  pause button, pauses off screen and in a hidden tab, and is a still
-  picture in the reduced-motion and simplified profiles and under
-  `prefers-reduced-motion`.
+- The home page's moving scene, its typed goal and its tokens are
+  decorative and hidden from assistive technology; the line beside it says
+  the same thing in words, and the typing is never the field's value. It
+  has a pause button, holds still on hover and while anything in the hero
+  has focus, pauses off screen and in a hidden tab, and stops once the
+  visitor types. In the reduced-motion and simplified profiles and under
+  `prefers-reduced-motion` it is a still picture, nothing below it rises in,
+  tilts or counts, and the hand-off into the dashboard is skipped too. The
+  before-and-after slider is a native range input with a spoken value, with
+  a button at each end; the profile buttons are toggle buttons whose note
+  is a polite status message. The home page has its own skip link, one `h1`, headed sections and
+  the same command bar (combobox) as the dashboard; axe runs on it in both
+  themes at 1440 and 390 pixels.
 - Status is never colour alone: every pill carries its word.
 - The sidebar's width is fixed in pixels, so the low-vision profile's larger
   text does not squeeze the grid into a narrower layout.

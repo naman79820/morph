@@ -1,14 +1,17 @@
-<%# The sidebar: the mark, the way to state a goal, the dashboard, the steps
-    of the goal on screen, and the page's own settings. On wide windows it
-    can collapse to a rail of icons; each icon then shows its name beside it
-    on hover and on keyboard focus (the name is real text, so it is also the
-    control's accessible name). On small screens it is a drawer. %>
+<%# The sidebar, top to bottom: the mark, the way to state a goal, the
+    dashboard, "Your goal" (the goal's steps, or recent goals), the widget
+    library, then the page's own settings. On wide windows it can collapse
+    to a rail of icons; each icon then shows its name beside it on hover and
+    on keyboard focus (the name is real text, so it is also the control's
+    accessible name). On small screens it is a drawer. %>
 <aside class="sidebar" id="sidebar" data-morph-target="sidebar" aria-label="Morph">
   <div class="side-head">
-    <span class="brand">
-      <%= render "shared/mark", size: 26 %>
-      <span class="brand-text"><span class="brand-name" translate="no">Morph</span><span class="brand-sub">Payments operations</span></span>
-    </span>
+    <%# The mark and the wordmark, one link named "Morph home". %>
+    <div class="side-brand">
+      <%= link_to root_path, class: "brand", aria: { label: "Morph home" } do %>
+        <%= render "shared/mark", size: 26 %><span class="brand-name" translate="no">Morph</span>
+      <% end %>
+    </div>
     <button type="button" class="side-item side-icon rail-toggle" data-action="morph#toggleRail" data-morph-target="railToggle" aria-pressed="false">
       <%= icon("sidebar-simple") %><span class="side-text">Collapse sidebar</span>
     </button>
@@ -22,21 +25,41 @@
   </button>
 
   <nav class="side-nav" aria-label="Main">
-    <%= link_to root_path, class: "side-item return-link", title: "Back to the full dashboard (Esc)",
+    <%= link_to app_path, class: "side-item return-link", title: "Back to the dashboard (Esc)",
           data: { action: "morph#returnToDashboard", morph_target: "return" }, aria: { current: (intent_mode ? nil : "page") } do %><%= icon("squares-four") %><span class="side-text return-text">Dashboard</span><% end %>
   </nav>
 
-  <%# The steps of the goal on screen. Empty, and hidden, on the dashboard. %>
-  <nav class="steps-nav" aria-label="Steps">
-    <p class="side-label" aria-hidden="true">Steps</p>
-    <ol class="stepper" data-morph-target="stepper">
-      <% if intent_mode %>
-        <% @plan.steps.each.with_index(1) do |step, number| %>
-          <%= render "step_button", key: step.key, title: step.title, number: number %>
+  <%# Your goal: while a goal is on screen, its steps (the current one
+      marked); with none, this browser's recent goals, or a hint. %>
+  <section class="side-section goal-section" aria-labelledby="your-goal-label">
+    <p class="side-label" id="your-goal-label">Your goal</p>
+    <nav class="steps-nav" aria-label="Steps">
+      <ol class="stepper" data-morph-target="stepper">
+        <% if intent_mode %>
+          <% @plan.steps.each.with_index(1) do |step, number| %>
+            <%= render "step_button", key: step.key, title: step.title, number: number %>
+          <% end %>
         <% end %>
-      <% end %>
-    </ol>
-  </nav>
+      </ol>
+    </nav>
+    <div class="recent-goals">
+      <ul class="recent-list" data-morph-target="recentList" aria-label="Recent goals"></ul>
+      <p class="steps-hint" data-morph-target="recentHint">State a goal, or try one below the bar. Its steps appear here.</p>
+    </div>
+  </section>
+
+  <%# The widget library. Wherever the sidebar is on screen the library is
+      here; on small screens it moves to a drawer along the bottom. In the
+      icon rail it is one icon with a count. %>
+  <section class="side-section library-section" aria-label="Widget library">
+    <button type="button" class="side-item side-icon library-rail" data-action="morph#openLibrary" aria-controls="widget-library">
+      <%= icon("library") %><span class="side-text">Widget library</span>
+      <span class="library-badge num" data-morph-target="libraryBadge" aria-hidden="true"><%= @plan.parked.size %></span>
+    </button>
+    <div class="library-slot" data-morph-target="librarySlot">
+      <%= render "dashboard/library", parked: @slots.select(&:parked) %>
+    </div>
+  </section>
 
   <div class="side-foot">
     <button type="button" class="side-item timer-open" data-action="timer#open" aria-haspopup="dialog">
@@ -45,18 +68,30 @@
     <button type="button" class="side-item" data-action="dialog#open" aria-haspopup="dialog">
       <%= icon("info") %><span class="side-text">About</span>
     </button>
-    <label class="side-item profile-picker" data-controller="profile" data-profile-url-value="<%= profile_path %>">
-      <%= icon("person-arms-spread") %><span class="side-text profile-label">Accessibility</span>
-      <select data-action="change->profile#choose" data-profile-target="select" aria-describedby="profile-hint">
-        <% { default: "Default", low_vision: "Low vision", keyboard_only: "Keyboard only",
-             reduced_motion: "Reduced motion", simplified: "Simplified" }.each do |value, label| %>
-          <option value="<%= value %>" <%= "selected" if visitor_profile == value %>><%= label %></option>
+    <%# The accessibility profile: a button that opens a short list of the
+        five profiles, as radio buttons (arrow keys move between them).
+        Beside the rail it opens to the right of the icon. %>
+    <% profiles = { default: "Default", low_vision: "Low vision", keyboard_only: "Keyboard only",
+                    reduced_motion: "Reduced motion", simplified: "Simplified" } %>
+    <details class="profile-menu" data-controller="profile" data-profile-url-value="<%= profile_path %>"
+             data-action="keydown.esc->profile#close">
+      <summary class="side-item profile-summary" data-profile-target="summary">
+        <%= icon("person-arms-spread") %><span class="side-text">Accessibility <span class="profile-current" data-profile-target="current"><%= profiles.fetch(visitor_profile, "Default") %></span></span>
+      </summary>
+      <fieldset class="profile-options">
+        <legend class="profile-legend">Accessibility profile</legend>
+        <% profiles.each do |value, label| %>
+          <label class="profile-option">
+            <input type="radio" name="profile" value="<%= value %>" <%= "checked" if visitor_profile == value %>
+                   data-action="change->profile#choose" data-profile-target="option">
+            <span><%= label %></span>
+          </label>
         <% end %>
-      </select>
-      <span class="sr-only" id="profile-hint">Changes the layout and controls to suit how you use the page.</span>
-    </label>
-    <button type="button" class="side-item" data-controller="theme" data-action="theme#toggle" data-theme-target="button" aria-pressed="false">
-      <%= icon("circle-half") %><span class="side-text">Theme: <span data-theme-target="label">system</span></span>
+        <p class="profile-hint">Changes the layout and controls to suit how you use the page.</p>
+      </fieldset>
+    </details>
+    <button type="button" class="side-item" data-controller="theme" data-action="theme#toggle" data-theme-target="button">
+      <%= icon("circle-half") %><span class="side-text">Theme: <span data-theme-target="label">Light</span></span>
     </button>
   </div>
 </aside>

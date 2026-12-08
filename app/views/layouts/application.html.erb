@@ -1,31 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" data-profile="<%= visitor_profile %>">
   <head>
-    <title><%= content_for(:title) || "Morph" %></title>
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="application-name" content="Morph">
-    <meta name="color-scheme" content="light dark">
-    <%= csrf_meta_tags %>
-    <%= csp_meta_tag %>
-    <%# Apply the saved theme and sidebar state before first paint so there is no flash. %>
-    <script>
-      try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t } catch (e) {}
-      // The sidebar is an icon rail when the window is too narrow for both
-      // it and the full grid, or when the visitor collapsed it.
-      try { if (innerWidth < 1400 || localStorage.getItem("morph.rail") === "collapsed") document.documentElement.dataset.rail = "collapsed" } catch (e) {}
-    </script>
-
-    <%= yield :head %>
-
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    <link rel="manifest" href="/manifest.webmanifest">
-    <meta name="theme-color" content="#f3f5f9" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#0a1222" media="(prefers-color-scheme: dark)">
-
-    <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
-    <%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>
+    <%= render "layouts/head" %>
   </head>
 
   <body data-controller="timer" data-timer-url-value="<%= timer_runs_path %>"

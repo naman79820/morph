@@ -1,16 +1,18 @@
-# The dashboard page. With no goal it is the planner's default plan: all 20
-# widgets. With ?goal=<typed text> the goal goes through the intent engine
+# The dashboard page, at /app. With no goal it is the planner's default plan: a calm
+# overview, with the other widgets parked in the widget library.
+# With ?goal=<typed text> the goal goes through the intent engine
 # and the server renders its plan directly, so a reload or a shared link
 # shows the workspace with no flash. A goal that is not understood renders
 # the dashboard with the engine's message.
 #
 # The server cannot see the window, so the browser stores its viewport class
-# (desktop, tablet or phone) in a cookie and the plan is made for that.
+# (desktop, tablet or phone) and its device (touch or a mouse) in cookies
+# and the plan is made for those.
 #
 # ?size=compact|standard|expanded forces one size variant on every widget,
 # to preview and test the size variants.
 class DashboardController < ApplicationController
-  # One widget on the page: placed on the grid, or parked in the dock.
+  # One widget on the page: placed on the grid, or parked in the widget library.
   Slot = Data.define(:widget, :placement, :parked)
 
   def show
@@ -26,18 +28,18 @@ class DashboardController < ApplicationController
     @demo_day = @context.day
     @forced_size = params[:size].presence_in(Widgets::SIZE_NAMES.map(&:to_s)) unless intent
     stored = planner_feedback(intent&.task_type)
+    # The size preview shows every widget, so none may stay in the library.
+    stored = { weights: {}, pinned: { Widgets::DASHBOARD => Widgets.registry.ids }, dismissed: {} } if @forced_size
     @plan = LayoutPlanner.plan(
       intent: intent, registry: Widgets.registry,
       weights: stored[:weights], pinned: stored[:pinned], dismissed: stored[:dismissed],
-      # The full dashboard is always planned for desktop: its CSS adapts the
+      # The dashboard is always planned for desktop: its CSS adapts the
       # same spans to narrower screens without a new plan.
-      viewport: intent ? viewport_from_cookie : :desktop, profile: visitor_profile,
+      viewport: intent ? viewport_from_cookie : :desktop, device: device_from_cookie, profile: visitor_profile,
       entity_labels: labels
     )
+    @context.controls = @plan.controls
     @slots = slots_for(@plan)
-    # The first-visit hero: collapsed once this browser has run a goal.
-    @hero_seen = cookies[:morph_hero] == "seen"
-    @scene = HeroScene.cached
   end
 
   private
@@ -57,6 +59,11 @@ class DashboardController < ApplicationController
 
   def viewport_from_cookie
     cookies[:morph_viewport].presence_in(LayoutPlanner::VIEWPORTS.keys.map(&:to_s))&.to_sym || :desktop
+  end
+
+  # Touch or a mouse, as the browser last reported it; nil if it never has.
+  def device_from_cookie
+    cookies[:morph_device].presence_in(LayoutPlanner::DEVICES.map(&:to_s))&.to_sym
   end
 
   # Placed widgets in plan order, then parked ones. Parked widgets are

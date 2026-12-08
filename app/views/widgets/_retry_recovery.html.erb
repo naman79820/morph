@@ -1,14 +1,10 @@
-<% recovered_pct = failed.zero? ? nil : 100.0 * recovered / failed %>
-<div class="kpi">
-  <div class="kpi-main">
-    <p class="metric num"><%= pct(recovered_pct, digits: 0) %></p>
-    <p class="kpi-line note"><span class="num"><%= count(recovered) %></span> of <span class="num"><%= count(failed) %></span> failed payments recovered on retry</p>
-  </div>
-</div>
+<%= render "widgets/kpi_tile", figure: pct_figure(rate), title: title, range: range, context: context,
+      delta: point_change(rate, previous), up_is_good: true,
+      spark: Charts::Sparkline.new(values: hourly, label: "Share of failed payments recovered so far, by hour") %>
 <div class="w-detail chart-fill">
+  <p class="note"><span class="num"><%= count(recovered) %></span> of <span class="num"><%= count(failed) %></span> failed payments went through on retry; <span class="num"><%= count(retried) %></span> were retried.</p>
   <%= render Charts::Bars.new(label: "Recovered on retry, by method",
         items: by_method.map { |m| { label: m[:method] == "upi" ? "UPI" : m[:method].humanize, value: m[:recovered],
                                      display: "#{m[:recovered]} / #{m[:failed]}", tone: :accent } },
         max: by_method.map { |m| m[:failed] }.max) %>
-  <p class="note">Retried by the customer: <span class="num"><%= count(retried) %></span></p>
 </div>

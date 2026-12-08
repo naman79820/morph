@@ -5,6 +5,7 @@ module Widgets
             purpose: "Shows what share of payments succeeded",
             serves: { monitor: 1.0, investigate: 0.6, compare: 0.6, report: 0.5, resolve: 0.3 },
             entities: %i[banks merchants payment_methods], reads: %i[transactions],
+            area: :payments,
             sizes: { compact: [ 3, 1 ], standard: [ 4, 1 ], expanded: [ 6, 2 ] }, default_size: :compact,
             urgency_boost: 0.2
 

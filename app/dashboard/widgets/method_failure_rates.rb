@@ -8,6 +8,7 @@ module Widgets
             purpose: "Shows the failure rate for UPI, cards and netbanking over the day",
             serves: { investigate: 0.9, monitor: 0.8, compare: 0.9, resolve: 0.4, report: 0.3 },
             entities: %i[banks merchants payment_methods], reads: %i[transactions],
+            area: :payments, dashboard: [ 6, 3 ],
             sizes: { compact: [ 3, 1 ], standard: [ 3, 2 ], expanded: [ 8, 3 ] }, urgency_boost: 0.3
 
     private

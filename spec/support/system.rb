@@ -15,6 +15,7 @@ RSpec.configure do |config|
     # size with no emulated media left over from the one before.
     page.driver.browser.manage.window.resize_to(1440, 1000)
     page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: [])
+    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: false)
   end
 
   # When a browser example fails, say what the page looked like.
@@ -70,6 +71,18 @@ module MorphSystemHelpers
     placements.map { |p| { id: p.widget_id, col: p.col, row: p.row, col_span: p.col_span, row_span: p.row_span } }
   end
 
+  # The order the widget library lists a plan's parked widgets in: by area,
+  # and in the plan's own order within each area.
+  def library_order(plan)
+    by_area = plan.parked.map(&:widget_id).group_by { |id| Widgets.registry.fetch(id).area }
+    Widgets::AREAS.keys.flat_map { |area| by_area.fetch(area, []) }
+  end
+
+  # The plan for the dashboard with no goal.
+  def overview_plan(viewport: :desktop, profile: :default)
+    LayoutPlanner.plan(intent: nil, registry: Widgets.registry, viewport: viewport, profile: profile)
+  end
+
   # The text of a suggested goal, by its sample name.
   def goal_text(name) = SampleIntents::ALL.fetch(name.to_s)[:goal_text]
 
@@ -83,11 +96,11 @@ module MorphSystemHelpers
   # text), built the same way the controllers build it. Pass intent: to
   # plan an edited intent instead, and visitor: to include that visitor's
   # stored pins, dismissals and learned weights.
-  def plan_for_goal(name, viewport: :desktop, intent: nil, visitor: nil, profile: nil)
+  def plan_for_goal(name, viewport: :desktop, device: nil, intent: nil, visitor: nil, profile: nil)
     resolution = understood(SampleIntents::ALL.key?(name.to_s) ? goal_text(name) : name)
     intent ||= resolution.intent
     stored = visitor ? visitor.feedback_for(intent.task_type) : { weights: {}, pinned: [], dismissed: [] }
-    LayoutPlanner.plan(intent: intent, registry: Widgets.registry, viewport: viewport,
+    LayoutPlanner.plan(intent: intent, registry: Widgets.registry, viewport: viewport, device: device,
                        profile: profile || visitor&.profile || :default,
                        weights: { intent.task_type => stored[:weights] },
                        pinned: { intent.task_type => stored[:pinned] }, dismissed: { intent.task_type => stored[:dismissed] },
@@ -126,9 +139,19 @@ module MorphSystemHelpers
     page.driver.browser.manage.window.resize_to(width, height)
   end
 
+  # A phone: a narrow window used by touch, so "(pointer: coarse)" matches.
+  # A narrow window alone is a narrow desktop window, which gets its own plan.
+  def emulate_phone(width = 390, height = 844)
+    resize_window(width, height)
+    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
+  end
+
   # Chooses an accessibility profile in the header and waits for the new plan.
+  # The menu is left closed again, as a visitor would leave it.
   def choose_profile(label)
-    select label, from: "Accessibility"
+    find(".profile-summary").click
+    within(".profile-menu[open]") { choose label }
+    find(".profile-summary").click
     expect(page).to have_css("html[data-profile='#{label.parameterize(separator: '_')}']")
     expect(page).to have_css("#dashboard-grid[data-state='idle']")
   end
@@ -136,7 +159,7 @@ module MorphSystemHelpers
   # Waits until the first-visit entrance (the mark assembling, the words
   # and the suggested goals arriving) has finished.
   def wait_for_entrance
-    arriving = "document.getAnimations().some((a) => ['rise-in', 'mark-in'].includes(a.animationName) && a.playState === 'running')"
+    arriving = "document.getAnimations().some((a) => ['rise-in', 'mark-in', 'word-in'].includes(a.animationName) && a.playState === 'running')"
     Timeout.timeout(5) { sleep 0.05 while page.evaluate_script(arriving) }
   end
 

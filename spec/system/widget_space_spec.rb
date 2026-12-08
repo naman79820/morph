@@ -13,7 +13,7 @@ RSpec.describe "Widgets stretched by row fill", type: :system do
       const body = document.querySelector(`#widget-${id} .widget-body`).getBoundingClientRect();
       const parts = [...document.querySelectorAll(`#widget-${id} .widget-body > *`)].filter((el) => el.offsetParent !== null);
       const bottom = Math.max(...parts.map((el) => el.getBoundingClientRect().bottom));
-      const chart = document.querySelector(`#widget-${id} svg`);
+      const chart = document.querySelector(`#widget-${id} .widget-body svg`); // not the card's own icons
       return { height: body.height, blank: (body.bottom - bottom) / body.height, chart: chart ? chart.getBoundingClientRect().height : 0 };
     })
     JS
@@ -22,7 +22,7 @@ RSpec.describe "Widgets stretched by row fill", type: :system do
   def use_of_space(id) = page.evaluate_script("#{use_of_space_script}('#{id}')")
 
   it "fills Failed payments at 4x2 (declared 4x1) with a chart, leaving no large blank area" do
-    visit root_path
+    visit app_path
     choose_goal("investigate_failures")
     placement = plan_for_goal("investigate_failures").placement("kpi_failed")
     expect([ placement.col_span, placement.row_span ]).to eq([ 4, 2 ])
@@ -35,7 +35,7 @@ RSpec.describe "Widgets stretched by row fill", type: :system do
   end
 
   it "leaves no placed widget more than a third blank in the flagship workspace" do
-    visit root_path
+    visit app_path
     choose_goal("investigate_failures")
     blank = plan_for_goal("investigate_failures").placements.to_h { |p| [ p.widget_id, use_of_space(p.widget_id)["blank"].round(2) ] }
     expect(blank.select { |_, share| share > 0.34 }).to be_empty

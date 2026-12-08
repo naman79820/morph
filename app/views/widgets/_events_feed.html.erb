@@ -1,12 +1,16 @@
-<p class="summary"><strong class="num"><%= today_count %></strong> events <%= context.period %></p>
+<p class="lead summary">
+  <span class="lead-figure num"><%= count_figure(today_count) %></span>
+  <span class="lead-label">events <%= context.period %></span>
+</p>
 <ol class="feed w-detail" tabindex="0" aria-label="Events, newest first, scrollable">
   <% events.each do |event| %>
     <li class="feed-item">
-      <span class="feed-time num"><%= stamp(event.occurred_at, day: context.day) %></span>
-      <div class="feed-text">
-        <p class="feed-title"><span class="kind" data-kind="<%= event.kind %>"><%= event.kind.humanize %></span> <%= event.title %></p>
-        <p class="note"><%= event.source %><% if event.body.present? %><span class="col-opt"> · <%= event.body %></span><% end %></p>
+      <div class="feed-meta">
+        <span class="kind" data-kind="<%= event.kind %>"><%= event.kind.humanize %></span>
+        <span class="note num"><%= stamp(event.occurred_at, day: context.day) %></span>
       </div>
+      <p class="feed-title"><%= event.title %></p>
+      <p class="note"><%= event.source %><% if event.body.present? %><span class="col-opt"> · <%= event.body %></span><% end %></p>
     </li>
   <% end %>
 </ol>

@@ -1,12 +1,17 @@
-<p class="summary"><strong class="num"><%= open_count %></strong> open<% if critical_open > 0 %>, <strong class="text-danger num"><%= critical_open %> critical</strong><% end %></p>
+<p class="lead summary">
+  <span class="lead-figure num"><%= count_figure(open_count) %></span>
+  <span class="lead-label">open</span>
+  <% if critical_open > 0 %><span class="pill" data-tone="danger"><span class="num"><%= critical_open %></span> critical</span><% end %>
+</p>
 <ul class="feed w-detail" tabindex="0" aria-label="Alerts, scrollable">
   <% alerts.each do |alert| %>
     <li class="feed-item">
-      <span class="pill" data-tone="<%= { 'critical' => 'danger', 'warning' => 'warn', 'info' => 'muted' }[alert.severity] %>"><%= alert.severity %></span>
-      <div class="feed-text">
-        <p class="feed-title"><%= alert.title %></p>
-        <p class="note num"><%= stamp(alert.triggered_at, day: context.day) %> · <%= alert.status %><span class="col-opt"> · observed <%= figure(alert.observed) %> vs <%= figure(alert.threshold) %></span></p>
+      <div class="feed-meta">
+        <span class="pill" data-tone="<%= { 'critical' => 'danger', 'warning' => 'warn', 'info' => 'muted' }[alert.severity] %>"><%= alert.severity.humanize %></span>
+        <span class="note num"><%= stamp(alert.triggered_at, day: context.day) %> · <%= alert.status %></span>
       </div>
+      <p class="feed-title"><%= alert.title %></p>
+      <p class="note num col-opt">Observed <%= figure(alert.observed) %> against a threshold of <%= figure(alert.threshold) %></p>
     </li>
   <% end %>
 </ul>

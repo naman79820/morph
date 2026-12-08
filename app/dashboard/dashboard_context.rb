@@ -58,6 +58,12 @@ class DashboardContext
     scope
   end
 
+  # The simulated controls the plan chose (ControlPlanner::Control), best
+  # first. Set once the plan is made; until then, the dashboard's own.
+  attr_writer :controls
+
+  def controls = @controls || ControlPlanner.plan(nil)
+
   # The same window one day earlier (or one whole window earlier, for
   # windows longer than a day), for "vs a day earlier" deltas.
   def payments_before

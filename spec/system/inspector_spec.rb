@@ -6,7 +6,7 @@ RSpec.describe "The inspector: Why this layout", type: :system do
   let(:goal) { "Urgent: why are Kaveri Bank UPI payments failing?" }
 
   before do
-    visit root_path
+    visit app_path
     wait_for_goal("")
   end
 
@@ -56,7 +56,7 @@ RSpec.describe "The inspector: Why this layout", type: :system do
 
     within("dialog.inspector") do
       plan.steps.each.with_index(1) { |step, number| expect(page).to have_css("h3", text: "STEP #{number}: #{step.title.upcase}") }
-      expect(page).to have_css("h3", text: "IN THE DOCK (#{plan.parked.size})")
+      expect(page).to have_css("h3", text: "IN THE WIDGET LIBRARY (#{plan.parked.size})")
       heatmap = find(".inspector-widget[data-widget-id='bank_hour_heatmap']")
       expect(heatmap).to have_text(plan.placement("bank_hour_heatmap").reason)
       parked = find(".inspector-widget[data-widget-id='settlement_batches']")
@@ -87,7 +87,7 @@ RSpec.describe "The inspector: Why this layout", type: :system do
       expect(find(".inspector-widget[data-widget-id='bank_health']")).to have_text("you pinned it for")
 
       click_button "Dismiss Failed transactions"
-      within(".inspector-changes") { expect(page).to have_text("Now in the dock: Failed transactions") }
+      within(".inspector-changes") { expect(page).to have_text("Now in the widget library: Failed transactions") }
       expect(find(".inspector-widget[data-widget-id='failed_transactions']")).to have_text("You dismissed this for this kind of task")
     end
 
@@ -112,15 +112,19 @@ RSpec.describe "The inspector: Why this layout", type: :system do
     end
   end
 
-  it "explains itself on the full dashboard" do
+  it "explains itself on the dashboard, including why most widgets are in the library" do
     click_button "Why this layout"
-    expect(page).to have_css("dialog.inspector[open]", text: "No goal: this is the full dashboard")
+    expect(page).to have_css("dialog.inspector[open]",
+                             text: "No goal: this is the overview, the 8 widgets most useful for keeping watch. The other 12 are in the widget library.")
+    within("dialog.inspector") do
+      expect(find(".inspector-widget[data-widget-id='settlement_batches']")).to have_text("Hidden to keep the overview calm")
+    end
   end
 
   describe "on a 390px phone" do
     before do
       resize_window(390, 844)
-      visit root_path
+      visit app_path
       wait_for_goal("")
       type_goal(goal)
       wait_for_goal(goal)

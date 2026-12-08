@@ -9,7 +9,7 @@ RSpec.describe "The app shell", type: :system do
 
   def open_at(width, height = 900)
     resize_window(width, height)
-    visit root_path
+    visit app_path
     wait_for_goal("")
   end
 
@@ -25,9 +25,10 @@ RSpec.describe "The app shell", type: :system do
         expect(page).to have_link("Dashboard")
         expect(page).to have_button("Time a task")
         expect(page).to have_button("About")
-        expect(page).to have_select("Accessibility")
+        expect(page).to have_css("summary.profile-summary", text: /Accessibility\s*Default/)
         expect(page).to have_button("Theme")
-        expect(page).to have_no_css(".stepper", visible: :visible) # no goal, no steps
+        expect(page).to have_no_css(".stepper li", visible: :visible) # no goal, no steps
+        expect(page).to have_css("#widget-library .library-total", text: "12", visible: :visible)
       end
 
       choose_goal("investigate_failures")
@@ -37,6 +38,24 @@ RSpec.describe "The app shell", type: :system do
       end
       expect(focused).to eq("step-cause")
       expect(page).to have_css(".sidebar .step-button[data-step='cause'][aria-current='step']")
+      expect(page).to have_no_css(".sidebar .recent-goals", visible: :visible) # the steps take its place
+
+      click_link "Dashboard"
+      wait_for_goal("")
+      within(".sidebar .recent-list") { expect(page).to have_button(flagship) } # a recent goal, one click away
+      expect(page).to have_no_css(".steps-hint", visible: :visible)
+    end
+
+    it "brings a widget back from the library and moves one into it" do
+      within("#widget-library") { click_button "Top merchants" }
+      wait_for_goal("")
+      expect(page).to have_css("#widget-top_merchants", visible: :visible)
+      expect(page).to have_css("#widget-library .library-total", text: "11")
+
+      click_button "Dismiss Alerts"
+      wait_for_goal("")
+      expect(page).to have_css("#widget-library .dock-chip[data-widget-id='alerts']")
+      expect(the_visitor.feedback_for(:dashboard)).to include(dismissed: [ "alerts" ], pinned: [ "top_merchants" ])
     end
 
     it "opens the command bar from the sidebar trigger" do
@@ -84,7 +103,9 @@ RSpec.describe "The app shell", type: :system do
     def rail_controls
       page.evaluate_script(<<~JS)
         (async () => {
-          const controls = [...document.querySelectorAll(".sidebar :is(a, button, select)")].filter((el) => el.getClientRects().length > 0)
+          // The library's entries sit inert under its icon in the rail: out of reach until it opens.
+          // The logo links home as logos do, named "Morph home" (brand_spec.rb), with no tooltip.
+          const controls = [...document.querySelectorAll(".sidebar :is(a, button, summary.side-item)")].filter((el) => el.getClientRects().length > 0 && !el.closest("[inert]") && !el.matches(".brand"))
           const facts = []
           for (const control of controls) {
             control.focus()
@@ -92,7 +113,7 @@ RSpec.describe "The app shell", type: :system do
             const holder = control.closest(".side-item, .step-button") || control
             const tip = holder.querySelector(".side-text, .step-title")
             const style = tip && getComputedStyle(tip)
-            const name = control.tagName === "SELECT" ? control.labels[0].querySelector(".side-text").textContent : (control.textContent || "")
+            const name = control.textContent || ""
             facts.push({ name: name.replace(/\\s+/g, " ").trim(), tip: tip ? tip.textContent.replace(/\\s+/g, " ").trim() : "", shown: Boolean(tip) && style.opacity === "1" && tip.getBoundingClientRect().left >= holder.getBoundingClientRect().right })
           }
           return facts
@@ -102,15 +123,46 @@ RSpec.describe "The app shell", type: :system do
 
     it "is used automatically where the full sidebar would cost the grid its desktop plan" do
       expect(rail?).to be(true)
-      expect(page).to have_no_button("Collapse sidebar") # nothing to choose at this width
       expect(page).to have_css("#dashboard-grid[data-viewport='desktop']")
+    end
+
+    it "expands as an overlay with labels, without moving or re-planning the page, and closes on Escape or a click outside" do
+      grid = "document.getElementById('dashboard-grid').getBoundingClientRect().width"
+      width = page.evaluate_script(grid)
+
+      click_button "Expand sidebar"
+      expect(rail?).to be(false)
+      within(".sidebar") do
+        expect(page).to have_css(".side-text", text: "Time a task", visible: :visible)
+        expect(page).to have_css(".step-title", text: "Root cause", visible: :visible)
+        expect(page).to have_css(".brand-name", text: "Morph", visible: :visible)
+      end
+      expect(page.evaluate_script("document.querySelector('.sidebar').getBoundingClientRect().width")).to be >= 220
+      expect(page.evaluate_script("getComputedStyle(document.querySelector('.sidebar')).position")).to eq("fixed")
+      expect(page.evaluate_script(grid)).to eq(width) # the page under it did not move
+      expect(page).to have_css("#dashboard-grid[data-viewport='desktop'][data-state='idle']")
+
+      press(:escape)
+      expect(rail?).to be(true)
+      expect(page).to have_css("#dashboard-grid[data-mode='intent']") # Escape closed the overlay, not the goal
+
+      click_button "Expand sidebar"
+      page.execute_script("document.querySelector('.scrim').click()")
+      expect(rail?).to be(true)
+    end
+
+    it "closes the overlay when a step is chosen from it" do
+      click_button "Expand sidebar"
+      within(".sidebar") { click_button "Related events" }
+      expect(rail?).to be(true)
+      expect(focused).to eq("step-context")
     end
 
     it "gives every icon an accessible name and a tooltip that shows on keyboard focus" do
       controls = rail_controls
       names = controls.pluck("name")
       [ "State a goal Ctrl K", "Dashboard", "Failed transactions", "Root cause", "Related events", "Resolution",
-        "Time a task", "About", "Accessibility", "Theme: system" ].each { |label| expect(names).to include(a_string_including(label)) }
+        "Widget library", "Time a task", "About", "Accessibility", "Theme: Light" ].each { |label| expect(names).to include(a_string_including(label)) }
       controls.each do |control|
         expect(control["name"]).not_to be_empty
         expect(control["name"]).to include(control["tip"].split(" Ctrl").first), control["name"] # the tooltip is the control's own name
@@ -169,7 +221,7 @@ RSpec.describe "The app shell", type: :system do
 
     it "keeps the synthetic-data label and the demo day in view" do
       within(".workspace-bar") do
-        expect(page).to have_css(".synthetic-label", text: /synthetic demo data/i, visible: :visible)
+        expect(page).to have_css(".synthetic-label", text: "Demo data", visible: :visible)
         expect(page).to have_css(".demo-day", text: "3 Dec 2026", visible: :visible)
       end
     end
@@ -178,11 +230,11 @@ RSpec.describe "The app shell", type: :system do
   describe "the Ctrl K hint" do
     it "is shown wherever the command bar can be opened" do
       open_at(1440)
-      expect(page).to have_css(".hero .command-hint", text: /Ctrl[[:space:]]K/, visible: :visible)       # the hero's command bar
-      expect(page).to have_css(".sidebar .side-command kbd", text: /Ctrl[[:space:]]K/, visible: :visible) # the sidebar trigger
+      expect(page).to have_css(".workspace-bar .command-hint", text: /Ctrl[[:space:]]K/, visible: :visible) # the top bar
+      expect(page).to have_css(".sidebar .side-command kbd", text: /Ctrl[[:space:]]K/, visible: :visible)  # the sidebar trigger
 
       choose_goal("investigate_failures")
-      expect(page).to have_css(".workspace-bar .command-hint", text: /Ctrl[[:space:]]K/, visible: :visible) # the top bar
+      expect(page).to have_css(".workspace-bar .command-hint", text: /Ctrl[[:space:]]K/, visible: :visible) # and with a goal
 
       press_with_control("k")
       expect(focused).to eq("goal-input")
@@ -190,7 +242,7 @@ RSpec.describe "The app shell", type: :system do
 
     it "is in the drawer and beside the field on a phone" do
       open_at(390, 844)
-      expect(page).to have_css(".hero .command-hint", text: /Ctrl[[:space:]]K/, visible: :visible)
+      expect(page).to have_css(".workspace-bar .command-hint", text: /Ctrl[[:space:]]K/, visible: :visible)
       click_button "Menu"
       expect(page).to have_css(".sidebar .side-command kbd", text: /Ctrl[[:space:]]K/, visible: :visible)
     end

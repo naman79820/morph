@@ -1,6 +1,6 @@
-# Measures and records the flagship morph and the return to the dashboard,
-# from both places a goal can start: the first-visit hero (whose scene hands
-# over to the workspace) and the compact top bar a returning visitor sees.
+# Measures and records the flagship morph and the return to the dashboard
+# (on /app, from the top bar), and the hand-off from the home page at / into
+# the dashboard (one cross-document view transition).
 #
 #   bin/dev                                      (in another terminal)
 #   bundle exec ruby script/morph_capture.rb     (writes docs/screenshots/morph-frame-rates.json and tmp/morph-frames/*)
@@ -8,12 +8,14 @@
 #   python script/assemble_capture.py tmp/morph-frames/bar docs/screenshots morph
 #   GAPS=1 ... prints the time between every pair of frames and skips the capture.
 #
-# 1. Frame rate. For the morph and for the return, at normal speed and with
-#    the CPU throttled 4x (Chrome DevTools Protocol, Emulation.setCPUThrottlingRate),
-#    it records the time between animation frames from the click until the
-#    layout is idle, and Chrome's own counts of layouts and style
-#    recalculations over the same span (Performance.getMetrics). Each case
-#    is run three times (RUNS=n to change) and the median run is reported.
+# 1. Frame rate. At normal speed and with the CPU throttled 4x (Chrome
+#    DevTools Protocol, Emulation.setCPUThrottlingRate), it records the time
+#    between animation frames: for the morph and the return, from the click
+#    until the layout is idle; for the hand-off, on the arriving page from
+#    its first frame until the transition has finished. With it, Chrome's
+#    own counts of layouts and style recalculations over the same span
+#    (Performance.getMetrics; for the hand-off, the arriving page's). Each
+#    case is run three times (RUNS=n to change) and the median run is reported.
 # 2. Two full-speed captures. Frames are grabbed with the page's animation
 #    clock slowed to a quarter (Animation.setPlaybackRate), so that enough
 #    frames can be taken. Each frame's name records when it was taken and the
@@ -72,14 +74,43 @@ measure = lambda do |action|
   }
 end
 
-# A first visit shows the hero; a browser that has run a goal gets the compact bar.
-open_as = lambda do |visitor|
-  driver.get("#{BASE}/")
-  driver.manage.delete_all_cookies if visitor == :first_visit
-  driver.get("#{BASE}/")
+open_dashboard = lambda do
+  driver.get("#{BASE}/app")
   settled.call
-  hero = driver.execute_script("return !document.querySelector('.dashboard').classList.contains('has-run')")
-  raise "expected #{visitor}, but the hero is #{hero ? 'open' : 'collapsed'}" unless hero == (visitor == :first_visit)
+end
+
+# Every new document records its animation frames from the start, so the
+# arriving page of the hand-off can be measured.
+driver.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)
+  window.arrivalTimes = []
+  const recordArrival = (now) => { if (window.arrivalTimes.length < 2000) { window.arrivalTimes.push(now); requestAnimationFrame(recordArrival) } }
+  requestAnimationFrame(recordArrival)
+JS
+
+# The hand-off: on the home page, choose the flagship goal's suggestion; on
+# the dashboard, wait until the transition is over and everything settled.
+handoff = lambda do
+  driver.get("#{BASE}/")
+  sleep 1.5 # the home page's entrance
+  before = metrics.call
+  driver.find_elements(css: ".hero .goal-chips a.chip").find { |chip| chip.text.strip == GOAL }.click
+  wait.until { driver.current_url.include?("/app") }
+  wait.until { driver.execute_script("return !document.documentElement.dataset.arrival") }
+  settled.call
+  times = driver.execute_script("const t = window.arrivalTimes.slice(); window.arrivalTimes.length = 2000; return t")
+  after = metrics.call
+  # The counters may start again with the new document; then they are its own.
+  before = before.transform_values { 0 } if after["LayoutCount"] < before["LayoutCount"]
+  gaps = times.each_cons(2).map { |a, b| b - a }
+  puts "handoff frame gaps (ms): #{gaps.map(&:round).join(' ')}" if ENV["GAPS"]
+  {
+    frames: gaps.size, seconds: ((times.last - times.first) / 1000.0).round(2),
+    average_fps: (1000.0 * gaps.size / (times.last - times.first)).round(1),
+    worst_frame_ms: gaps.max.round(1),
+    frames_over_33ms: gaps.count { |gap| gap > 33.4 },
+    layouts: (after["LayoutCount"] - before["LayoutCount"]).to_i,
+    style_recalcs: (after["RecalcStyleCount"] - before["RecalcStyleCount"]).to_i
+  }
 end
 
 # Frame rates vary from run to run, most of all under the throttle, so each
@@ -96,15 +127,19 @@ begin
   results = {}
   { "desktop" => 1, "desktop, CPU throttled 4x" => 4 }.each do |label, rate|
     results[label] = {}
-    { "from the first-visit hero" => :first_visit, "from the compact bar" => :returning }.each do |start, visitor|
-      runs = Array.new(RUNS) do
-        driver.execute_cdp("Emulation.setCPUThrottlingRate", rate: 1)
-        open_as.call(visitor)
-        driver.execute_cdp("Emulation.setCPUThrottlingRate", rate: rate)
-        { morph: measure.call(:morph), return: measure.call(:return) }
-      end
-      results[label][start] = { morph: median.call(runs.map { |run| run[:morph] }), return: median.call(runs.map { |run| run[:return] }) }
+    runs = Array.new(RUNS) do
+      driver.execute_cdp("Emulation.setCPUThrottlingRate", rate: 1)
+      open_dashboard.call
+      driver.execute_cdp("Emulation.setCPUThrottlingRate", rate: rate)
+      { morph: measure.call(:morph), return: measure.call(:return) }
     end
+    results[label]["on the dashboard, from the top bar"] = { morph: median.call(runs.map { |run| run[:morph] }),
+                                                             return: median.call(runs.map { |run| run[:return] }) }
+    handoffs = Array.new(RUNS) do
+      driver.execute_cdp("Emulation.setCPUThrottlingRate", rate: rate)
+      handoff.call
+    end
+    results[label]["from the home page"] = { handoff: median.call(handoffs) }
   end
   driver.execute_cdp("Emulation.setCPUThrottlingRate", rate: 1)
   puts JSON.pretty_generate(results)
@@ -115,11 +150,15 @@ begin
 
   # The captures: a moment at rest, the morph, a pause, then the return.
   driver.execute_cdp("Animation.enable")
-  { "hero" => :first_visit, "bar" => :returning }.each do |name, visitor|
+  %w[hero bar].each do |name|
     frames = File.join(FRAMES, name)
     FileUtils.mkdir_p(frames)
     Dir.glob(File.join(frames, "*.png")).each { |file| File.delete(file) }
-    open_as.call(visitor)
+    if name == "hero"
+      driver.get("#{BASE}/")
+    else
+      open_dashboard.call
+    end
     frame = 0
     origin = Time.now
     rate = 1
@@ -138,9 +177,14 @@ begin
       driver.execute_cdp("Animation.setPlaybackRate", playbackRate: to)
     end
     pace.call(1)
-    shoot.call(visitor == :first_visit ? 1.6 : 0.4) # long enough to see the hero scene move
+    shoot.call(name == "hero" ? 1.6 : 0.4) # long enough to see the home page's scene move
     pace.call(SLOW)
-    driver.execute_script(START[:morph], GOAL)
+    if name == "hero"
+      # The page clock's rate carries over to the arriving page.
+      driver.find_elements(css: ".hero .goal-chips a.chip").find { |chip| chip.text.strip == GOAL }.click
+    else
+      driver.execute_script(START[:morph], GOAL)
+    end
     shoot.call(1.3 / SLOW)
     pace.call(1)
     settled.call

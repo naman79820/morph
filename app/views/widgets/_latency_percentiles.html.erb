@@ -1,10 +1,19 @@
-<p class="summary">Median <strong class="num"><%= latency(day_p50) %></strong><% if peak_at %>; p95 peaked at <strong class="num"><%= latency(peak_p95) %></strong>, <span class="num"><%= clock(peak_at) %></span><% end %></p>
+<% if peak_at %>
+  <% peak_number, peak_unit = latency(peak_p95).split(" ") %>
+  <p class="lead summary">
+    <span class="lead-figure num"><%= big_figure(peak_number, unit: peak_unit) %></span>
+    <span class="lead-label">p95 at its peak, <span class="num"><%= clock(peak_at) %></span>; median <span class="num"><%= latency(day_p50) %></span></span>
+  </p>
+<% else %>
+  <p class="lead summary"><span class="lead-label">Median <span class="num"><%= latency(day_p50) %></span></span></p>
+<% end %>
 <div class="w-detail chart-fill">
   <%= render Charts::Line.new(label: "Payment latency p50 and p95 per 30 minutes, seconds",
         series: [
           { name: "p95", values: p95.map { |v| v && v / 1000.0 }, tone: :accent },
           { name: "p50", values: p50.map { |v| v && v / 1000.0 }, tone: :muted }
         ],
-        x_labels: p95.each_index.select { |i| i.positive? && (i % 6).zero? }.to_h { |i| [ i, clock(context.bucket_start(i, bucket)) ] },
-        y_format: ->(v) { "#{v.round} s" }) %>
+        x_labels: p95.each_index.select { |i| (i % 6).zero? }.to_h { |i| [ i, clock(context.bucket_start(i, bucket)) ] },
+        point_labels: p95.each_index.map { |i| "#{clock(context.bucket_start(i, bucket))}–#{clock(context.bucket_start(i + 1, bucket))}" },
+        y_format: ->(v) { "#{v} s" }, value_format: ->(v) { latency(v * 1000) }) %>
 </div>

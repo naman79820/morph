@@ -5,6 +5,7 @@ module Widgets
             purpose: "Ranks merchants by money paid",
             serves: { report: 0.9, monitor: 0.7, compare: 0.9, investigate: 0.2, resolve: 0.2 },
             entities: %i[merchants banks payment_methods], reads: %i[transactions merchants],
+            area: :merchants, dashboard: [ 6, 3 ],
             sizes: { compact: [ 3, 1 ], standard: [ 4, 2 ], expanded: [ 6, 3 ] }
 
     private

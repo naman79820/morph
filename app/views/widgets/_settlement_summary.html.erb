@@ -1,4 +1,8 @@
-<p class="summary">Net <strong class="num"><%= inr(net, compact: true) %></strong> for <%= business_date.strftime("%-d %b") %><% if held_net.positive? %>; <strong class="text-warn num"><%= inr(held_net, compact: true) %></strong> held<% end %></p>
+<p class="lead summary">
+  <span class="lead-figure num"><%= inr_figure(net) %></span>
+  <span class="lead-label">net for <%= business_date.strftime("%-d %b") %></span>
+  <% if held_net.positive? %><span class="pill" data-tone="held"><span class="num"><%= inr(held_net, compact: true) %></span> held</span><% end %>
+</p>
 <dl class="kv w-detail">
   <div><dt>Gross</dt><dd class="num"><%= inr(gross) %></dd></div>
   <div><dt>Fees</dt><dd class="num">−<%= inr(fees) %></dd></div>

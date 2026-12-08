@@ -32,6 +32,17 @@ All commands run from the repo root. Development happens in WSL2 Ubuntu
 
 System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
 
+**Run browser specs on Chrome 157: `SE_BROWSER_VERSION=157 bundle exec rspec`.**
+Between examples Capybara 3.40.0 clears the browser's storage with a
+DevTools call for the origin `*`, and Chrome 158 and later reject it
+(`invalid argument: * is not a valid URL`). The theme, the hero cookie and
+stored feedback then leak from one example into the next: on Chrome 158 the
+suite had 169 failures, all in `spec/system`, and none on Chrome 157. The
+variable makes Selenium Manager download Chrome for Testing 157 into
+`~/.cache/selenium` and use it for that run; nothing in the repo changes.
+Drop this once a Capybara release that handles newer Chrome is in
+`Gemfile.lock`.
+
 ## Map of the code
 
 - `lib/demo_data/generator.rb`: the seeded, reproducible synthetic dataset and
@@ -142,9 +153,16 @@ System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
 - "Reset what Morph has learned" must only delete feedback tables; other data
   stored against a visitor (timer runs) has to survive it. Never seed,
   fake or pre-fill a timer run: every row must be a run someone made.
-- Features are frozen after Task 7. Only fixes, documentation and visual
-  work from here: the visual refresh of 5 December changed the look and the
-  hero, not what the planner or the intent engine decide.
+- Features are frozen after Task 7, with one exception agreed for the
+  `homepage` branch only (December 2026): the calm dashboard overview and
+  its widget library, the home page at `/` with the dashboard moved to
+  `/app` (`/?goal=` redirects there), the cross-document hand-off from `/`
+  to `/app`, and intent-driven simulated controls and micro-interactions.
+  Nothing else is added: the intent engine is unchanged, goal layouts are
+  unchanged, and anything simulated says so on screen.
+- Only `/` to `/app` gets the cross-document view transition, never in the
+  reduced-motion or simplified profiles or under prefers-reduced-motion,
+  and it animates transform and opacity only (see `layouts/_head.html.erb`).
 - The rail threshold (1400px) and the sidebar width go together with the
   planner's desktop breakpoint (1100px of grid width): widening the sidebar
   or lowering the threshold would hand laptops the tablet plan.

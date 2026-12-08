@@ -1,5 +1,6 @@
-# Captures the flagship morph: before, mid-transition and after, at desktop
-# and phone widths, in light and dark themes.
+# Captures the home page, and the flagship morph on the dashboard at /app:
+# before, mid-transition and after, at desktop and phone widths, in light
+# and dark themes.
 #
 #   bin/dev                                   (in another terminal)
 #   bundle exec ruby script/screenshots.rb    (writes docs/screenshots/*.png)
@@ -42,12 +43,19 @@ begin
   SIZES.each do |label, (width, height)|
     %w[light dark].each do |theme|
       resize.call(width, height)
-      driver.execute_cdp("Emulation.setEmulatedMedia", features: [ { name: "prefers-color-scheme", value: theme } ])
       driver.get("#{BASE}/")
-      driver.manage.delete_all_cookies # every capture starts as a first visit, with the hero open
+      driver.manage.delete_all_cookies # every capture starts as a new visitor
+      # Light is the default whatever the system prefers; dark is a choice the page stores.
+      driver.execute_script("localStorage.clear(); localStorage.setItem('theme', arguments[0])", theme)
+
+      # The home page, at rest after its entrance.
       driver.get("#{BASE}/")
+      sleep 1.6
+      capture_page.call("home-#{label}-#{theme}", width, height)
+
+      driver.get("#{BASE}/app")
       wait.until { state.call == "idle" }
-      sleep 1.2 # let the first-visit entrance finish, so the page is captured at rest
+      sleep 0.6
       capture_page.call("flagship-#{label}-#{theme}-1-before", width, height)
 
       driver.execute_cdp("Animation.enable")

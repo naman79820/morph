@@ -97,10 +97,11 @@ The browser collects signals and animates the result.
    Feature-detect the API and apply the plan instantly where it is missing.
    Widget content adapts to its size variant with container queries. Variants
    that need more data load it through Turbo Frames. Parked widgets collapse
-   into a dock the user can restore them from. One action returns to the full
+   into the widget library in the sidebar (a drawer on phones), grouped by
+   area, which the user can restore them from. One action returns to the
    dashboard.
 
-6. Feedback (Rails and PostgreSQL). Pin, dismiss, restore-from-dock and dwell
+6. Feedback (Rails and PostgreSQL). Pin, dismiss, restore-from-library and dwell
    time adjust per-intent widget weights stored against the visitor. Running
    the same goal again after feedback must give a visibly different layout.
    Include a reset.
@@ -151,30 +152,34 @@ dashboard. (Revised twice: on 4 December 2026 from "dense and calm", and on
   focus. Marigold is the highlight, never text on white. Green, red, amber
   and violet are reserved for status (success, failed, pending, held) and
   appear as pills with a text label. A matching dark theme.
-- **Cards and data.** Widgets are white cards with a title, a one-line
-  subtitle and a time-range chip. Monospace for payment references, UTRs and
-  amounts; rupees with Indian digit grouping. Charts in the palette, with
-  grid and labels quieter than the data.
-- **Type.** Space Grotesk for headings and big figures, Inter for text,
-  JetBrains Mono for data. All self-hosted and disclosed.
-- **The first-visit hero** is the top of the dashboard itself, not a landing
-  page: one line saying what Morph does, the command bar, the suggested
-  goals, and a miniature of the 20 widgets moving between layouts the
-  planner really computed. Choosing a goal is one continuous shot: the
-  miniatures fly into the real widgets, the command bar glides into the top
-  bar, and the morph plays. Afterwards the hero stays collapsed for that
-  visitor; About can replay it.
+- **Cards and data.** Widgets are white cards (raised from the canvas in
+  dark mode) that lead with one large figure, then a muted label and a
+  trend. Monospace only for payment references and UTRs; rupees with Indian
+  digit grouping. Charts in the palette, with grid and labels quieter than
+  the data, and a hover tooltip on the main charts.
+- **Type.** Geist for the whole interface, with tabular numerals;
+  JetBrains Mono for payment references and UTRs. Both self-hosted and
+  disclosed.
+- **The home page** at `/` says what Morph does in one line, with the
+  command bar, the suggested goals and a miniature of the 20 widgets moving
+  between layouts the planner really computed; then how it works, what is
+  real and what is simulated, and the visitor's own task timer runs (none
+  are ever shown that they did not make). The dashboard lives at `/app`;
+  old `/?goal=` links redirect there. Choosing a goal is one continuous
+  shot across the two pages (a cross-document view transition): the
+  miniatures fly into the real widgets and the command bar glides into the
+  top bar. About links back to the home page.
 - **The morph** is the signature moment and is choreographed: widgets lift
   off the grid and travel with depth and shadow, land in step order, the
-  steps appear, and parked widgets fly into the dock. The return, a
+  steps appear, and parked widgets fly into the widget library. The return, a
   goal-to-goal change and the alert morph are choreographed the same way.
   The whole sequence stays under about 900ms and every movement shows where
   something went.
 - **Limits.** No WebGL and no 3D, animation or chart library. Animations use
   transform and opacity only. The reduced-motion and simplified profiles, and
-  `prefers-reduced-motion`, get a still hero and quick cross-fades and
-  nothing else. The hero scene pauses off screen, in a hidden tab and on
-  request. Nothing animates while the user is typing. Controls are clickable
+  `prefers-reduced-motion`, get a still home page, no hand-off, quick
+  cross-fades and nothing else. The home page's scene pauses off screen, in
+  a hidden tab and on request. Nothing animates while the user is typing. Controls are clickable
   as soon as they are visible. Screen readers hear only final values.
   Details and measured frame rates: `docs/motion.md`.
 

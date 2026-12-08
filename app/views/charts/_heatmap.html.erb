@@ -1,17 +1,25 @@
-<figure class="chart-heatmap" aria-label="<%= chart.label %>" style="--heat-cols: <%= chart.columns %>">
-  <% chart.rows.each do |row| %>
-    <span class="heat-label"><%= row.label %></span>
-    <svg viewBox="0 0 <%= chart.columns %> 1" preserveAspectRatio="none" role="img" aria-label="<%= row.label %>">
-      <% row.cells.each_with_index do |cell, i| %>
-        <% next if cell.value.nil? %>
-        <rect class="tone-<%= chart.tone %>" x="<%= i + 0.06 %>" y="0.06" width="0.88" height="0.88" fill-opacity="<%= chart.opacity(cell.value) %>"><title><%= cell.title %></title></rect>
+<%# Cells are HTML, so the printed values are real text that never stretches.
+    The grid is one image to assistive technology; the widget's summary
+    line states the worst cell in words. %>
+<figure class="chart-heatmap" style="--heat-cols: <%= chart.columns %>; --heat-rows: <%= chart.rows.size %>">
+  <div class="heat-grid" role="img" aria-label="<%= chart.label %>">
+    <% chart.rows.each do |row| %>
+      <span class="heat-label"><%= row.label %></span>
+      <% row.cells.each do |cell| %>
+        <span class="heat-cell" data-level="<%= chart.level(cell.value) || 'none' %>" title="<%= cell.title %>"><% if chart.labelled?(cell.value) %><span class="heat-value num"><%= chart.value_text(cell.value) %></span><% end %></span>
       <% end %>
-    </svg>
-  <% end %>
-  <span></span>
-  <div class="chart-xaxis" aria-hidden="true">
-    <% chart.column_labels.each do |index, text| %>
-      <span style="left: <%= chart.column_percent(index).round(2) %>%"><%= text %></span>
     <% end %>
+    <span></span>
+    <div class="heat-xaxis" aria-hidden="true">
+      <% chart.column_labels.each do |index, text| %>
+        <span style="left: <%= chart.column_percent(index).round(2) %>%"><%= text %></span>
+      <% end %>
+    </div>
   </div>
+  <figcaption class="heat-legend">
+    <span class="heat-legend-title">Failed, <%= chart.unit %></span>
+    <% chart.legend.each do |level, text| %>
+      <span class="heat-key"><i class="heat-swatch" data-level="<%= level %>"></i><span class="num"><%= text %></span></span>
+    <% end %>
+  </figcaption>
 </figure>

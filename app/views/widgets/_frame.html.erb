@@ -1,10 +1,11 @@
 <%# Shared frame for every widget. A plan changes only data-size, the
     hidden attribute and the --col/--row/--cs/--rs custom properties;
     container queries in the stylesheet adapt the content to the space.
-    On the full dashboard --col and --row are left unset and the grid
-    places widgets itself. Parked widgets stay in the page, hidden. %>
+    On the dashboard --col and --row are left unset and the grid places
+    the overview itself, in plan order, with the planner's dashboard spans.
+    Parked widgets stay in the page, hidden. %>
 <% explicit = placement && intent_mode %>
-<% cols, rows = explicit ? [ placement.col_span, placement.row_span ] : widget.span %>
+<% cols, rows = placement ? [ placement.col_span, placement.row_span ] : (intent_mode ? widget.span : widget.declaration.dashboard_span) %>
 <article id="widget-<%= widget.id %>"
          class="widget"
          tabindex="-1"
@@ -27,11 +28,18 @@
     <%# The time range the figures cover. Widgets that follow the goal's
         range are relabelled by the morph controller when the goal changes. %>
     <span class="widget-range" <%= "data-follows-goal" unless widget.range_label %>><%= widget.range_label || range_label(widget.context) %></span>
-    <button type="button" class="widget-pin" data-action="morph#togglePin" data-morph-widget-param="<%= widget.id %>"
-            aria-pressed="<%= placement&.pinned ? "true" : "false" %>" aria-label="Pin <%= widget.title %>"
-            title="Keep this widget for this kind of task">Pin</button>
-    <button type="button" class="widget-dismiss" data-action="morph#dismiss" data-morph-widget-param="<%= widget.id %>"
-            aria-label="Dismiss <%= widget.title %>" title="Dismiss for this kind of task">&times;</button>
+    <%# Pin and dismiss: small icon buttons at the card's top right, each
+        with a tooltip (beside it, so it is the button's description, not
+        its name) shown on hover and on keyboard focus. %>
+    <span class="widget-controls">
+      <button type="button" class="widget-pin" data-action="morph#togglePin" data-morph-widget-param="<%= widget.id %>"
+              aria-pressed="<%= placement&.pinned ? "true" : "false" %>" aria-label="Pin <%= widget.title %>"
+              aria-describedby="widget-<%= widget.id %>-pin-tip"><%= icon("push-pin", size: 15) %></button>
+      <span class="widget-tip" role="tooltip" id="widget-<%= widget.id %>-pin-tip">Pin: keep it in this layout</span>
+      <button type="button" class="widget-dismiss" data-action="morph#dismiss" data-morph-widget-param="<%= widget.id %>"
+              aria-label="Dismiss <%= widget.title %>" aria-describedby="widget-<%= widget.id %>-dismiss-tip"><%= icon("x", size: 14) %></button>
+      <span class="widget-tip" role="tooltip" id="widget-<%= widget.id %>-dismiss-tip">Dismiss: move it to the library</span>
+    </span>
   </header>
   <%= render partial: "widgets/body", locals: { widget: widget, context_key: context_key } %>
 </article>

@@ -1,0 +1,27 @@
+<%# The widget library: every widget that is not on screen, grouped by
+    area, each chip with the reason it is here. Selecting one brings it
+    back. It lives in the sidebar wherever the sidebar is on screen and is a
+    drawer along the bottom on small screens (the morph controller moves it).
+    Each group can be folded away. Each chip carries its widget's
+    view-transition-name, so a parked widget visibly shrinks into its
+    entry, and grows back out of it.
+    The classes keep the old "dock" names: the choreography keys on them. %>
+<% groups = parked.group_by { |slot| slot.widget.declaration.area }.sort_by { |area, _| Widgets::AREAS.keys.index(area) } %>
+<details class="dock library" id="widget-library" data-morph-target="dock" <%= "hidden" if parked.empty? %> open>
+  <summary class="library-summary">
+    <%= icon("library", size: 16) %><span class="dock-label">Library</span>
+    <span class="library-total num" data-morph-target="dockCount"><%= parked.size %></span><span class="sr-only"> widgets</span>
+  </summary>
+  <div class="dock-list library-groups" data-morph-target="dockList">
+    <% groups.each do |area, slots| %>
+      <details class="library-group" open data-area="<%= Widgets::AREAS.fetch(area) %>" aria-label="<%= Widgets::AREAS.fetch(area) %>, <%= slots.size %> <%= "widget".pluralize(slots.size) %>">
+        <summary class="library-group-title"><span class="library-group-name"><%= Widgets::AREAS.fetch(area) %></span> <span class="num"><%= slots.size %></span></summary>
+        <ul class="library-items">
+          <% slots.each do |slot| %>
+            <%= render "dashboard/dock_chip", id: slot.widget.id, title: slot.widget.title, reason: slot.parked.reason %>
+          <% end %>
+        </ul>
+      </details>
+    <% end %>
+  </div>
+</details>

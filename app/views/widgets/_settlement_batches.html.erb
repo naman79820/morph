@@ -1,4 +1,8 @@
-<p class="summary"><strong class="num"><%= rows.size %></strong> payouts for <%= business_date.strftime("%-d %b") %><% if held > 0 %>, <strong class="text-warn num"><%= held %> held</strong><% end %></p>
+<p class="lead summary">
+  <span class="lead-figure num"><%= big_figure(rows.size.to_s) %></span>
+  <span class="lead-label">payouts for <%= business_date.strftime("%-d %b") %></span>
+  <% if held > 0 %><span class="pill" data-tone="held"><span class="num"><%= held %></span> held</span><% end %>
+</p>
 <div class="table-scroll w-detail" tabindex="0" role="group" aria-label="Settlements table, scrollable">
   <table class="data">
     <thead><tr><th scope="col">Merchant</th><th scope="col" class="num col-opt">Gross</th><th scope="col" class="num col-wide">Fees</th><th scope="col" class="num col-wide">Refunds</th><th scope="col" class="num">Net</th><th scope="col">Status</th><th scope="col" class="col-wide">UTR / reason</th></tr></thead>
@@ -10,7 +14,7 @@
           <td class="num col-wide"><%= inr(s.fees_paise) %></td>
           <td class="num col-wide"><%= inr(s.refunds_paise) %></td>
           <td class="num"><%= inr(s.net_paise) %></td>
-          <td><span class="pill" data-tone="<%= { "held" => "held", "settled" => "ok", "scheduled" => "warn" }[s.status] %>"><%= s.status %></span></td>
+          <td><span class="pill" data-tone="<%= { "held" => "held", "settled" => "ok", "scheduled" => "warn" }[s.status] %>"><%= s.status.humanize %></span></td>
           <td class="col-wide <%= 'mono' unless s.held? %>"><%= s.held? ? s.hold_reason : s.utr %></td>
         </tr>
       <% end %>

@@ -1,8 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Cycles the colour theme: system -> light -> dark -> system.
-// The choice is stored in localStorage; "system" follows prefers-color-scheme.
-const ORDER = ["system", "light", "dark"]
+// Cycles the colour theme: light -> dark -> system -> light. Light is the
+// default; "system" follows prefers-color-scheme. The choice is stored in
+// localStorage and applied before first paint (see the layout). The
+// button's label always names the theme in use.
+const ORDER = ["light", "dark", "system"]
+const NAMES = { light: "Light", dark: "Dark", system: "System" }
 
 export default class extends Controller {
   static targets = ["label", "button"]
@@ -13,13 +16,13 @@ export default class extends Controller {
 
   toggle() {
     const next = ORDER[(ORDER.indexOf(this.current()) + 1) % ORDER.length]
-    if (next === "system") {
-      localStorage.removeItem("theme")
-      delete document.documentElement.dataset.theme
-    } else {
+    try {
       localStorage.setItem("theme", next)
-      document.documentElement.dataset.theme = next
+    } catch (error) {
+      // Private browsing: the choice lasts for this page only.
     }
+    if (next === "system") delete document.documentElement.dataset.theme
+    else document.documentElement.dataset.theme = next
     this.render(next)
   }
 
@@ -28,7 +31,6 @@ export default class extends Controller {
   }
 
   render(theme) {
-    this.labelTarget.textContent = theme
-    this.buttonTarget.setAttribute("aria-pressed", String(theme !== "system"))
+    this.labelTarget.textContent = NAMES[theme]
   }
 }

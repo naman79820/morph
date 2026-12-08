@@ -1,11 +1,8 @@
 <% intent_mode = @seeded && @plan.intent.present? %>
-<%# The first-visit hero gives way to the compact bar once a goal has run,
-    and stays that way for this visitor (a cookie remembers). %>
-<% hero_collapsed = intent_mode || @hero_seen %>
-<% content_for :title, intent_mode ? "#{@goal} · Morph" : "Morph · Payments operations" %>
+<% content_for :title, intent_mode ? "#{@goal} · Morph" : "Dashboard · Morph" %>
 <% if @seeded %>
   <% context_key = @context_key %>
-  <div class="dashboard app-shell<%= " has-run" if hero_collapsed %>" data-mode="<%= intent_mode ? 'intent' : 'dashboard' %>"
+  <div class="dashboard app-shell" data-mode="<%= intent_mode ? 'intent' : 'dashboard' %>"
        data-controller="morph dialog"
        data-morph-goal-value="<%= @goal %>"
        data-morph-plan-value="<%= @plan.to_json %>"
@@ -16,36 +13,44 @@
        data-morph-feedback-url-value="<%= feedback_path %>"
        data-morph-dwell-url-value="<%= feedback_dwell_path %>"
        data-morph-url-value="<%= morph_path %>"
+       data-morph-areas-value="<%= { order: Widgets::AREAS.values, of: Widgets.registry.declarations.to_h { |d| [ d.id, Widgets::AREAS.fetch(d.area) ] } }.to_json %>"
        data-morph-widget-url-value="<%= widget_path("__ID__") %>">
     <%= render "sidebar", intent_mode: intent_mode %>
     <%# Behind the drawer on small screens: a tap outside closes it. %>
     <div class="scrim" data-action="click->morph#closeMenu"></div>
 
     <main id="main" class="shell-main">
-      <h1 class="sr-only">Payments operations dashboard</h1>
-
       <%# Small screens have no sidebar on show, so the name and the data
-          labels sit in a strip above the bar. %>
+          label sit in a strip above the bar. %>
       <div class="phone-head">
-        <span class="brand"><%= render "shared/mark", size: 22 %><span class="brand-name" translate="no">Morph</span></span>
+        <%= link_to root_path, class: "brand", aria: { label: "Morph home" } do %><%= render "shared/mark", size: 22 %><span class="brand-name" translate="no">Morph</span><% end %>
         <%= render "data_labels", css: "phone-labels" %>
       </div>
 
-      <%# The command bar: where goals are typed. It lives in the hero on a
-          first visit and in the top bar afterwards; the morph controller
-          moves it between the two slots. %>
+      <%# The command bar: where goals are typed. %>
       <% command = capture do %>
-        <div class="command-wrap" data-morph-target="command">
-          <form class="command-bar" role="search" action="<%= root_path %>" method="get"
-                data-action="submit->morph#submitGoal" data-morph-target="form">
+        <div class="command-wrap" data-morph-target="command" data-controller="suggest"
+             data-suggest-url-value="<%= understand_path %>"
+             data-suggest-options-value="<%= @token_options.to_json %>"
+             data-suggest-goals-value="<%= @suggestions.to_json %>">
+          <form class="command-bar" role="search" action="<%= app_path %>" method="get"
+                data-action="submit->morph#submitGoal submit->suggest#close" data-morph-target="form">
             <label class="sr-only" for="goal-input">What do you want to do?</label>
+            <span class="command-icon" aria-hidden="true"><%= icon("magnifying-glass", size: 16) %></span>
             <input id="goal-input" class="command-input" type="text" name="goal" maxlength="300" autocomplete="off"
-                   placeholder="Type a goal, for example: why are UPI payments failing at Kaveri Bank…"
+                   placeholder="State a goal, like failed UPI today…"
                    value="<%= @typed %>" aria-describedby="goal-hint goal-message"
-                   data-morph-target="input" data-action="keydown->morph#recallGoal">
+                   role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="goal-suggestions"
+                   data-morph-target="input" data-suggest-target="input"
+                   data-action="input->suggest#typed keydown->suggest#keydown blur->suggest#blurred">
             <kbd class="command-hint" id="goal-hint" title="Press Ctrl+K (Cmd+K on a Mac) to type a goal, Up for recent goals">Ctrl&nbsp;K</kbd>
             <button type="submit" class="btn btn-primary command-go">Go</button>
             <span class="command-pending" data-morph-target="pending" hidden>Working out what you mean…</span>
+            <%# The suggestion list (see suggest_controller.js). Focus stays in the field. %>
+            <div class="suggest" data-suggest-target="popup" hidden>
+              <p class="suggest-none" data-suggest-target="none" role="status" hidden>Nothing matches that yet. Try one of the suggested goals:</p>
+              <div id="goal-suggestions" role="listbox" aria-label="Suggestions" data-suggest-target="list"></div>
+            </div>
           </form>
           <%# What the engine said: low confidence, an unknown name, or not understood. %>
           <p class="engine-message" id="goal-message" role="status" aria-live="polite"
@@ -53,8 +58,9 @@
         </div>
       <% end %>
 
-      <%# The top bar: the command bar, what was understood (as editable
-          tokens), the layout's own actions, and the data labels. %>
+      <%# The top bar: the page's title and day, the command bar, the
+          layout's own actions as icon buttons, and the data label. Below
+          it, what was understood (as editable tokens) and any notices. %>
       <div class="workspace-bar" data-morph-target="bar">
         <div class="bar-row">
           <button type="button" class="btn menu-button" data-action="morph#openMenu" data-morph-target="menuButton"
@@ -62,11 +68,20 @@
           <%# Phones only: the goal, as a button that opens the rest of the bar. %>
           <button type="button" class="bar-toggle" data-action="morph#toggleBar" data-morph-target="barToggle"
                   aria-expanded="false" aria-controls="goal-details"><span class="sr-only">Goal and its controls: </span><span class="bar-toggle-text" data-morph-target="barToggleText"><%= @goal %></span></button>
-          <div class="command-slot" data-morph-target="barSlot"><%= command if hero_collapsed %></div>
-          <button type="button" class="btn inspector-open" data-action="morph#toggleInspector" aria-haspopup="dialog"
-                  aria-keyshortcuts="Control+I" title="See how this layout was decided (Ctrl+I)">Why this layout</button>
-          <button type="button" class="btn simulate-alert" data-action="morph#simulateAlert"
-                  title="Demonstration only: replays the seeded Kaveri Bank alert. No real alert fires.">Simulate alert</button>
+          <div class="page-title">
+            <h1 class="page-h1" data-morph-target="pageTitle"><%= intent_mode ? "Workspace" : "Dashboard" %><span class="sr-only">, payments operations</span></h1>
+            <p class="page-date demo-day num"><%= @demo_day.strftime("%a %-d %b %Y") %> · data to <%= format("%02d:00", Demo::CUTOFF_HOUR) %> IST</p>
+          </div>
+          <div class="command-slot"><%= command %></div>
+          <span class="bar-spacer"></span>
+          <button type="button" class="icon-btn inspector-open" data-action="morph#toggleInspector" aria-haspopup="dialog"
+                  aria-keyshortcuts="Control+I" aria-label="Why this layout">
+            <%= icon("question") %><span class="icon-tip" aria-hidden="true">Why this layout <kbd>Ctrl I</kbd></span>
+          </button>
+          <button type="button" class="icon-btn simulate-alert" data-action="morph#simulateAlert" aria-label="Simulate alert"
+                  aria-describedby="simulate-alert-tip">
+            <%= icon("bell-ringing") %><span class="icon-tip" id="simulate-alert-tip">Simulate alert: replays the seeded Kaveri Bank alert. No real alert fires.</span>
+          </button>
           <%# One step at a time (phones, and some profiles): previous, progress, next. %>
           <div class="pager" data-morph-target="pager" <%= "hidden" unless intent_mode && @plan.flow == :stepped %>>
             <button type="button" class="btn" data-morph-target="previous" data-action="morph#previousStep"
@@ -108,30 +123,18 @@
         </div>
       </div>
 
-      <%# The hero: the top of the dashboard on a first visit. It says what
-          Morph does, holds the command bar and the suggested goals, and
-          shows the mechanism in miniature. Once a goal has run only the
-          suggested goals remain, as a strip above the grid. %>
-      <section class="hero" data-morph-target="hero" aria-label="State a goal">
-        <div class="hero-copy">
-          <%= render "shared/mark", css: "hero-mark", size: 40 %>
-          <p class="hero-line">State your goal. This dashboard <em>rebuilds itself</em> around it.</p>
-          <p class="hero-sub">Morph moves the widgets that matter into a step-by-step workspace and parks the rest.</p>
-          <div class="command-slot hero-slot" data-morph-target="heroSlot"><%= command unless hero_collapsed %></div>
-        </div>
-        <div class="goal-chips" data-morph-target="goals" <%= "hidden" if intent_mode %>>
-          <span class="bar-label" id="goals-label"><span class="when-hero">Or start with a suggested goal</span><span class="when-bar">Suggested goals</span></span>
-          <ul class="chip-list" aria-labelledby="goals-label">
-            <% @suggestions.each do |text| %>
-              <li><%= link_to text, root_path(goal: text), class: "chip", data: { action: "morph#choose", morph_goal_param: text } %></li>
-            <% end %>
-          </ul>
-        </div>
-        <%= render "hero_scene", scene: @scene %>
+      <%# Suggested goals, as a strip above the grid on the dashboard. %>
+      <section class="try-goals goal-chips" data-morph-target="goals" aria-labelledby="goals-label" <%= "hidden" if intent_mode %>>
+        <h2 class="bar-label" id="goals-label">Try a goal</h2>
+        <ul class="chip-list">
+          <% @suggestions.each do |text| %>
+            <li><%= link_to text, app_path(goal: text), class: "chip", data: { action: "morph#choose", morph_goal_param: text } %></li>
+          <% end %>
+        </ul>
       </section>
 
       <% if @forced_size %>
-        <p class="banner">Previewing every widget at the <strong><%= @forced_size %></strong> size. <%= link_to "Back to the dashboard", root_path %></p>
+        <p class="banner">Previewing every widget at the <strong><%= @forced_size %></strong> size. <%= link_to "Back to the dashboard", app_path %></p>
       <% end %>
 
       <%# The frame is a size container: the grid's column count follows the
@@ -156,22 +159,16 @@
           <% end %>
         <% else %>
           <% @slots.each do |slot| %>
-            <%= render "widgets/frame", widget: slot.widget, placement: slot.placement, parked: nil, intent_mode: false, context_key: context_key %>
+            <%= render "widgets/frame", widget: slot.widget, placement: slot.placement, parked: slot.parked, intent_mode: false, context_key: context_key %>
           <% end %>
         <% end %>
       </div>
 
       </div>
 
-      <%# The dock: parked widgets as chips. Selecting one brings it back. %>
-      <details class="dock" data-morph-target="dock" <%= "hidden" if @plan.parked.empty? %> <%= "open" unless @plan.viewport == :phone %>>
-        <summary><span class="dock-label">Dock</span> <span class="num" data-morph-target="dockCount"><%= @plan.parked.size %></span> parked <span class="note">· select a widget to bring it back</span></summary>
-        <ul class="dock-list" data-morph-target="dockList">
-          <% @slots.select(&:parked).each do |slot| %>
-            <%= render "dock_chip", id: slot.widget.id, title: slot.widget.title, reason: slot.parked.reason %>
-          <% end %>
-        </ul>
-      </details>
+      <%# On small screens the widget library is a drawer along the bottom;
+          the morph controller moves it here from the sidebar. %>
+      <div class="library-phone-slot" data-morph-target="phoneLibrarySlot"></div>
 
       <p class="sr-only" role="status" aria-live="polite" data-morph-target="status"></p>
 
@@ -194,6 +191,9 @@
       <template data-morph-target="headingTemplate"><%= render "step_heading", key: "", title: "", number: "", row: 1 %></template>
       <template data-morph-target="stepTemplate"><%= render "step_button", key: "", title: "", number: "" %></template>
       <template data-morph-target="chipTemplate"><%= render "dock_chip", id: "", title: "", reason: "" %></template>
+      <template data-morph-target="recentTemplate">
+        <li><button type="button" class="side-item recent-goal" data-action="morph#choose"><%= icon("arrow-counter-clockwise", size: 16) %><span class="side-text"></span></button></li>
+      </template>
     </main>
 
     <%# Outside the sidebar on purpose: a dialog inside a closed drawer would be hidden with it. %>

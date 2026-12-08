@@ -5,7 +5,8 @@ module Widgets
             purpose: "Lists the monitoring alerts that fired",
             serves: { investigate: 0.9, monitor: 1.0, resolve: 0.8, report: 0.2, compare: 0.2 },
             entities: %i[banks payment_methods], reads: %i[alerts banks],
-            sizes: { compact: [ 3, 1 ], standard: [ 3, 2 ], expanded: [ 6, 3 ] }, urgency_boost: 0.5
+            area: :alerts, dashboard: [ 4, 3 ],
+            sizes: { compact: [ 3, 1 ], standard: [ 3, 2 ], expanded: [ 6, 3 ] }, default_size: :expanded, urgency_boost: 0.5
 
     def range_label = "To now"
 

@@ -1,5 +1,9 @@
 <% if merchant %>
-  <p class="summary"><strong><%= merchant.name %></strong>: <strong class="num"><%= refunds_today %></strong> refunds <%= context.period %> <span class="note"><%= merchant.category %>, <%= merchant.city %><%= " · most refund requests #{context.period}" if chosen_by == :most_refunds %></span></p>
+  <p class="lead summary">
+    <span class="lead-figure num"><%= count_figure(refunds_today) %></span>
+    <span class="lead-label">refunds <%= context.period %> at <%= merchant.name %></span>
+  </p>
+  <p class="note"><%= merchant.category %>, <%= merchant.city %><%= " · most refund requests #{context.period}" if chosen_by == :most_refunds %></p>
   <dl class="kv w-detail">
     <div><dt>Paid</dt><dd class="num"><%= inr(gmv, compact: true) %></dd></div>
     <div><dt>Success</dt><dd class="num"><%= pct(rate) %></dd></div>
@@ -8,7 +12,7 @@
   </dl>
   <div class="w-detail">
     <% if last_settlement %>
-      <p class="note">Last settlement (<%= last_settlement.business_date.strftime("%-d %b") %>): <strong class="num"><%= inr(last_settlement.net_paise) %></strong> <span class="pill" data-tone="<%= last_settlement.held? ? 'warn' : 'muted' %>"><%= last_settlement.status %></span><% if last_settlement.held? %> <span><%= last_settlement.hold_reason %></span><% end %></p>
+      <p class="note">Last settlement (<%= last_settlement.business_date.strftime("%-d %b") %>): <strong class="num"><%= inr(last_settlement.net_paise) %></strong> <span class="pill" data-tone="<%= { "held" => "held", "settled" => "ok", "scheduled" => "warn" }[last_settlement.status] %>"><%= last_settlement.status.humanize %></span><% if last_settlement.held? %> <span><%= last_settlement.hold_reason %></span><% end %></p>
     <% end %>
     <ul class="mini-list col-opt">
       <% recent_refunds.each do |refund| %>
@@ -17,5 +21,5 @@
     </ul>
   </div>
 <% else %>
-  <p class="summary note">No merchant data</p>
+  <p class="lead summary"><span class="lead-label">No merchant data</span></p>
 <% end %>

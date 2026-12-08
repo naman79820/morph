@@ -1,4 +1,8 @@
-<p class="summary"><strong class="num"><%= count %></strong> open, <strong class="num"><%= inr(amount, compact: true) %></strong><span class="note"> · <%= by_kind["auto_reversal"].to_i %> auto-reversals</span></p>
+<%# "count" is this widget's own local (the number of open refunds). %>
+<p class="lead summary">
+  <span class="lead-figure num"><%= big_figure(count.to_s) %></span>
+  <span class="lead-label">open, <span class="num"><%= inr(amount, compact: true) %></span>; <span class="num"><%= by_kind["auto_reversal"].to_i %></span> auto-reversals</span>
+</p>
 <div class="table-scroll w-detail" tabindex="0" role="group" aria-label="Refund queue table, scrollable">
   <table class="data">
     <thead><tr><th scope="col">Merchant</th><th scope="col" class="num">Amount</th><th scope="col" class="col-opt">Type</th><th scope="col" class="col-wide">Bank</th><th scope="col" class="num">Age</th></tr></thead>
@@ -7,7 +11,7 @@
         <tr>
           <th scope="row"><%= refund.merchant.name %></th>
           <td class="num"><%= inr(refund.amount_paise) %></td>
-          <td class="col-opt"><%= refund.auto_reversal? ? "Auto-reversal" : "Customer" %> <span class="pill" data-tone="<%= { "pending" => "warn", "processing" => "warn", "failed" => "danger", "completed" => "ok" }[refund.status] %>"><%= refund.status %></span></td>
+          <td class="col-opt"><%= refund.auto_reversal? ? "Auto-reversal" : "Customer" %> <span class="pill" data-tone="<%= { "pending" => "warn", "processing" => "warn", "failed" => "danger", "completed" => "ok" }[refund.status] %>"><%= refund.status.humanize %></span></td>
           <td class="col-wide"><%= refund.payment.bank.short_name %></td>
           <td class="num"><%= age(now - refund.requested_at) %></td>
         </tr>

@@ -6,6 +6,7 @@ module Widgets
             purpose: "Shows one merchant's payments, refunds and last payout",
             serves: { resolve: 0.9, report: 0.6, investigate: 0.4, compare: 0.5, monitor: 0.3 },
             entities: %i[merchants], reads: %i[merchants transactions refunds settlements],
+            area: :merchants, dashboard: [ 6, 3 ],
             sizes: { compact: [ 3, 1 ], standard: [ 4, 2 ], expanded: [ 8, 3 ] }
 
     private
