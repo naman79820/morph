@@ -42,6 +42,30 @@ module HomeHelper
     tag.span(safe_join(digits), class: "odo", aria: { hidden: true }) + tag.span(text, class: "sr-only")
   end
 
+  # A miniature card's line (MiniPreview#series, 0..1): an SVG that stretches
+  # to the card, with a light fill under it. A gap in the data breaks the line.
+  def mini_line(series)
+    step = 100.0 / (series.size - 1)
+    runs = series.each_with_index.chunk_while { |(a, _), (b, _)| a && b }.select { |run| run.first.first }
+    paths = runs.map do |run|
+      points = run.map { |value, i| "#{(i * step).round(2)},#{(38 - value * 34).round(2)}" }
+      [ "M#{points.join(' L')}", "M#{points.first.split(',').first},40 L#{points.join(' L')} L#{points.last.split(',').first},40 Z" ]
+    end
+    tag.svg(class: "cell-line", viewBox: "0 0 100 40", preserveAspectRatio: "none") do
+      safe_join(paths.map { |line, area| tag.path(d: area, class: "cell-line-area") + tag.path(d: line, class: "cell-line-stroke") })
+    end
+  end
+
+  # A heatmap row as one gradient of hard stops, a shade per hour, so a
+  # bank's 18 hours are one element.
+  def heat_style(shades)
+    width = 100.0 / shades.size
+    stops = shades.each_with_index.map do |shade, i|
+      "color-mix(in srgb, var(--danger) #{(8 + shade * 80).round}%, var(--surface)) #{(i * width).round(2)}% #{((i + 1) * width).round(2)}%"
+    end
+    "background: linear-gradient(90deg, #{stops.join(', ')})"
+  end
+
   # One custom property per number per layout, for a miniature's card:
   # --x0: …; --y0: …; … --o3: ….
   def frame_style(frames, names)

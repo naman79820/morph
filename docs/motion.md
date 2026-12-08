@@ -62,12 +62,19 @@ motion is not wanted (see "Still version" below).
   2. the rules tier's tokens for that goal (`GoalReading`, the same reading
      the suggestion list shows) rise in under the bar, 70 ms apart, into a
      row whose height is reserved for the longest set;
-  3. the miniature moves into the layout the planner gives that goal: each
+  3. the miniature (each card showing its widget's real title and a small
+     excerpt of what it shows today, `MiniPreview`: the figure, the line,
+     the first rows; parked cards keep only their title) moves into the
+     layout the planner gives that goal: each
      card carries its place in every layout as custom properties, the
      stage's `data-frame` picks one, and the change is a CSS transition
      (720 ms, strong ease-in-out), each card waiting 28 ms per row further
-     down it lands, so it settles in reading order. A one-step-at-a-time
-     layout shows only its first step, as the real page first does;
+     down it lands, so it settles in reading order. A card is stretched
+     unevenly between layouts, so its content is laid out at the card's
+     real size and counter-scaled on the same transition: text is never
+     squashed at rest, and nothing but transform moves. A
+     one-step-at-a-time layout shows only its first step, as the real page
+     first does;
   4. it holds 2.8 s, the goal and tokens fade, and the next goal is typed;
      after the last, back to the dashboard.
   It holds still while the pointer is over the field or the scene, while
@@ -268,8 +275,8 @@ and count.
 |---|---|---|---|---|
 | Normal speed | Hero demonstration | 60 fps | 17 ms | 0 |
 | Normal speed | Scrolling the page | 60 fps (59.7) | 33 ms | 0 |
-| CPU throttled 4x | Hero demonstration | 60 fps | 17 ms | 0 |
-| CPU throttled 4x | Scrolling the page | 59 fps (59.3) | 33 ms | 1 |
+| CPU throttled 4x | Hero demonstration | 60 fps (59.9) | 33 ms | 0 |
+| CPU throttled 4x | Scrolling the page | 59 fps (58.6) | 33 ms | 2 |
 
 Both run at the display's rate, above the dashboard's morph: the cards move
 by CSS transitions of transform and opacity, which the compositor runs, and

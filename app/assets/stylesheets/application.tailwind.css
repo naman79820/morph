@@ -1456,20 +1456,69 @@ html { -webkit-tap-highlight-color: transparent; }
   background: var(--surface);
   box-shadow: var(--shadow-rest);
 }
-/* A hint of what each card holds: a figure, a chart, rows, bars or a heatmap. */
-.scene-cell::after { content: ""; position: absolute; inset: 22% 14% 20%; opacity: 0.9; }
-.scene-cell[data-kind="figure"]::after { background: linear-gradient(var(--ink-2) 0 0) 0 0 / 44% 38% no-repeat, linear-gradient(var(--faint) 0 0) 0 100% / 72% 20% no-repeat; }
-.scene-cell[data-kind="chart"]::after {
+/* Each card's real title and an excerpt of what its widget shows today
+   (MiniPreview): the figure, the line, the first rows. The card is stretched
+   unevenly between layouts (scale(sx, sy)), so its content is laid out at
+   the card's real size and counter-scaled: text is never squashed at rest,
+   and travels with its card on the same transition (transform only).
+   Parked in the dock, a card shows only its title. */
+.cell-body {
+  --shown: clamp(0, (var(--sy) * var(--h) - 0.6) * 4, 1);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3em;
+  width: calc(100% * var(--sx));
+  height: calc(100% * var(--sy));
+  padding: calc(1px + 0.4em) calc(3px + 0.75em);
+  overflow: hidden;
+  font-size: clamp(7px, calc(var(--u) * 0.17), 11px);
+  line-height: 1.25;
+  color: var(--muted);
+  transform: scale(calc(1 / var(--sx)), calc(1 / var(--sy)));
+  transform-origin: 0 0;
+  transition: transform 720ms var(--ease-in-out);
+  transition-delay: inherit;
+}
+.cell-body > :not(.cell-title) { opacity: var(--shown); transition: opacity 200ms var(--ease-out); }
+.cell-title { flex: none; overflow: hidden; scale: calc(0.85 + 0.15 * var(--shown)); transform-origin: 0 0; transition: scale 200ms var(--ease-out); font-weight: 600; line-height: 1.15; color: var(--ink-2); white-space: nowrap; text-overflow: ellipsis; }
+.cell-figure { flex: none; overflow: hidden; font-size: min(1.9em, calc(var(--u) * 0.36)); font-weight: 650; line-height: 1.1; letter-spacing: -0.02em; color: var(--ink); white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.cell-rows { display: flex; flex-direction: column; gap: 0.35em; min-height: 0; }
+.cell-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 0.75em; padding-bottom: 0.3em; border-bottom: 1px solid var(--line); }
+.cell-row:has(.cell-bar) { padding-bottom: 0; border-bottom: 0; }
+.cell-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cell-value { font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.cell-bar { grid-column: 1 / -1; width: calc(var(--f) * 100%); height: 0.4em; margin-top: 0.2em; border-radius: 2px; background: var(--series-a); }
+.cell-line { display: block; flex: 1; width: 100%; min-height: 0; margin-top: auto; overflow: visible; }
+.cell-line-stroke { fill: none; stroke: var(--series-a); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.cell-line-area { fill: color-mix(in srgb, var(--series-a) 14%, transparent); }
+.cell-heat { display: grid; flex: 1; grid-auto-rows: minmax(0, 1fr); gap: 2px; min-height: 0; }
+.cell-heat > span { border-radius: 2px; }
+/* The slider: the cards follow it directly, so their content keeps the
+   larger of its two sizes (no layout while dragging) and is clipped to the card. */
+.scene-stage[data-scrub] .cell-body {
+  width: calc(100% * max(var(--sx0), var(--sx1)));
+  height: calc(100% * max(var(--sy0), var(--sy1)));
+  transition: none;
+}
+
+/* A miniature too small to read (How it works) keeps a hint of what each
+   card holds: a figure, a chart, rows, bars or a heatmap. */
+.fig-grid .scene-cell::after { content: ""; position: absolute; inset: 22% 14% 20%; opacity: 0.9; }
+.fig-grid .scene-cell[data-kind="figure"]::after { background: linear-gradient(var(--ink-2) 0 0) 0 0 / 44% 38% no-repeat, linear-gradient(var(--faint) 0 0) 0 100% / 72% 20% no-repeat; }
+.fig-grid .scene-cell[data-kind="chart"]::after {
   background: repeating-linear-gradient(90deg, var(--series-a) 0 5px, transparent 5px 8px);
   clip-path: polygon(0 62%, 14% 50%, 28% 58%, 44% 30%, 58% 42%, 74% 12%, 88% 34%, 100% 20%, 100% 100%, 0 100%);
 }
-.scene-cell[data-kind="table"]::after, .scene-cell[data-kind="list"]::after { background: repeating-linear-gradient(var(--faint) 0 3px, transparent 3px 9px); }
-.scene-cell[data-kind="list"]::after { right: 34%; }
-.scene-cell[data-kind="bars"]::after {
+.fig-grid .scene-cell:is([data-kind="table"], [data-kind="list"])::after { background: repeating-linear-gradient(var(--faint) 0 3px, transparent 3px 9px); }
+.fig-grid .scene-cell[data-kind="list"]::after { right: 34%; }
+.fig-grid .scene-cell[data-kind="bars"]::after {
   background: linear-gradient(var(--series-a) 0 0) 0 0 / 88% 20% no-repeat, linear-gradient(var(--series-a) 0 0) 0 50% / 58% 20% no-repeat,
               linear-gradient(var(--faint) 0 0) 0 100% / 36% 20% no-repeat;
 }
-.scene-cell[data-kind="heat"]::after {
+.fig-grid .scene-cell[data-kind="heat"]::after {
   background: linear-gradient(90deg, var(--surface) 2px, transparent 2px) 0 0 / 12.5% 100%, linear-gradient(var(--surface) 2px, transparent 2px) 0 0 / 100% 34%,
               linear-gradient(105deg, color-mix(in srgb, var(--danger) 16%, var(--surface)), color-mix(in srgb, var(--danger) 72%, var(--surface)) 62%, color-mix(in srgb, var(--danger) 26%, var(--surface)));
 }
@@ -1646,6 +1695,7 @@ table.data tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 55
 :root:is([data-motion="none"], [data-profile="reduced_motion"], [data-profile="simplified"]) {
   & :is(.hero-copy > *, .hero .goal-chips, .hero-mark .mark-cell, .word, .side-item, .btn, .chip) { animation: none; transition: none; }
   & :is(.scene-cell, .scene-heading) { transition: opacity 160ms ease-out; }
+  & :is(.cell-body, .cell-body > *) { transition: none; }
   & .hero-stage > * { --x: var(--x1); --y: var(--y1); --sx: var(--sx1); --sy: var(--sy1); --o: var(--o1); }
   & .hero-scene .scene-name { opacity: 0; transition: none; }
   & .hero-scene .scene-name[data-k="1"] { opacity: 1; }
@@ -1662,6 +1712,7 @@ table.data tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 55
   .control[data-state] .control-run svg, .control[data-state] .control-done { animation: none; }
   .hero-copy > .hero-slot, .hero .goal-chips, .hero-mark .mark-cell, :is(.hero-line, .hero-sub) .word { animation: none; }
   :is(.scene-cell, .scene-heading) { transition: opacity 160ms ease-out; }
+  :is(.cell-body, .cell-body > *) { transition: none; }
   .hero-stage > * { --x: var(--x1); --y: var(--y1); --sx: var(--sx1); --sy: var(--sy1); --o: var(--o1); }
   .hero-scene .scene-name { opacity: 0; transition: none; }
   .hero-scene .scene-name[data-k="1"] { opacity: 1; }
@@ -2475,6 +2526,9 @@ table.data td.num { font-family: var(--font-sans); font-size: 0.8125rem; }
   .home-label { display: none; }
   .home-hero .command-input { padding: 0 0.75rem; font-size: 0.9375rem; }
   .ghost { left: calc(0.75rem + 1px); font-size: 0.9375rem; right: 4.5rem; }
+  /* The slider takes the whole row; its two ends sit side by side under it. */
+  .mini-controls:has(.mini-range) .mini-range { order: -1; flex-basis: 100%; }
+  .mini-controls:has(.mini-range) .mini-end:last-child { margin-left: auto; }
   .home-steps { grid-template-columns: minmax(0, 1fr); }
   .home-section { padding: 2.5rem 0; }
   .home-number { font-size: 1.625rem; }

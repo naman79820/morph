@@ -178,7 +178,8 @@ flowchart LR
 - **Home page and hero scene** (`/`, `app/dashboard/hero_scene.rb`). The
   miniature on the home page is not drawn by hand: it is the planner's
   output for the dashboard and four sample goals, scaled down and moved by
-  the stylesheet: the hero types each goal, shows the rules tier's tokens
+  the stylesheet, and each card shows its widget's real title and a small
+  excerpt of today's data (`app/dashboard/mini_preview.rb`): the hero types each goal, shows the rules tier's tokens
   for it (`app/intent/goal_reading.rb`) and moves into its layout; below it,
   the visitor can scrub from the dashboard to the workspace and re-plan the
   workspace for each accessibility profile (`docs/motion.md`). Choosing a goal there opens the dashboard at `/app`

@@ -7,6 +7,9 @@ RSpec.describe "The home page", type: :system do
   include_context "with demo data"
 
   let(:flagship) { "Investigate today's failed transactions" }
+  # What anything on the page may animate: translate and scale are the
+  # individual transform properties, so transforms too.
+  let(:composited) { %w[transform translate scale opacity] }
 
   before do
     resize_window(1440, 900)
@@ -96,6 +99,7 @@ RSpec.describe "The home page", type: :system do
     end
   end
 
+
   # The properties every running animation and transition on the page animates.
   def animated_properties
     page.evaluate_script(<<~JS)
@@ -115,7 +119,7 @@ RSpec.describe "The home page", type: :system do
       expect(page).to have_css(".hero-stage[data-frame='1']", wait: 5)
       expect(page).to have_css(".scene-name[data-k='1']", text: flagship, visible: :visible)
       expect(find_by_id("goal-input").value).to eq("") # a picture over the field, never its value
-      expect(animated_properties - %w[transform opacity translate]).to be_empty
+      expect(animated_properties - composited).to be_empty
     end
 
     it "holds still with the pause button, on hover, off screen, and stops for good once the visitor types" do
@@ -179,7 +183,7 @@ RSpec.describe "The home page", type: :system do
       expect(page).to have_css("#how-it-works .home-steps > li[data-shown]", count: 4)
       page.execute_script("document.getElementById('what-is-real').scrollIntoView()")
       expect(page).to have_css(".home-numbers[data-shown]")
-      expect(animated_properties - %w[transform opacity translate]).to be_empty
+      expect(animated_properties - composited).to be_empty
     end
   end
 

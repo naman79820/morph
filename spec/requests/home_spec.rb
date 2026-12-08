@@ -29,6 +29,17 @@ RSpec.describe "Home page", type: :request do
     expect(page.css(".score-row").map { |row| [ row.at_css(".score-name").text, row.at_css(".score-value").text ] }).to all(satisfy { |title, score| scores[title] == score })
   end
 
+  it "fills each miniature card with its widget's real title and what the widget really shows today" do
+    get root_path
+    cards = Nokogiri::HTML(response.body).css(".hero-stage .scene-cell").to_h { |cell| [ cell["data-widget-id"], cell ] }
+    expect(cards.transform_values { |cell| cell.at_css(".cell-title").text }).to eq(Widgets.registry.declarations.to_h { |d| [ d.id, d.title ] })
+    context = DashboardContext.new
+    failed = Widgets::KpiFailed.new(context).locals[:failed]
+    reasons = Widgets::FailureReasons.new(context).locals[:rows].first(2).pluck(:label)
+    expect(cards["kpi_failed"].at_css(".cell-figure").text).to eq(Object.new.extend(FormatHelper).count(failed))
+    expect(cards["failure_reasons"].css(".cell-label").map(&:text).first(2)).to eq(reasons)
+  end
+
   it "counts its numbers instead of typing them in, and never links to a bare #" do
     get root_path
     page = Nokogiri::HTML(response.body)

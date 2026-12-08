@@ -1,13 +1,13 @@
 {
   "desktop": {
     "hero_loop": {
-      "frames": 600,
-      "seconds": 10.0,
+      "frames": 599,
+      "seconds": 9.98,
       "average_fps": 60.0,
       "worst_frame_ms": 16.8,
       "frames_over_33ms": 0,
       "layouts": 10,
-      "style_recalcs": 313,
+      "style_recalcs": 314,
       "all_runs_fps": [
         60.0,
         60.0,
@@ -32,30 +32,30 @@
   "desktop, CPU throttled 4x": {
     "hero_loop": {
       "frames": 599,
-      "seconds": 9.98,
-      "average_fps": 60.0,
-      "worst_frame_ms": 16.8,
+      "seconds": 10.0,
+      "average_fps": 59.9,
+      "worst_frame_ms": 33.4,
       "frames_over_33ms": 0,
       "layouts": 10,
-      "style_recalcs": 314,
+      "style_recalcs": 315,
       "all_runs_fps": [
-        60.0,
-        60.0,
-        60.0
+        59.9,
+        59.9,
+        59.8
       ]
     },
     "scrolling": {
-      "frames": 169,
-      "seconds": 2.85,
-      "average_fps": 59.3,
+      "frames": 168,
+      "seconds": 2.87,
+      "average_fps": 58.6,
       "worst_frame_ms": 33.4,
-      "frames_over_33ms": 1,
+      "frames_over_33ms": 2,
       "layouts": 21,
-      "style_recalcs": 169,
+      "style_recalcs": 167,
       "all_runs_fps": [
-        59.3,
-        59.3,
-        59.3
+        58.9,
+        58.6,
+        58.6
       ]
     }
   }

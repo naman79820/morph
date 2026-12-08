@@ -29,6 +29,9 @@ class HomeController < ApplicationController
     @scene = HeroScene.cached(:hero)
     @before_after = HeroScene.cached(:before_after)
     @profiles = HeroScene.cached(:profiles)
+    # Each miniature card's real title and a small excerpt of what its
+    # widget shows on the dashboard today.
+    @previews = MiniPreview.all
     # What the rules tier really reads in each goal the hero types, and in
     # the urgent one "How it works" takes apart.
     @hero_tokens = HeroScene::GOALS.map { |name| GoalReading.tokens(GoalReading.read(HeroScene.goal_text(name), catalog: catalog)) }

@@ -84,7 +84,7 @@
         </ul>
       </div>
       <div class="hero-scene" data-scene-target="scene" data-action="mouseenter->scene#hover mouseleave->scene#unhover">
-        <%= render "home/mini", scene: @scene, css: "hero-stage", stage_data: { scene_target: "stage" } %>
+        <%= render "home/mini", scene: @scene, previews: @previews, css: "hero-stage", stage_data: { scene_target: "stage" } %>
         <p class="scene-caption" aria-hidden="true">
           <span class="scene-caption-label">Planned for</span>
           <span class="scene-names"><% @scene.captions.each_with_index do |caption, k| %><span class="scene-name" data-k="<%= k %>"><%= caption %></span><% end %></span>
@@ -136,7 +136,7 @@
         </li>
         <li data-reveal data-action="pointerenter->home#tiltStart pointermove->home#tilt pointerleave->home#tiltEnd">
           <div class="step-fig fig-grid" aria-hidden="true">
-            <%= render "home/mini", scene: @before_after %>
+            <%= render "home/mini", scene: @before_after, plain: true %>
           </div>
           <h3>The same widgets move, and learn</h3>
           <p>The widgets travel into the new layout. Pinning or dismissing one changes what the same kind of goal gives you next time, and “Why this layout” shows every score.</p>
@@ -148,7 +148,7 @@
       <h2 class="home-h2" id="before-title" data-reveal>Before and after</h2>
       <p class="home-lede" data-reveal>The same 20 widgets: the dashboard as it opens, and the workspace the planner builds for “<%= HeroScene.goal_text(HeroScene::FLAGSHIP) %>”. Drag the slider, or choose either end.</p>
       <div class="mini" data-reveal data-controller="mini" data-mini-moves-value="<%= @before_after.moves.to_json %>">
-        <%= render "home/mini", scene: @before_after, stage_data: { mini_target: "stage" } %>
+        <%= render "home/mini", scene: @before_after, previews: @previews, stage_data: { mini_target: "stage" } %>
         <div class="mini-controls">
           <button type="button" class="btn mini-end" aria-pressed="true" data-mini-target="button" data-mini-frame-param="0" data-action="mini#show">The dashboard</button>
           <input type="range" class="mini-range" min="0" max="100" step="1" value="0" aria-label="From the dashboard to the workspace"
@@ -167,7 +167,7 @@
             <button type="button" class="btn" aria-pressed="<%= k.zero? %>" data-mini-target="button" data-mini-frame-param="<%= k %>" data-action="mini#show"><%= caption %></button>
           <% end %>
         </div>
-        <%= render "home/mini", scene: @profiles, stage_data: { mini_target: "stage" } %>
+        <%= render "home/mini", scene: @profiles, previews: @previews, stage_data: { mini_target: "stage" } %>
         <%# Every note sits in the same cell, unseen, so the box is as tall as the longest from the start: changing profile moves nothing below. %>
         <div class="mini-notes">
           <p class="mini-note" role="status" data-mini-target="note"><%= @profile_notes.first %></p>
