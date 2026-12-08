@@ -60,8 +60,11 @@ motion is not wanted (see "Still version" below).
      (`HomeHelper#typed_chars`, 30 to 75 ms apart). On a phone a goal wider
      than the field slides left as it is typed, as a real field scrolls;
   2. the rules tier's tokens for that goal (`GoalReading`, the same reading
-     the suggestion list shows) rise in under the bar, 70 ms apart, into a
-     row whose height is reserved for the longest set;
+     the suggestion list shows) rise in under the bar (340 ms each on the
+     strong ease-out, 70 ms apart), into a row whose height is reserved for
+     the longest set. Every token keeps one height whatever the set: a
+     goal with two tokens must not stretch them to fill the room kept for
+     a goal with five, which is what made the row jump from goal to goal;
   3. the miniature (each card showing its widget's real title and a small
      excerpt of what it shows today, `MiniPreview`: the figure, the line,
      the first rows; parked cards keep only their title) moves into the
@@ -149,6 +152,40 @@ and opacity, and none in the profiles without motion or under
 - **a library entry's reason** grows a little out of its entry as it opens,
   and lingers 160 ms as it closes instead of vanishing.
 
+A third pass (8 December) went through the whole site for anything that
+still appeared or vanished with no bridge, and kept only what is seen now
+and then:
+
+- **a panel** ("About", "Time a task") settles in from 8 px below with its
+  backdrop (opacity 180 ms, transform 220 ms, strong ease-out) and closes at
+  once: leaving is never waited for;
+- **"Why this layout" as a drawer** (windows too narrow to dock it) slides in
+  from the edge it lives on (260 ms, the drawer curve), as the docked panel
+  already did;
+- **the widget library's groups and the accessibility menu** unfold in the
+  open sidebar (height, 200 ms), so what is below moves with them instead of
+  jumping. This is the one place a box's size is animated, because the
+  size is the change; browsers that cannot animate a `details` element's
+  content open it at once. From the rail the menu is a flyout and grows out
+  of its button (180 ms);
+- on the home page, **the pause button's two icons** give way to each other
+  (140 ms), **the note under the profile miniature** settles in when the
+  profile changes (220 ms), **the suggested goals** lift 1 px under a mouse,
+  and the header's links take their hover colour over 140 ms.
+
+These are declared only when the system has not asked for reduced motion,
+and the reduced-motion and simplified profiles switch them off. A spec
+opens a panel, the accessibility menu and a library group with every
+animation slowed to a tenth, and fails if anything is caught moving in
+either profile or under the system preference.
+
+Looked at and left alone, on purpose: the command bar and its suggestion
+list (used from the keyboard many times a day: they stay instant), the
+theme switch (every colour changes in one frame, so nothing fades out of
+step), charts and tables (data being read does not move for style), and the
+pin button (pinning re-plans the layout, and the widget's own flight is the
+feedback).
+
 ## Simulated controls
 
 The Resolution actions widget offers the controls the plan chose for the
@@ -175,6 +212,8 @@ fades (`spec/system/controls_spec.rb`).
 - **Transform and opacity only.** The browser's default snapshot animation
   (which animates width and height) is switched off; a spec reads the
   keyframes of every choreographed animation and fails on any other property.
+  The one exception is the two folding boxes in the sidebar (see "Small
+  motions"), which animate their height because the height is the change.
 - **Nothing travels blank.** A widget that was already on screen keeps its
   charts and figures as they were for the whole flight.
 - **Figures count only when their value changed**: when a widget's data has

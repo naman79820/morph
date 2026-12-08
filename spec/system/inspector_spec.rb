@@ -130,6 +130,9 @@ RSpec.describe "The inspector: Why this layout", type: :system do
       wait_for_goal(goal)
       find(".bar-toggle").click # open the compact bar to reach the button
       click_button "Why this layout"
+      # The drawer slides in from the right edge: it is measured at rest.
+      find("dialog.inspector[open]")
+      Timeout.timeout(5) { sleep 0.05 while page.evaluate_script("document.querySelector('dialog.inspector').getAnimations().some((a) => a.playState === 'running')") }
     end
 
     it "is a full-screen modal drawer that fits without sideways scrolling" do

@@ -284,4 +284,55 @@ RSpec.describe "The morph choreography", type: :system do
       expect(page).to have_css("html[data-flight]")
     end
   end
+
+  # The small motions outside the morph: a panel settling in, the
+  # accessibility menu and a widget library group unfolding in the sidebar.
+  describe "the small motions around the page" do
+    # What is in motion just after something opens: the animations and
+    # transitions running on it, and (for a folding box, whose own transition
+    # the browser does not list) whether its height is still changing. Read
+    # twice, 150 ms apart: a menu's entrance starts a frame after it opens.
+    def in_motion(fold = nil)
+      page.evaluate_async_script(<<~JS, fold)
+        const [fold, done] = arguments
+        const running = () => document.getAnimations()
+          .filter((a) => a.playState === "running" && a.effect?.target?.matches("dialog, .profile-menu, .profile-options, .library-group"))
+          .map((a) => a.animationName || a.transitionProperty)
+        const box = fold && document.querySelector(fold)
+        const before = box?.offsetHeight
+        const first = running()
+        setTimeout(() => done([...first, ...running(), ...(box && box.offsetHeight !== before ? ["height"] : [])]), 150)
+      JS
+    end
+
+    # Opens a panel, the accessibility menu and folds a library group, slowed
+    # down so that anything that moves is caught moving.
+    def small_motions
+      slow_motion(0.1)
+      first(".sidebar button", text: "About").click
+      moved = in_motion
+      page.execute_script("document.querySelector('dialog.panel[open]').close()")
+      find(".profile-summary").click
+      moved += in_motion(".profile-menu")
+      find(".profile-summary").click
+      first(".library-group > summary").click
+      (moved + in_motion(".library-group")).uniq
+    end
+
+    it "settles a panel in and unfolds the sidebar's menus" do
+      expect(small_motions).to include("opacity", "transform", "menu-in", "height")
+    end
+
+    [ "Reduced motion", "Simplified" ].each do |profile|
+      it "moves none of them with the #{profile} profile" do
+        choose_profile(profile)
+        expect(small_motions).to be_empty
+      end
+    end
+
+    it "moves none of them when the system asks for reduced motion" do
+      page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: [ { name: "prefers-reduced-motion", value: "reduce" } ])
+      expect(small_motions).to be_empty
+    end
+  end
 end

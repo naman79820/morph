@@ -1650,17 +1650,32 @@ html { -webkit-tap-highlight-color: transparent; }
 .hero:not([data-user]):has(.ghost-line[data-on]) .command-input::placeholder { color: transparent; }
 /* What the rules tier reads in it, under the bar: stacked in one grid cell,
    so the row is as tall as its tallest set from the start and showing a set
-   moves nothing. */
-.hero-reading { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0.625rem 0 0; font-size: 0.75rem; color: var(--muted); opacity: 0; transition: opacity 200ms var(--ease-out); }
+   moves nothing. Every token keeps its own height whatever the cell's (a
+   short set must not stretch to fill the room kept for a long one), and the
+   label sits level with the first row of tokens. */
+.hero-reading { --token-h: 1.75rem; display: flex; align-items: flex-start; gap: 0.75rem; margin: 0.75rem 0 0; font-size: 0.8125rem; color: var(--muted); opacity: 0; transition: opacity 240ms var(--ease-out); }
 .hero:has(.token-set[data-on]) .hero-reading { opacity: 1; }
-.reading-label { flex: none; line-height: 1.375rem; }
+.reading-label { flex: none; line-height: var(--token-h); }
 .token-sets { display: grid; min-width: 0; flex: 1; }
-.token-set { grid-area: 1 / 1; display: flex; flex-wrap: wrap; gap: 0.375rem; visibility: hidden; }
+.token-set { grid-area: 1 / 1; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 0.5rem; visibility: hidden; }
 .token-set[data-on] { visibility: visible; }
-.token-set[data-on] .suggest-token { animation: token-in 260ms var(--ease-out) both; animation-delay: calc(var(--j) * 70ms); }
-@keyframes token-in { from { opacity: 0; transform: translateY(4px) scale(0.96); } }
-/* Between goals the old one fades; once the visitor uses the field, both go at once. */
-.hero[data-leaving] :is(.ghost, .hero-reading) { opacity: 0; transition: opacity 200ms ease-out; }
+.hero-reading .suggest-token { padding: 0 0.6875rem; border-radius: 0.5rem; font-size: 0.8125rem; box-shadow: var(--shadow-rest); }
+.hero-reading .suggest-token-label { font-size: 0.6875rem; }
+/* The tokens rise in one after another (70 ms apart: TOKEN_MS in
+   scene_controller.js waits for them), each settling on the strong
+   ease-out. Transform and opacity only. */
+.token-set[data-on] .suggest-token { animation: token-in 340ms var(--ease-out) both; animation-delay: calc(var(--j) * 70ms); }
+@keyframes token-in { from { opacity: 0; transform: translateY(6px) scale(0.97); } }
+/* Between goals the old one fades, faster than it came; once the visitor uses the field, both go at once. */
+.hero[data-leaving] :is(.ghost, .hero-reading) { opacity: 0; transition: opacity 180ms ease-out; }
+@media (max-width: 640px) {
+  /* On a phone the label takes its own line, so three tokens fit a row. */
+  .hero-reading { --token-h: 1.625rem; flex-direction: column; gap: 0.25rem; }
+  .reading-label { line-height: 1.4; }
+  .hero-reading .suggest-token { padding: 0 0.5rem; font-size: 0.75rem; }
+  .hero-reading .suggest-token-label { font-size: 0.625rem; }
+  .token-set { gap: 0.375rem; }
+}
 .hero[data-user] :is(.ghost, .hero-reading) { visibility: hidden; }
 /* Held still (pointer, focus, the pause button, off screen, a hidden tab):
    the typing and the tokens stop where they are. */
@@ -1829,8 +1844,27 @@ table.data tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 55
 .suggest-text mark { background: none; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 .suggest-note { @apply flex-none; font-size: 0.6875rem; color: var(--muted); white-space: nowrap; }
 .suggest-tokens { @apply flex min-w-0 flex-wrap items-center gap-1.5; }
-.suggest-token { @apply inline-flex items-center gap-1 px-1.5; border: 1px solid var(--line); border-radius: 4px; font-size: 0.71875rem; line-height: 1.6; background: var(--surface); }
-.suggest-token-label { @apply font-semibold uppercase; font-size: 0.625rem; letter-spacing: 0.04em; color: var(--muted); }
+/* A token: one thing the rules tier read in a goal, as a quiet label and
+   its value. One look wherever it is shown (under the home page's field, in
+   "How it works", in this list); --token-h sets its height, and a value too
+   long for its row wraps inside it rather than being cut. */
+.suggest-token {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  min-height: var(--token-h, 1.5rem);
+  padding: 0.0625rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--ink);
+  background: var(--surface);
+}
+.suggest-token-label { flex: none; font-size: 0.625rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 
 /* ==========================================================================
    The Geist redesign: shell, header, sidebar, widget library, cards,
@@ -1957,11 +1991,11 @@ body { font-size: 0.875rem; line-height: 1.45; }
 .try-goals .bar-label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .try-goals .chip-list { gap: 0.375rem 0.5rem; text-wrap: balance; }
 .try-goals .chip {
-  height: 1.625rem;
-  padding: 0 0.625rem;
+  height: 1.75rem;
+  padding: 0 0.75rem;
   border-color: var(--line);
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   background: transparent;
   color: var(--ink-2);
@@ -2508,12 +2542,26 @@ table.data td.num { font-family: var(--font-sans); font-size: 0.8125rem; }
 .home-nav-end { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; }
 .home-cta { min-height: 2.5rem; padding: 0 1rem; }
 .home-hero { padding: 3.5rem 0 4rem; }
+/* The miniature is the page's picture of the product: it stands a little
+   off the page, on a soft shadow in the accent. */
+.hero-scene .scene-stage { box-shadow: 0 28px 64px -32px color-mix(in srgb, var(--accent) 45%, transparent), var(--shadow-rest); }
 .home-hero .goal-chips .bar-label { margin: 0; }
+/* The suggested goals are the page's second way in, so they are a size up
+   from the dashboard's strip, with a little lift under the pointer. */
+.home-hero .chip-list { gap: 0.5rem 0.625rem; }
+.home-hero .chip { height: auto; min-height: max(2.125rem, var(--target)); padding: 0.25rem 1rem; border-radius: 1.0625rem; font-size: 0.8125rem; line-height: 1.3; box-shadow: var(--shadow-rest); }
+@media (hover: hover) and (pointer: fine) {
+  .home-hero .chip:hover { transform: translateY(-1px); }
+  .home-hero .chip:active { transform: scale(0.97); }
+}
+/* On a phone the longest goal still fits one line; if larger text wraps it,
+   the chip grows instead of squeezing two lines into one. */
+@media (max-width: 640px) { .home-hero .chip { padding-inline: 0.875rem; font-size: 0.75rem; } }
 .home-section { padding: 3.5rem 0; border-top: 1px solid var(--line); }
 .home-h2 { margin: 0 0 1.5rem; font-size: 1.5rem; font-weight: 650; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
 .home-lede { max-width: 62ch; margin: -0.75rem 0 1.5rem; color: var(--muted); line-height: 1.55; text-wrap: pretty; }
 .home-steps, .home-facts { display: grid; gap: 1.5rem; margin: 0; padding: 0; list-style: none; counter-reset: step; }
-.home-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 62rem; }
+.home-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .home-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .home-steps > li, .home-facts > li {
   padding: var(--card-pad, 1.5rem);
@@ -2605,7 +2653,7 @@ table.data td.num { font-family: var(--font-sans); font-size: 0.8125rem; }
 /* 2. The goal turns into tokens. */
 .fig-tokens { display: flex; flex-direction: column; justify-content: center; gap: 0.5rem; padding: 0.625rem 0.75rem; }
 .fig-goal { font-size: 0.75rem; line-height: 1.35; color: var(--ink-2); }
-.fig-token-list { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.fig-token-list { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 [data-shown] .fig-token-list .suggest-token { animation: token-in 280ms var(--ease-out) both; animation-delay: calc(var(--j) * 80ms + 450ms); }
 /* 3. Every widget is scored (the bars fill, in registry order), then ranked (the rows sort). */
 .fig-scores { padding: 0.5rem 0.75rem; }
@@ -2636,6 +2684,15 @@ table.data td.num { font-family: var(--font-sans); font-size: 0.8125rem; }
 
 /* ---- The miniatures the visitor drives ---------------------------------------- */
 .mini { display: grid; gap: 1rem; max-width: 56rem; }
+/* On a wide window the two interactive miniatures sit beside their words
+   (what it is on the left, the thing to try on the right) instead of
+   leaving the right third of the page empty. */
+@media (min-width: 1100px) {
+  :is(#before-and-after, #accessibility) { display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 3.5rem; align-items: start; }
+  :is(#before-and-after, #accessibility) > :is(.home-h2, .home-lede) { grid-column: 1; }
+  :is(#before-and-after, #accessibility) > .home-lede { margin-bottom: 0; }
+  :is(#before-and-after, #accessibility) > .mini { grid-column: 2; grid-row: 1 / span 2; max-width: none; }
+}
 .mini-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
 .mini-range { flex: 1; min-width: 8rem; min-height: 2.75rem; accent-color: var(--accent); cursor: grab; }
 .mini-range:active { cursor: grabbing; }
@@ -2721,6 +2778,80 @@ table.data td.num { font-family: var(--font-sans); font-size: 0.8125rem; }
 :root[data-arrival="handoff"]::view-transition-new(*) { animation-duration: 480ms; }
 :root[data-arrival="handoff"]::view-transition-old(root) { animation-duration: 180ms; }
 :root[data-arrival="handoff"]::view-transition-new(root) { animation-duration: 320ms; }
+
+/* ==========================================================================
+   Small motions, third pass: the places where something still appeared or
+   vanished with no bridge. Each is seen now and then, never many times a
+   day from the keyboard (the command bar and its suggestion list stay
+   instant); each lasts 140 to 260 ms and moves transform and opacity only,
+   except the two folding boxes, whose height is the point. None runs in the
+   reduced-motion and simplified profiles or under prefers-reduced-motion.
+
+   The states are declared first, with no motion. The motion itself is
+   declared once, further down, only when the system has not asked for
+   reduced motion, so that preference needs no list of exceptions that a
+   more specific rule could slip past; the profiles switch it off after.
+   ========================================================================== */
+
+/* A panel ("About", "Time a task") settles in from just below, with its
+   backdrop. It closes at once: leaving should never be waited for. */
+@starting-style {
+  .panel[open] { opacity: 0; transform: translateY(8px) scale(0.98); }
+  .panel[open]::backdrop { opacity: 0; }
+}
+
+/* "Why this layout" as a drawer over the page (narrower windows) slides in
+   from the edge it lives on, as the docked one does on a wide window. */
+@keyframes drawer-in { from { transform: translateX(100%); } }
+
+/* The widget library's groups, and the accessibility menu in the open
+   sidebar, unfold: what is below moves down with them instead of jumping.
+   Where the browser cannot animate a details element's content they open
+   at once, as before. From the rail the menu is a flyout, so it is left out
+   here (its box would be clipped) and grows out of its button instead. */
+@supports selector(::details-content) {
+  .library-group, .profile-menu { interpolate-size: allow-keywords; }
+  .library-group::details-content,
+  :root:not([data-rail="collapsed"]) .profile-menu::details-content {
+    block-size: 0;
+    overflow: clip;
+    overflow-clip-margin: 0.25rem; /* room for a focus ring on the first and last entry */
+  }
+  .library-group[open]::details-content,
+  :root:not([data-rail="collapsed"]) .profile-menu[open]::details-content { block-size: auto; }
+}
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } }
+:root[data-rail="collapsed"] .profile-menu[open] .profile-options { transform-origin: left bottom; }
+@keyframes flyout-in { from { opacity: 0; transform: translateX(-6px) scale(0.97); } }
+
+/* The demonstration's pause button: one icon gives way to the other. */
+.scene-toggle-pause, .scene-toggle-play,
+.scene-toggle[aria-pressed="true"] .scene-toggle-pause,
+.scene-toggle[aria-pressed="true"] .scene-toggle-play { position: absolute; inset: 0; display: grid; place-items: center; }
+.scene-toggle-play, .scene-toggle[aria-pressed="true"] .scene-toggle-pause { opacity: 0; transform: scale(0.6); }
+.scene-toggle[aria-pressed="true"] .scene-toggle-play { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel[open] { transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out); }
+  .panel[open]::backdrop { transition: opacity 180ms ease-out; }
+  .dashboard:not([data-inspector="docked"]) .inspector[open] { animation: drawer-in 260ms var(--ease-drawer) both; }
+  .dashboard:not([data-inspector="docked"]) .inspector[open]::backdrop { animation: fade-in 200ms ease-out both; }
+  .library-group::details-content,
+  :root:not([data-rail="collapsed"]) .profile-menu::details-content { transition: block-size 200ms var(--ease-out), content-visibility 200ms allow-discrete; }
+  .profile-menu[open] .profile-options { animation: menu-in 180ms var(--ease-out) both; }
+  :root[data-rail="collapsed"] .profile-menu[open] .profile-options { animation-name: flyout-in; }
+  .scene-toggle-pause, .scene-toggle-play { transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out); }
+  /* Links in the home page's header take their hover colour, not snap to it. */
+  .home-links a { transition: color 140ms ease, background-color 140ms ease; }
+}
+
+:root:is([data-motion="none"], [data-profile="reduced_motion"], [data-profile="simplified"]) {
+  & .panel[open], & .panel[open]::backdrop { transition: none; }
+  & .inspector[open], & .inspector[open]::backdrop { animation: none; }
+  & :is(.library-group, .profile-menu)::details-content { transition: none; }
+  & .profile-menu[open] .profile-options { animation: none; }
+  & :is(.scene-toggle-pause, .scene-toggle-play, .home-links a) { transition: none; }
+}
 
 /* ---- Every figure lines up in columns. Last on purpose: a "font"
    shorthand anywhere above resets font-variant-numeric. ---------------------- */

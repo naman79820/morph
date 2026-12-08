@@ -22,7 +22,7 @@ export default class extends Controller {
     const stage = this.stageTarget
     this.press((frame) => frame === k)
     if (this.hasRangeTarget) this.describe(k * 100)
-    if (this.hasNoteTarget) this.noteTarget.textContent = this.notesValue[k]
+    if (this.hasNoteTarget && this.noteTarget.textContent !== this.notesValue[k]) this.say(this.notesValue[k])
     clearTimeout(this.fading)
     if (still() || this.movesValue[k] === false) {
       stage.dataset.fade = ""
@@ -34,6 +34,16 @@ export default class extends Controller {
       delete stage.dataset.fade
       this.place(k)
     }
+  }
+
+  // The note under the miniature: the new words settle in rather than
+  // replacing the old ones in one frame (opacity and transform; its box is
+  // sized for the longest note, so nothing else moves).
+  say(note) {
+    this.noteTarget.textContent = note
+    if (still()) return
+    this.noteTarget.animate([{ opacity: 0, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }],
+                            { duration: 220, easing: "cubic-bezier(0.23, 1, 0.32, 1)" })
   }
 
   place(k) {

@@ -122,6 +122,30 @@ RSpec.describe "The home page", type: :system do
       expect(animated_properties - composited).to be_empty
     end
 
+    # The sets share one cell, as tall as the longest. A short set once
+    # stretched its tokens to fill that cell, so they changed size from goal
+    # to goal. Layout sizes are read (offset*), which the entrance's
+    # transform does not touch.
+    it "shows every goal's tokens at one height, level with their label, however many there are" do
+      sets = page.evaluate_script(<<~JS)
+        (() => {
+          const label = document.querySelector(".reading-label")
+          const middle = (box) => box.offsetTop + box.offsetHeight / 2
+          return [...document.querySelectorAll(".token-set")].map((set) => {
+            const tokens = [...set.querySelectorAll(".suggest-token")]
+            return { count: tokens.length, heights: tokens.map((token) => token.offsetHeight),
+                     off_level: Math.abs(middle(tokens[0]) - middle(label)) }
+          })
+        })()
+      JS
+      expect(sets.size).to eq(HeroScene::GOALS.size)
+      expect(sets.pluck("count").uniq.size).to be > 1 # short sets and long ones
+      heights = sets.flat_map { |set| set["heights"] }.uniq
+      expect(heights.size).to eq(1)
+      expect(heights.first).to be_between(24, 32)
+      expect(sets.pluck("off_level")).to all(be < 1.5)
+    end
+
     it "holds still with the pause button, on hover, off screen, and stops for good once the visitor types" do
       find(".scene-toggle").click
       expect(page).to have_css(".scene-toggle[aria-pressed='true']")
