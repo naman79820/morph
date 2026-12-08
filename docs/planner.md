@@ -172,8 +172,18 @@ given, the density, which steps there are, and whether the goal is shown one
 step at a time. The plan states the result as `flow` (`scroll` or `stepped`)
 and `motion` (`move` or `none`); the browser does not decide either.
 
-- Default: stepped on phones only. In a stepped plan each step's rows are
-  numbered from 1, heading first, because only one step is on screen.
+- Default: stepped on phones only. A phone is a narrow viewport used by
+  touch (the `device` input, from the browser's `pointer: coarse`); a
+  desktop window just as narrow keeps every step in one scroll. When the
+  device is not given, a phone-sized viewport is taken as touch. In a
+  stepped plan each step's rows are numbered from 1, heading first,
+  because only one step is on screen.
+- Density: comfortable on the overview, compact in a goal's workspace,
+  spacious for low vision and simplified.
+
+Every plan also carries `factors` (`app/planner/plan_factors.rb`): task,
+urgency, screen, device, history, profile and density, each with what it
+changed, which "Why this layout" shows first.
 - Low vision: fewer, larger widgets, none compact, one step at a time.
 - Simplified: at most five widgets, only the task's own flow without the
   context stage, and the cause before the symptom.

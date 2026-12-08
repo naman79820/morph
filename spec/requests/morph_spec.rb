@@ -15,8 +15,8 @@ RSpec.describe "POST /morph", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(plan["steps"].pluck("title")).to eq([ "Failed transactions", "Root cause", "Related events", "Resolution" ])
-    expect(plan.slice("viewport", "columns", "density", "profile")).to eq(
-      "viewport" => "desktop", "columns" => 12, "density" => "comfortable", "profile" => "default"
+    expect(plan.slice("viewport", "device", "columns", "density", "profile")).to eq(
+      "viewport" => "desktop", "device" => "pointer", "columns" => 12, "density" => "compact", "profile" => "default"
     )
     expect(plan["intent"]["task_type"]).to eq("investigate")
   end

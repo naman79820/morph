@@ -27,12 +27,22 @@
 #
 # docs/planner.md walks through a worked example.
 class LayoutPlanner
-  # Grid columns per viewport class.
+  # Grid columns per viewport class: how much screen space there is.
   VIEWPORTS = {
     desktop: { columns: 12 },
     tablet: { columns: 6 },
     phone: { columns: 1 }
   }.freeze
+  # The space, in words: a desktop window with a panel docked beside the
+  # layout has the medium class, so these name the width, not a device.
+  VIEWPORT_NAMES = { desktop: "Wide", tablet: "Medium", phone: "Narrow" }.freeze
+
+  # What the visitor is holding, separate from the space: a phone is a
+  # narrow screen used by touch; a narrow desktop window is the same space
+  # used with a mouse and keyboard. When the browser does not say, a narrow
+  # screen is taken to be a phone.
+  DEVICES = %i[touch pointer].freeze
+  DEVICE_NAMES = { touch: "Touch", pointer: "Mouse and keyboard" }.freeze
 
   # What each accessibility profile changes in the plan. A profile removes
   # content only when fewer, larger things help that user: low vision and
@@ -41,27 +51,36 @@ class LayoutPlanner
   #
   #   budget      how many widgets a goal workspace may show, per viewport
   #   smallest    the smallest size variant a widget may be given
-  #   density     how much air the layout gets
-  #   stepped_on  viewports where the goal is shown one step at a time
+  #   density     how much air a goal's workspace gets (the overview is
+  #               always comfortable: a goal packs its steps tighter)
+  #   stepped_on  per device, the viewports where the goal is shown one
+  #               step at a time
   #   motion      :move (widgets travel) or :none (a cross-fade at most)
   #   answer_first  show only the task's own flow, without the context
   #                 stage, and with the cause before the symptom
   #   overview    how many widgets the dashboard shows when no goal is stated
+  EVERY_VIEWPORT = %i[desktop tablet phone].freeze
   DEFAULT_RULES = {
-    budget: { desktop: 10, tablet: 8, phone: 6 }, overview: 8, smallest: :compact, density: :comfortable,
-    stepped_on: %i[phone], motion: :move, answer_first: false
+    budget: { desktop: 10, tablet: 8, phone: 6 }, overview: 8, smallest: :compact, density: :compact,
+    stepped_on: { touch: %i[phone], pointer: [] }, motion: :move, answer_first: false
   }.freeze
   PROFILE_RULES = {
     default: DEFAULT_RULES,
     keyboard_only: DEFAULT_RULES,
     reduced_motion: DEFAULT_RULES.merge(motion: :none),
     low_vision: DEFAULT_RULES.merge(budget: { desktop: 6, tablet: 5, phone: 4 }, overview: 6, smallest: :standard,
-                                    density: :spacious, stepped_on: %i[desktop tablet phone]),
+                                    density: :spacious, stepped_on: { touch: EVERY_VIEWPORT, pointer: EVERY_VIEWPORT }),
     simplified: DEFAULT_RULES.merge(budget: { desktop: 5, tablet: 4, phone: 3 }, overview: 6, smallest: :standard,
-                                    density: :spacious, stepped_on: %i[desktop tablet phone],
+                                    density: :spacious, stepped_on: { touch: EVERY_VIEWPORT, pointer: EVERY_VIEWPORT },
                                     motion: :none, answer_first: true)
   }.freeze
   PROFILES = PROFILE_RULES.keys.freeze
+  OVERVIEW_DENSITY = :comfortable
+
+  PROFILE_NAMES = { default: "Default", keyboard_only: "Keyboard only", reduced_motion: "Reduced motion",
+                    low_vision: "Low vision", simplified: "Simplified" }.freeze
+  TASK_NAMES = { investigate: "Investigate", report: "Report", resolve: "Resolve", compare: "Compare", monitor: "Monitor" }.freeze
+  URGENCY_NAMES = { low: "Low", normal: "Normal", high: "High" }.freeze
 
   # With no goal stated, the dashboard is planned as a watch over the day:
   # widgets are ranked by how well they serve this task type.
@@ -112,19 +131,22 @@ class LayoutPlanner
 
   # intent        an IntentSpec, or nil for the full dashboard
   # registry      Widgets::Registry (anything with ordered #declarations)
-  # viewport      :desktop | :tablet | :phone
+  # viewport      :desktop | :tablet | :phone (screen space)
+  # device        :touch | :pointer, or nil to take a phone-sized screen as a phone
   # weights       { task_type => { widget_id => 0.5..1.5 } }, learned from feedback
   # pinned        { task_type => [widget_id] }, always placed
   # dismissed     { task_type => [widget_id] }, always parked
   # profile       accessibility profile (see PROFILES)
   # entity_labels { banks: { "kaveri" => "Kaveri Bank" } }, display names for reasons
-  def initialize(intent:, registry:, viewport:, weights: {}, pinned: {}, dismissed: {},
+  def initialize(intent:, registry:, viewport:, device: nil, weights: {}, pinned: {}, dismissed: {},
                  profile: :default, entity_labels: {})
     @intent = intent
     @registry = registry
     @viewport = viewport.to_sym
+    @device = (device || (@viewport == :phone ? :touch : :pointer)).to_sym
     @profile = profile.to_sym
     raise ArgumentError, "unknown viewport #{viewport.inspect}" unless VIEWPORTS.key?(@viewport)
+    raise ArgumentError, "unknown device #{device.inspect}" unless DEVICES.include?(@device)
     raise ArgumentError, "unknown profile #{profile.inspect}" unless PROFILES.include?(@profile)
 
     @weights = for_task(weights, {}).to_h.transform_keys(&:to_s)
@@ -150,19 +172,35 @@ class LayoutPlanner
                      .sort_by { |c, _| c.rank }
                      .map { |c, reason| LayoutPlan::Parked.new(widget_id: c.id, score: c.score, reason: reason, parts: parts(c), feedback_note: nil) }
     placements, parked_entries = note_feedback(placements, parked_entries, candidates.index_by(&:id))
+    plan_steps = steps.map do |key, members|
+      LayoutPlan::Step.new(key: key, title: step_title(key, members), widget_ids: members.map(&:id),
+                           row: heading_rows[key], rows: step_rows[key])
+    end
 
     LayoutPlan.new(
-      intent: intent, viewport: @viewport, profile: @profile, density: rules[:density], columns: columns, rows: rows,
+      intent: intent, viewport: @viewport, device: @device, profile: @profile, density: rules[:density], columns: columns, rows: rows,
       flow: stepped? ? :stepped : :scroll, motion: rules[:motion],
-      steps: steps.map do |key, members|
-        LayoutPlan::Step.new(key: key, title: step_title(key, members), widget_ids: members.map(&:id),
-                             row: heading_rows[key], rows: step_rows[key])
-      end,
+      steps: plan_steps,
       placements: placements,
       parked: parked_entries,
-      controls: ControlPlanner.plan(intent, entity_labels: @entity_labels)
+      controls: ControlPlanner.plan(intent, entity_labels: @entity_labels),
+      factors: PlanFactors.new(planner: self, intent: intent, registry: registry, steps: plan_steps, placements: placements,
+                               chosen: chosen).goal
     )
   end
+
+  # What PlanFactors reads to explain the plan in the brief's terms.
+  attr_reader :viewport, :device, :profile
+
+  def rule(name) = rules.fetch(name)
+  def budget_now = budget
+  def stepped_now? = stepped?
+  # True when the profile alone steps this viewport, whatever the device.
+  def stepped_by_profile? = rules[:stepped_on].fetch(:pointer).include?(@viewport)
+  def feedback_counts
+    { pinned: @pinned.size, dismissed: @dismissed.size, weights: @weights.count { |_, weight| weight.to_f != 1.0 } }
+  end
+  def overview_size = rules[:overview]
 
   private
 
@@ -171,7 +209,7 @@ class LayoutPlanner
   def columns = VIEWPORTS[@viewport][:columns]
   def rules = PROFILE_RULES.fetch(@profile)
   def budget = rules[:budget].fetch(@viewport)
-  def stepped? = rules[:stepped_on].include?(@viewport)
+  def stepped? = rules[:stepped_on].fetch(@device).include?(@viewport)
   def task = intent.task_type
 
   # Picks this task type's entry out of a per-task-type input. With no goal
@@ -203,12 +241,14 @@ class LayoutPlanner
       LayoutPlan::Parked.new(widget_id: c.id, score: c.score, reason: overview_park_reason(c), parts: parts(c), feedback_note: nil)
     end
     LayoutPlan.new(
-      intent: nil, viewport: @viewport, profile: @profile, density: :comfortable, columns: columns, rows: rows,
+      intent: nil, viewport: @viewport, device: @device, profile: @profile, density: OVERVIEW_DENSITY, columns: columns, rows: rows,
       flow: :scroll, motion: rules[:motion],
       steps: [ LayoutPlan::Step.new(key: :dashboard, title: "Dashboard", widget_ids: shown.map(&:id), row: nil, rows: rows) ],
       placements: placements,
       parked: parked,
-      controls: ControlPlanner.plan(nil)
+      controls: ControlPlanner.plan(nil),
+      factors: PlanFactors.new(planner: self, intent: nil, registry: registry, steps: [], placements: placements,
+                               chosen: []).overview
     )
   end
 
@@ -485,7 +525,7 @@ class LayoutPlanner
   def note_feedback(placements, parked_entries, candidates)
     return [ placements, parked_entries ] unless feedback?
 
-    baseline = self.class.new(intent: intent, registry: registry, viewport: @viewport, profile: @profile).plan
+    baseline = self.class.new(intent: intent, registry: registry, viewport: @viewport, device: @device, profile: @profile).plan
     was = baseline.placements.index_by(&:widget_id)
     # Positions among the widgets both plans show, so one widget arriving
     # does not count as every later widget "moving".

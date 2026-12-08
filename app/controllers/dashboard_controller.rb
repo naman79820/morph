@@ -6,7 +6,8 @@
 # the dashboard with the engine's message.
 #
 # The server cannot see the window, so the browser stores its viewport class
-# (desktop, tablet or phone) in a cookie and the plan is made for that.
+# (desktop, tablet or phone) and its device (touch or a mouse) in cookies
+# and the plan is made for those.
 #
 # ?size=compact|standard|expanded forces one size variant on every widget,
 # to preview and test the size variants.
@@ -34,7 +35,7 @@ class DashboardController < ApplicationController
       weights: stored[:weights], pinned: stored[:pinned], dismissed: stored[:dismissed],
       # The dashboard is always planned for desktop: its CSS adapts the
       # same spans to narrower screens without a new plan.
-      viewport: intent ? viewport_from_cookie : :desktop, profile: visitor_profile,
+      viewport: intent ? viewport_from_cookie : :desktop, device: device_from_cookie, profile: visitor_profile,
       entity_labels: labels
     )
     @context.controls = @plan.controls
@@ -58,6 +59,11 @@ class DashboardController < ApplicationController
 
   def viewport_from_cookie
     cookies[:morph_viewport].presence_in(LayoutPlanner::VIEWPORTS.keys.map(&:to_s))&.to_sym || :desktop
+  end
+
+  # Touch or a mouse, as the browser last reported it; nil if it never has.
+  def device_from_cookie
+    cookies[:morph_device].presence_in(LayoutPlanner::DEVICES.map(&:to_s))&.to_sym
   end
 
   # Placed widgets in plan order, then parked ones. Parked widgets are

@@ -131,16 +131,22 @@ export default class extends Controller {
     this.drawer = window.matchMedia("(max-width: 899px)")
     this.drawer.addEventListener("change", () => this.placeLibrary())
     this.placeLibrary()
+    // Touch or a mouse is a signal of its own, apart from the space: a
+    // narrow desktop window and a phone get different plans.
+    this.coarse = window.matchMedia("(pointer: coarse)")
+    this.coarse.addEventListener("change", () => { this.rememberViewport(); this.replan({ animate: false }) })
     this.renderRecent()
     document.documentElement.dataset.motion = this.plan.motion
+    document.documentElement.dataset.device = this.plan.device
 
     this.rememberViewport()
     this.renderUnderstanding()
     this.measureBars()
     this.markCurrentStep()
-    // The server planned for the viewport in the cookie. If that was wrong
-    // (first visit on a phone, say), correct it straight away, unanimated.
-    if (this.goal && this.plan.viewport !== this.viewport()) this.morph({ intent: this.plan.intent }, { push: false, animate: false })
+    // The server planned for the viewport and device in the cookies. If
+    // that was wrong (first visit on a phone, say), correct it straight
+    // away, unanimated.
+    if (this.plan.device !== this.device() || (this.goal && this.plan.viewport !== this.viewport())) this.replan({ animate: false })
   }
 
   disconnect() {
@@ -704,7 +710,7 @@ export default class extends Controller {
 
   async fetchPlan(request) {
     // The full dashboard is always the desktop plan; CSS adapts it.
-    const body = { viewport: request ? this.viewport() : "desktop", profile: document.documentElement.dataset.profile || "default" }
+    const body = { viewport: request ? this.viewport() : "desktop", device: this.device(), profile: document.documentElement.dataset.profile || "default" }
     if (request?.intent) {
       body.intent = request.intent
     } else if (request?.goal) {
@@ -744,6 +750,7 @@ export default class extends Controller {
     grid.dataset.density = plan.density
     grid.dataset.flow = plan.flow
     document.documentElement.dataset.motion = plan.motion
+    document.documentElement.dataset.device = plan.device
     // The simulated controls follow the plan too (controls_controller.js).
     document.dispatchEvent(new CustomEvent("morph:planned", { detail: { controls: plan.controls || [], goal: workspace } }))
     if (workspace) {
@@ -1115,9 +1122,16 @@ export default class extends Controller {
     return width <= TABLET_MAX ? "tablet" : "desktop"
   }
 
-  // The server reads this cookie to plan a reloaded goal for the right viewport.
+  // Touch (a phone or tablet) or a mouse and keyboard, whatever the width.
+  device() {
+    return window.matchMedia("(pointer: coarse)").matches ? "touch" : "pointer"
+  }
+
+  // The server reads these cookies to plan a reloaded goal for the right
+  // viewport and device.
   rememberViewport() {
     document.cookie = `morph_viewport=${this.viewport()}; path=/; max-age=31536000; samesite=lax`
+    document.cookie = `morph_device=${this.device()}; path=/; max-age=31536000; samesite=lax`
   }
 
   taskType() {
@@ -1608,6 +1622,7 @@ export default class extends Controller {
     const body = this.inspectorBodyTarget
     if (!plan.intent) {
       body.replaceChildren(
+        this.factorsSection(plan),
         this.section("Goal", [this.line(`No goal: this is the overview, the ${plan.placements.length} widgets most useful for keeping watch. The other ${plan.parked.length} are in the widget library.`)]),
         this.section("How a layout is decided", [this.line("Type a goal in the command bar. Each widget is then scored for that goal, and this panel shows the score, the step and the reason for every one.")]),
         // Nothing is scored without a goal, so these rows carry reasons only.
@@ -1631,6 +1646,7 @@ export default class extends Controller {
     understood.push(this.fact("Understood by", `${this.engine.label || "the server"}${this.engine.cached ? ", remembered answer" : ""} · ${sure}`))
 
     const sections = [
+      this.factorsSection(plan),
       this.section("Goal", [this.line(this.goal || "")]),
       this.section("What was understood", [this.list(understood, "inspector-facts")]),
       this.section("What changed from the previous layout", this.changes()),
@@ -1642,6 +1658,24 @@ export default class extends Controller {
     })
     sections.push(this.section(`In the widget library (${plan.parked.length})`, [this.list(plan.parked.map((entry) => this.widgetRow(entry, null)), "inspector-widgets")]))
     body.replaceChildren(...sections)
+  }
+
+  // The brief's factors that shaped this plan, in one line, then what each
+  // one changed. The words are the planner's own (PlanFactors).
+  factorsSection(plan) {
+    const summary = document.createElement("p")
+    summary.className = "inspector-summary"
+    summary.textContent = plan.summary || ""
+    const rows = (plan.factors || []).map((factor) => {
+      const item = this.fact(factor.label, factor.value)
+      item.dataset.factor = factor.key
+      const effect = document.createElement("span")
+      effect.className = "inspector-effect"
+      effect.textContent = factor.effect
+      item.append(effect)
+      return item
+    })
+    return this.section("What shaped this layout", [summary, this.list(rows, "inspector-facts inspector-factors")])
   }
 
   // One widget: its title, score, the score's parts and its reason.

@@ -2,7 +2,8 @@
 #
 #   { "goal": "why are UPI payments failing at Kaveri Bank",   <- typed text, or
 #     "intent": { "task_type": "investigate", ... },           <- an edited IntentSpec, or neither
-#     "viewport": "desktop" | "tablet" | "phone",
+#     "viewport": "desktop" | "tablet" | "phone",                <- screen space
+#     "device": "touch" | "pointer" (optional; a phone-sized viewport is taken as touch),
 #     "profile": "default" (optional),
 #     "pinned": ["widget_id"], "dismissed": ["widget_id"] (optional) }
 #
@@ -31,6 +32,7 @@ class MorphController < ApplicationController
     body = request.request_parameters
     errors = []
     viewport = choice(body["viewport"], LayoutPlanner::VIEWPORTS.keys, "viewport", errors)
+    device = body["device"].nil? ? nil : choice(body["device"], LayoutPlanner::DEVICES, "device", errors)
     # The visitor's stored accessibility profile, unless the request names one.
     profile = choice(body.fetch("profile", visitor_profile.to_s), LayoutPlanner::PROFILES, "profile", errors)
     pinned = widget_ids(body["pinned"], "pinned", errors)
@@ -46,7 +48,7 @@ class MorphController < ApplicationController
     scope = intent ? intent.task_type : Widgets::DASHBOARD
     stored = planner_feedback(intent&.task_type)
     plan = LayoutPlanner.plan(
-      intent: intent, registry: Widgets.registry, viewport: viewport, profile: profile,
+      intent: intent, registry: Widgets.registry, viewport: viewport, device: device, profile: profile,
       weights: stored[:weights],
       pinned: { scope => stored[:pinned].fetch(scope, []) | pinned },
       dismissed: { scope => stored[:dismissed].fetch(scope, []) | dismissed },

@@ -174,24 +174,26 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
     choose_goal(flagship)
     expect(page).to have_css("#dashboard-grid[data-viewport='desktop']")
 
+    # A desktop window made narrow: one column, but still every step in one
+    # scroll, because it is used with a mouse (a phone is stepped).
     resize_window(390)
-    expect(page).to have_css("#dashboard-grid[data-viewport='phone'][data-state='idle']")
-    expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship, viewport: :phone)))
-    first_step = plan_for_goal(flagship, viewport: :phone).steps.first
-    expect(page).to have_css("article.widget", count: first_step.widget_ids.size, visible: :visible)
+    expect(page).to have_css("#dashboard-grid[data-viewport='phone'][data-flow='scroll'][data-state='idle']")
+    narrow = plan_for_goal(flagship, viewport: :phone, device: :pointer)
+    expect(measured_layout).to eq(planned_layout(narrow))
+    expect(page).to have_css("article.widget", count: narrow.placements.size, visible: :visible)
 
     resize_window(900)
     expect(page).to have_css("#dashboard-grid[data-viewport='tablet'][data-state='idle']")
     expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship, viewport: :tablet)))
   end
 
-  it "renders a reloaded goal for the viewport the browser last reported" do
-    resize_window(390)
+  it "renders a reloaded goal for the viewport and device the browser last reported" do
+    emulate_phone
     visit app_path
     choose_goal(flagship)
     visit current_url
-    expect(page).to have_css("#dashboard-grid[data-viewport='phone']")
-    expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship, viewport: :phone)))
+    expect(page).to have_css("#dashboard-grid[data-viewport='phone'][data-flow='stepped']")
+    expect(measured_layout).to eq(planned_layout(plan_for_goal(flagship, viewport: :phone, device: :touch)))
   end
 
   it "leaves chips scrolled out of the library out of the flight, so nothing flies over the sidebar" do

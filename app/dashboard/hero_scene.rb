@@ -80,7 +80,7 @@ class HeroScene
 
   # A layout shown one step at a time (low vision and simplified, on every
   # screen) is drawn as the screen first shows it: its first step only.
-  def stepped?(plan) = LayoutPlanner::PROFILE_RULES.fetch(plan.profile)[:stepped_on].include?(plan.viewport) && plan.intent.present?
+  def stepped?(plan) = plan.flow == :stepped
   def shown_steps(plan) = stepped?(plan) ? plan.steps.first(1) : plan.steps
 
   # How far down each grid row starts, with heading rows counted short.

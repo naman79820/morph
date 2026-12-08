@@ -15,6 +15,7 @@ RSpec.configure do |config|
     # size with no emulated media left over from the one before.
     page.driver.browser.manage.window.resize_to(1440, 1000)
     page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: [])
+    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: false)
   end
 
   # When a browser example fails, say what the page looked like.
@@ -95,11 +96,11 @@ module MorphSystemHelpers
   # text), built the same way the controllers build it. Pass intent: to
   # plan an edited intent instead, and visitor: to include that visitor's
   # stored pins, dismissals and learned weights.
-  def plan_for_goal(name, viewport: :desktop, intent: nil, visitor: nil, profile: nil)
+  def plan_for_goal(name, viewport: :desktop, device: nil, intent: nil, visitor: nil, profile: nil)
     resolution = understood(SampleIntents::ALL.key?(name.to_s) ? goal_text(name) : name)
     intent ||= resolution.intent
     stored = visitor ? visitor.feedback_for(intent.task_type) : { weights: {}, pinned: [], dismissed: [] }
-    LayoutPlanner.plan(intent: intent, registry: Widgets.registry, viewport: viewport,
+    LayoutPlanner.plan(intent: intent, registry: Widgets.registry, viewport: viewport, device: device,
                        profile: profile || visitor&.profile || :default,
                        weights: { intent.task_type => stored[:weights] },
                        pinned: { intent.task_type => stored[:pinned] }, dismissed: { intent.task_type => stored[:dismissed] },
@@ -136,6 +137,13 @@ module MorphSystemHelpers
 
   def resize_window(width, height = 1000)
     page.driver.browser.manage.window.resize_to(width, height)
+  end
+
+  # A phone: a narrow window used by touch, so "(pointer: coarse)" matches.
+  # A narrow window alone is a narrow desktop window, which gets its own plan.
+  def emulate_phone(width = 390, height = 844)
+    resize_window(width, height)
+    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
   end
 
   # Chooses an accessibility profile in the header and waits for the new plan.

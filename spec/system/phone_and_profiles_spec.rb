@@ -11,7 +11,7 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
     let(:plan) { plan_for_goal(flagship, viewport: :phone) }
 
     before do
-      resize_window(390, 844)
+      emulate_phone
       visit app_path
       wait_for_goal("")
       choose_goal(flagship)
@@ -54,7 +54,9 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
     it "keeps the bar to one compact row that opens on tap" do
       bar = "document.querySelector('.workspace-bar').getBoundingClientRect().height"
       compact = page.evaluate_script(bar)
-      expect(compact).to be <= 60 # it used to take about a third of the screen
+      # It used to take about a third of the screen. One row of 44 px touch
+      # targets and its padding is about 61 px.
+      expect(compact).to be <= 64
       expect(page).to have_no_css("#goal-input", visible: :visible)
       expect(page).to have_css(".bar-toggle[aria-expanded='false']", text: "Investigate today's failed transactions")
       expect(page).to have_button("Next")
