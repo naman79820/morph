@@ -13,11 +13,16 @@ const TILT_DEG = 2.5
 export default class extends Controller {
   connect() {
     if (!document.documentElement.hasAttribute("data-reveal")) return
+    // Seen means clear of the window's bottom edge by 12% of its height, but
+    // never by more than 96px: the last cards on the page cannot scroll any
+    // higher than the footer lets them, so in a very tall window a bare
+    // percentage would leave them unseen (and so undrawn) for good.
+    const clear = Math.round(Math.min(window.innerHeight * 0.12, 96))
     this.observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
       if (!entry.isIntersecting) return
       entry.target.dataset.shown = ""
       this.observer.unobserve(entry.target)
-    }), { rootMargin: "0px 0px -12% 0px" })
+    }), { rootMargin: `0px 0px -${clear}px 0px` })
     this.element.querySelectorAll("[data-reveal]").forEach((element) => this.observer.observe(element))
     this.tilts = matchMedia("(hover: hover) and (pointer: fine)").matches && !still()
   }

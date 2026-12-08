@@ -209,6 +209,16 @@ RSpec.describe "The home page", type: :system do
       expect(page).to have_css(".home-numbers[data-shown]")
       expect(animated_properties - composited).to be_empty
     end
+
+    # The last cards sit just above the footer and can scroll no higher. In a
+    # window as tall as the page they were never counted as seen, and stayed
+    # blank.
+    it "reveals the last cards on the page even in a window taller than the page" do
+      resize_window(1440, 3600)
+      visit root_path
+      expect(page.evaluate_script("innerHeight >= document.documentElement.scrollHeight")).to be(true)
+      expect(page).to have_css(".home-facts > li[data-shown]", count: 3)
+    end
   end
 
   describe "the hand-off into the dashboard" do
