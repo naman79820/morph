@@ -32,6 +32,17 @@ All commands run from the repo root. Development happens in WSL2 Ubuntu
 
 System specs drive headless Chrome (`/usr/bin/google-chrome`) through Selenium.
 
+**Run browser specs on Chrome 157: `SE_BROWSER_VERSION=157 bundle exec rspec`.**
+Between examples Capybara 3.40.0 clears the browser's storage with a
+DevTools call for the origin `*`, and Chrome 158 and later reject it
+(`invalid argument: * is not a valid URL`). The theme, the hero cookie and
+stored feedback then leak from one example into the next: on Chrome 158 the
+suite had 169 failures, all in `spec/system`, and none on Chrome 157. The
+variable makes Selenium Manager download Chrome for Testing 157 into
+`~/.cache/selenium` and use it for that run; nothing in the repo changes.
+Drop this once a Capybara release that handles newer Chrome is in
+`Gemfile.lock`.
+
 ## Map of the code
 
 - `lib/demo_data/generator.rb`: the seeded, reproducible synthetic dataset and
