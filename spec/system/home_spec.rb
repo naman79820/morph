@@ -77,32 +77,109 @@ RSpec.describe "The home page", type: :system do
     expect(page).to have_current_path(app_path(goal: flagship))
   end
 
-  describe "the scene" do
-    it "is a miniature of the 20 widgets that moves with transform and opacity only" do
-      expect(page).to have_css(".scene-cell", count: 20, visible: :all)
-      expect(animation_of(".scene-cell")).to eq("scene-cell")
-      properties = page.evaluate_script(<<~JS)
-        [...new Set(document.getAnimations()
-          .filter((a) => (a.animationName || "").startsWith("scene-"))
-          .flatMap((a) => a.effect.getKeyframes().flatMap((frame) => Object.keys(frame))))]
-          .filter((property) => !["offset", "easing", "composite", "computedOffset"].includes(property))
+  # Every link and button, clicked in turn from a fresh home page: none may
+  # leave a bare "#" (or "/#") at the end of the address.
+  it "never puts a bare # in the address, whatever is clicked" do
+    count = page.evaluate_script("document.querySelectorAll('a, button').length")
+    expect(count).to be > 20
+    count.times do |index|
+      visit root_path
+      label = page.evaluate_script(<<~JS)
+        (() => {
+          const element = document.querySelectorAll("a, button")[#{index}]
+          element.click()
+          return element.outerHTML.slice(0, 120)
+        })()
       JS
-      expect(properties).to match_array(%w[transform opacity])
+      sleep 0.15
+      expect(page.current_url).not_to end_with("#"), "clicking #{label} left #{page.current_url}"
+    end
+  end
+
+  # The properties every running animation and transition on the page animates.
+  def animated_properties
+    page.evaluate_script(<<~JS)
+      [...new Set(document.getAnimations().flatMap((a) =>
+        a.transitionProperty ? [a.transitionProperty] : a.effect.getKeyframes().flatMap((frame) => Object.keys(frame))))]
+        .filter((property) => !["offset", "easing", "composite", "computedOffset"].includes(property))
+    JS
+  end
+
+  def hero_paused? = page.evaluate_script("document.querySelector('.hero').hasAttribute('data-paused')")
+
+  describe "the hero's demonstration" do
+    it "types a goal, shows the rules tier's tokens for it, then moves the miniature into the planner's layout" do
+      expect(page).to have_css(".hero-scene .scene-cell", count: 20, visible: :all)
+      expect(page).to have_css(".ghost-line[data-k='1'][data-on]", visible: :all)
+      expect(page).to have_css(".token-set[data-k='1'][data-on] .suggest-token", text: "Investigate", wait: 5)
+      expect(page).to have_css(".hero-stage[data-frame='1']", wait: 5)
+      expect(page).to have_css(".scene-name[data-k='1']", text: flagship, visible: :visible)
+      expect(find_by_id("goal-input").value).to eq("") # a picture over the field, never its value
+      expect(animated_properties - %w[transform opacity translate]).to be_empty
     end
 
-    it "pauses on request, and by itself when it is off screen" do
-      state = -> { page.evaluate_script("document.querySelector('.scene-cell').getAnimations()[0].playState") }
-      expect(state.call).to eq("running")
-
+    it "holds still with the pause button, on hover, off screen, and stops for good once the visitor types" do
       find(".scene-toggle").click
       expect(page).to have_css(".scene-toggle[aria-pressed='true']")
-      expect(state.call).to eq("paused")
+      expect(hero_paused?).to be(true)
       find(".scene-toggle").click
-      expect(state.call).to eq("running")
+      find("h1").hover
+      expect(hero_paused?).to be(false)
+
+      find(".hero-stage").hover
+      expect(hero_paused?).to be(true)
+      find("h1").hover
 
       page.execute_script("window.scrollTo(0, document.body.scrollHeight)")
-      expect(page).to have_css(".hero-scene[data-offscreen]")
-      expect(state.call).to eq("paused")
+      expect(page).to have_css(".hero[data-paused]")
+      page.execute_script("window.scrollTo(0, 0)")
+      expect(page).to have_no_css(".hero[data-paused]")
+
+      find_by_id("goal-input").send_keys("fai")
+      find("h1").click # leave the field with text in it
+      expect(page).to have_css(".hero[data-user][data-paused]")
+      expect(page).to have_no_css(".ghost", visible: :visible)
+    end
+  end
+
+  describe "below the hero" do
+    it "lets the visitor scrub between the dashboard and the workspace, or choose either end" do
+      page.execute_script("document.getElementById('before-and-after').scrollIntoView()")
+      within("#before-and-after") do
+        page.execute_script(<<~JS)
+          const range = document.querySelector("#before-and-after .mini-range")
+          range.value = 40; range.dispatchEvent(new Event("input", { bubbles: true }))
+        JS
+        expect(page).to have_css(".scene-stage[data-scrub]", visible: :all)
+        expect(find(".mini-range")["aria-valuetext"]).to eq("40% of the way to the workspace")
+        click_button "The workspace"
+        expect(page).to have_css(".scene-stage[data-frame='1']:not([data-scrub])", visible: :all)
+        expect(find(".mini-range").value).to eq("100")
+        expect(find_button("The workspace")["aria-pressed"]).to eq("true")
+      end
+    end
+
+    it "re-plans the miniature for each accessibility profile, cross-fading where the profile asks for no motion" do
+      page.execute_script("document.getElementById('accessibility').scrollIntoView()")
+      within("#accessibility") do
+        click_button "Low vision"
+        expect(page).to have_css(".scene-stage[data-frame='#{LayoutPlanner::PROFILES.index(:low_vision)}']", visible: :all)
+        expect(page).to have_css(".mini-note", text: "6 widgets, larger")
+        click_button "Simplified"
+        expect(page).to have_css(".scene-stage[data-frame='#{LayoutPlanner::PROFILES.index(:simplified)}']:not([data-fade])", visible: :all)
+        expect(page).to have_css(".mini-note", text: "the cause first")
+        expect(find_button("Simplified")["aria-pressed"]).to eq("true")
+      end
+    end
+
+    it "reveals sections and plays each figure once, as it scrolls into view" do
+      expect(page).to have_css("html[data-reveal]")
+      expect(page).to have_no_css("#how-it-works .home-steps > li[data-shown]")
+      page.execute_script("document.getElementById('how-it-works').scrollIntoView()")
+      expect(page).to have_css("#how-it-works .home-steps > li[data-shown]", count: 4)
+      page.execute_script("document.getElementById('what-is-real').scrollIntoView()")
+      expect(page).to have_css(".home-numbers[data-shown]")
+      expect(animated_properties - %w[transform opacity translate]).to be_empty
     end
   end
 
@@ -148,13 +225,21 @@ RSpec.describe "The home page", type: :system do
     def expect_still_scene
       expect(animation_of(".scene-cell")).to eq("none")
       expect(animation_of(".hero-mark .mark-cell")).to eq("none")
-      expect(animation_of(".hero-line")).to eq("none")
+      expect(animation_of(".hero-line .word")).to eq("none")
       expect(page).to have_no_css(".scene-toggle", visible: :visible) # nothing to pause
+      # No typing, no reveals or tilt; the first goal's tokens are simply there.
+      expect(page).to have_no_css(".ghost", visible: :visible)
+      expect(page).to have_no_css(".ghost-line[data-on]", visible: :all)
+      expect(page).to have_css(".token-set[data-k='1'] .suggest-token", text: "Investigate", visible: :visible)
+      expect(page).to have_no_css("html[data-reveal]")
+      sleep 2 # long enough for the demonstration to have started, were it going to
+      expect(page).to have_css(".hero-stage[data-frame='0']", visible: :all)
+      expect(page.evaluate_script("document.getAnimations().length")).to eq(0)
       # A still composition: every card rests where the flagship layout puts it.
       resting = page.evaluate_script(<<~JS)
         (() => {
-          const u = document.querySelector(".scene-stage").clientWidth / 12, v = u * 0.9
-          return [...document.querySelectorAll(".scene-cell")].every((cell) => {
+          const u = document.querySelector(".hero-stage").clientWidth / 12, v = u * 0.9
+          return [...document.querySelectorAll(".hero-stage .scene-cell")].every((cell) => {
             const style = getComputedStyle(cell), at = new DOMMatrix(style.transform)
             const value = (name) => Number(cell.style.getPropertyValue(name))
             return Math.abs(at.e - u * value("--x1")) < 0.6 && Math.abs(at.f - v * value("--y1")) < 0.6 && Number(style.opacity) === value("--o1")

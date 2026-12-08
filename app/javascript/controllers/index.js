@@ -27,3 +27,9 @@ application.register("scene", SceneController)
 
 import ControlsController from "./controls_controller"
 application.register("controls", ControlsController)
+
+import HomeController from "./home_controller"
+application.register("home", HomeController)
+
+import MiniController from "./mini_controller"
+application.register("mini", MiniController)

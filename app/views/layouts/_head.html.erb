@@ -27,6 +27,10 @@
              matchMedia("(prefers-reduced-motion: reduce)").matches
     }
     var path = function (url) { try { return new URL(url).pathname } catch (e) { return "" } }
+    // The home page's sections rise in as they scroll into view. Set before
+    // the first frame, so nothing is drawn and then hidden; without motion
+    // (or without JavaScript) everything is simply there.
+    if (location.pathname === "/" && !still() && "IntersectionObserver" in window) root.dataset.reveal = ""
     addEventListener("pageswap", function (event) {
       if (!event.viewTransition) return
       var to = event.activation && event.activation.entry ? path(event.activation.entry.url) : ""
@@ -70,5 +74,7 @@
 <meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a111e" media="(prefers-color-scheme: dark)">
 
+<%# The text face is fetched at once, not when the stylesheet first asks for it. %>
+<%= preload_link_tag "geist-latin-wght-normal.woff2", as: "font", type: "font/woff2", crossorigin: "anonymous" %>
 <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
 <%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>

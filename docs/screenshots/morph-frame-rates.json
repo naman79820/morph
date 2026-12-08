@@ -5,44 +5,44 @@
         "frames": 62,
         "seconds": 1.25,
         "average_fps": 49.6,
-        "worst_frame_ms": 66.7,
-        "frames_over_33ms": 2,
-        "layouts": 48,
+        "worst_frame_ms": 66.8,
+        "frames_over_33ms": 1,
+        "layouts": 47,
         "style_recalcs": 144,
         "all_runs_fps": [
           49.6,
-          49.7,
-          49.5
+          48.0,
+          50.4
         ]
       },
       "return": {
-        "frames": 49,
+        "frames": 51,
         "seconds": 1.03,
-        "average_fps": 47.4,
-        "worst_frame_ms": 50.0,
+        "average_fps": 49.4,
+        "worst_frame_ms": 33.4,
         "frames_over_33ms": 4,
-        "layouts": 22,
-        "style_recalcs": 140,
+        "layouts": 23,
+        "style_recalcs": 141,
         "all_runs_fps": [
-          47.4,
+          49.4,
           46.5,
-          50.3
+          50.2
         ]
       }
     },
     "from the home page": {
       "handoff": {
-        "frames": 22,
-        "seconds": 0.68,
-        "average_fps": 32.2,
-        "worst_frame_ms": 66.7,
-        "frames_over_33ms": 5,
-        "layouts": 22,
-        "style_recalcs": 71,
+        "frames": 23,
+        "seconds": 0.7,
+        "average_fps": 32.9,
+        "worst_frame_ms": 50.0,
+        "frames_over_33ms": 6,
+        "layouts": 24,
+        "style_recalcs": 70,
         "all_runs_fps": [
-          34.3,
-          32.2,
-          32.1
+          32.9,
+          32.1,
+          32.9
         ]
       }
     }
@@ -51,46 +51,46 @@
     "on the dashboard, from the top bar": {
       "morph": {
         "frames": 57,
-        "seconds": 1.38,
-        "average_fps": 41.2,
-        "worst_frame_ms": 216.7,
-        "frames_over_33ms": 4,
+        "seconds": 1.43,
+        "average_fps": 39.8,
+        "worst_frame_ms": 266.6,
+        "frames_over_33ms": 3,
         "layouts": 46,
-        "style_recalcs": 141,
+        "style_recalcs": 142,
         "all_runs_fps": [
-          40.5,
+          38.4,
           41.2,
-          42.0
+          39.8
         ]
       },
       "return": {
-        "frames": 45,
-        "seconds": 1.1,
-        "average_fps": 40.9,
-        "worst_frame_ms": 200.1,
-        "frames_over_33ms": 6,
-        "layouts": 22,
-        "style_recalcs": 140,
+        "frames": 43,
+        "seconds": 1.07,
+        "average_fps": 40.3,
+        "worst_frame_ms": 183.3,
+        "frames_over_33ms": 5,
+        "layouts": 23,
+        "style_recalcs": 139,
         "all_runs_fps": [
-          40.9,
-          42.5,
+          41.5,
+          37.9,
           40.3
         ]
       }
     },
     "from the home page": {
       "handoff": {
-        "frames": 25,
-        "seconds": 1.0,
-        "average_fps": 25.0,
-        "worst_frame_ms": 299.9,
-        "frames_over_33ms": 8,
-        "layouts": 22,
-        "style_recalcs": 69,
+        "frames": 24,
+        "seconds": 1.03,
+        "average_fps": 23.2,
+        "worst_frame_ms": 333.3,
+        "frames_over_33ms": 9,
+        "layouts": 24,
+        "style_recalcs": 70,
         "all_runs_fps": [
-          27.0,
-          25.0,
-          19.3
+          23.2,
+          18.3,
+          23.8
         ]
       }
     }

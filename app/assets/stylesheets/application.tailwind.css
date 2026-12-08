@@ -34,9 +34,22 @@
   font-display: swap;
 }
 
+/* Until Geist arrives, text is set in a local face sized to Geist's
+   measurements (widths about 2% larger than Arial's, its ascent and
+   descent), so the swap moves nothing. Measured in Chrome, regular and
+   semibold, against Arial (Liberation Sans on Linux has the same metrics). */
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Helvetica Neue"), local("Helvetica");
+  size-adjust: 102%;
+  ascent-override: 99%;
+  descent-override: 29.4%;
+  line-gap-override: 0%;
+}
+
 @theme {
-  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Geist", "Geist Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Geist", "Geist Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace;
 
   /* Type scale (rem): 11 / 12 / 13 / 15 / 18 / 24 / 32 px */
@@ -790,6 +803,15 @@
   to { opacity: 1; transform: none; }
 }
 
+/* A notice arriving in the bar (a simulated alert, or a suggestion) drops
+   in, so the change of state is seen; it is already readable at its first
+   frame. The step that becomes current marks itself with a small settle of
+   its number. Both are transform and opacity only. */
+.notice:not([hidden]) { animation: notice-in 220ms var(--ease-out) both; }
+@keyframes notice-in { from { opacity: 0.4; transform: translateY(-6px); } }
+.step-button[aria-current="step"] .step-number { animation: step-on 200ms var(--ease-out); }
+@keyframes step-on { from { transform: scale(0.8); } }
+
 /* ---- Landing: what a widget does as it arrives -------------------------------
    Only for a widget that was not on screen before. The morph controller
    adds .is-landing and sets --land (ms) to the moment it lands. The fill
@@ -919,9 +941,12 @@
 :root[data-motion="none"] .dashboard.is-understood :is(.understanding > *, .stepper > li),
 :root[data-motion="none"] .dashboard.is-understood .command-bar::after,
 :root[data-motion="none"] .widget.is-landing :is(.hbar rect, .chart-heatmap svg),
-:root[data-motion="none"] .inspector[open] { animation: none; }
+:root[data-motion="none"] .inspector[open],
+:root[data-motion="none"] .notice:not([hidden]),
+:root[data-motion="none"] .step-button[aria-current="step"] .step-number { animation: none; }
 :root[data-motion="none"] .score-bar i { transition: none; }
 @media (prefers-reduced-motion: reduce) {
+  .notice:not([hidden]), .step-button[aria-current="step"] .step-number { animation: none; }
   .widget.is-landing :is(.kpi-spark, .chart-plot)::after { display: none; }
   .widget:hover { transform: none; }
   ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 120ms; animation-fill-mode: both; }
@@ -1338,18 +1363,21 @@ html { -webkit-tap-highlight-color: transparent; }
 .hero-slot { display: block; width: 100%; max-width: 38rem; }
 .hero .command-input { height: 3rem; max-width: none; padding: 0 1rem; border-radius: 10px; font-size: 1rem; background: var(--surface); box-shadow: var(--shadow-rest); }
 .hero .command-go { height: 3rem; padding: 0 1.25rem; font-size: 0.9375rem; border-radius: 10px; }
-.hero .goal-chips { @apply flex-col items-start; gap: 0.5rem; grid-column: 1 / -1; grid-row: 2; animation: rise-in 460ms var(--ease-out) both; animation-delay: 340ms; }
+.hero .goal-chips { @apply flex-col items-start; gap: 0.5rem; grid-column: 1 / -1; grid-row: 2; animation: rise-in 460ms var(--ease-out) both; animation-delay: 760ms; }
 .hero-scene { grid-column: 2; grid-row: 1; }
 /* On the dashboard the suggested goals are a strip above the grid. */
 .try-goals { @apply flex flex-row flex-wrap items-center; gap: 0.5rem 1rem; padding: 0 0 0.75rem; }
 .try-goals[hidden] { display: none; }
 
-/* It arrives in order: the mark assembles, then the words, the field, the goals. */
-.hero-copy > * { animation: rise-in 460ms var(--ease-out) both; animation-delay: calc(var(--n, 0) * 55ms + 120ms); }
-.hero-copy > :nth-child(2) { --n: 1; }
-.hero-copy > :nth-child(3) { --n: 2; }
-.hero-copy > :nth-child(4) { --n: 3; }
-.hero-copy > .hero-mark { animation: none; }
+/* It arrives in order: the mark assembles, the headline rises in word by
+   word, the line under it follows faster (each word's --d comes from
+   HomeHelper#rising_words: the gaps shrink, so it reads as one gesture),
+   then the field and the goals. Transform and opacity only, on words that
+   already hold their place, so nothing shifts. */
+.hero-line .word, .hero-sub .word { display: inline-block; animation: word-in 520ms var(--ease-out) both; animation-delay: calc(var(--d) + 120ms); }
+.hero-sub .word { animation-duration: 420ms; }
+@keyframes word-in { from { opacity: 0; transform: translateY(0.32em); } }
+.hero-copy > .hero-slot { animation: rise-in 460ms var(--ease-out) both; animation-delay: 640ms; }
 @keyframes rise-in { from { opacity: 0; transform: translateY(10px); } }
 .hero-mark .mark-cell { transform-box: fill-box; transform-origin: center; animation: mark-in 560ms var(--ease-out) both; }
 .hero-mark .mark-cell:nth-child(1) { --dx: -9px; --dy: -7px; animation-delay: 40ms; }
@@ -1358,10 +1386,13 @@ html { -webkit-tap-highlight-color: transparent; }
 .hero-mark .mark-cell:nth-child(4) { --dx: 12px; --dy: -12px; animation-delay: 320ms; }
 @keyframes mark-in { from { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.6); } }
 
-/* The scene: the 20 widgets in miniature, moving between layouts the
-   planner computed (see HeroScene). One unit is a grid column wide (--u)
-   and a widget row tall (--v). Each card carries its place in each layout
-   as custom properties; one animation steps through them. */
+/* The miniatures: the 20 widgets, moving between layouts the planner
+   computed (see HeroScene). One unit is a grid column wide (--u) and a
+   widget row tall (--v). Each card carries its place in every layout as
+   custom properties (--x0, --y0, … --o4); the stage's data-frame picks the
+   set in use, and a change of frame is a CSS transition of transform and
+   opacity. Cards land in reading order: each waits a little longer the
+   further down it is going (--y). */
 .hero-scene { position: relative; min-width: 0; }
 .scene-stage {
   position: relative;
@@ -1384,28 +1415,38 @@ html { -webkit-tap-highlight-color: transparent; }
 .scene-cell, .scene-heading {
   --u: calc(100cqw / 12);
   --v: calc(100cqw / 12 * 0.9);
+  --x: var(--x0); --y: var(--y0); --sx: var(--sx0); --sy: var(--sy0); --o: var(--o0);
   position: absolute;
   top: 0;
   left: 0;
   transform-origin: 0 0;
-  animation: 14s var(--ease-in-out) infinite;
+}
+.scene-stage[data-frame="1"] > * { --x: var(--x1); --y: var(--y1); --sx: var(--sx1); --sy: var(--sy1); --o: var(--o1); }
+.scene-stage[data-frame="2"] > * { --x: var(--x2); --y: var(--y2); --sx: var(--sx2); --sy: var(--sy2); --o: var(--o2); }
+.scene-stage[data-frame="3"] > * { --x: var(--x3); --y: var(--y3); --sx: var(--sx3); --sy: var(--sy3); --o: var(--o3); }
+.scene-stage[data-frame="4"] > * { --x: var(--x4); --y: var(--y4); --sx: var(--sx4); --sy: var(--sy4); --o: var(--o4); }
+/* The before-and-after slider: the cards follow it directly (--t, 0 to 1,
+   on the stage), between the first two layouts. */
+.scene-stage[data-scrub] > * {
+  --x: calc(var(--x0) + (var(--x1) - var(--x0)) * var(--t, 0));
+  --y: calc(var(--y0) + (var(--y1) - var(--y0)) * var(--t, 0));
+  --sx: calc(var(--sx0) + (var(--sx1) - var(--sx0)) * var(--t, 0));
+  --sy: calc(var(--sy0) + (var(--sy1) - var(--sy0)) * var(--t, 0));
+  --o: calc(var(--o0) + (var(--o1) - var(--o0)) * var(--t, 0));
+  transition: none;
 }
 .scene-cell {
   width: calc(var(--u) * var(--w));
   height: calc(var(--v) * var(--h));
-  transform: translate(calc(var(--u) * var(--x0)), calc(var(--v) * var(--y0))) scale(var(--sx0), var(--sy0));
-  opacity: var(--o0);
-  animation-name: scene-cell;
-  animation-delay: calc(var(--i) * 26ms);
+  transform: translate(calc(var(--u) * var(--x)), calc(var(--v) * var(--y))) scale(var(--sx), var(--sy));
+  opacity: var(--o);
+  transition: transform 720ms var(--ease-in-out), opacity 420ms var(--ease-out);
+  transition-delay: calc(var(--y) * 28ms);
   view-transition-class: widget;
 }
-@keyframes scene-cell {
-  0%, 16% { transform: translate(calc(var(--u) * var(--x0)), calc(var(--v) * var(--y0))) scale(var(--sx0), var(--sy0)); opacity: var(--o0); }
-  25%, 41% { transform: translate(calc(var(--u) * var(--x1)), calc(var(--v) * var(--y1))) scale(var(--sx1), var(--sy1)); opacity: var(--o1); }
-  50%, 66% { transform: translate(calc(var(--u) * var(--x2)), calc(var(--v) * var(--y2))) scale(var(--sx2), var(--sy2)); opacity: var(--o2); }
-  75%, 91% { transform: translate(calc(var(--u) * var(--x3)), calc(var(--v) * var(--y3))) scale(var(--sx3), var(--sy3)); opacity: var(--o3); }
-  100% { transform: translate(calc(var(--u) * var(--x0)), calc(var(--v) * var(--y0))) scale(var(--sx0), var(--sy0)); opacity: var(--o0); }
-}
+/* A layout whose plan asks for no motion is reached by a quick cross-fade:
+   out, a jump, back in (mini_controller.js). */
+.scene-stage[data-fade] > * { opacity: 0; transition: opacity 120ms ease-out; }
 .scene-cell::before {
   content: "";
   position: absolute;
@@ -1432,27 +1473,26 @@ html { -webkit-tap-highlight-color: transparent; }
   background: linear-gradient(90deg, var(--surface) 2px, transparent 2px) 0 0 / 12.5% 100%, linear-gradient(var(--surface) 2px, transparent 2px) 0 0 / 100% 34%,
               linear-gradient(105deg, color-mix(in srgb, var(--danger) 16%, var(--surface)), color-mix(in srgb, var(--danger) 72%, var(--surface)) 62%, color-mix(in srgb, var(--danger) 26%, var(--surface)));
 }
+/* A step heading arrives as its step's widgets land. */
 .scene-heading {
   width: 100%;
   height: calc(var(--v) * 0.42);
-  transform: translateY(calc(var(--v) * var(--y0)));
-  opacity: var(--o0);
-  animation-name: scene-heading;
+  transform: translateY(calc(var(--v) * var(--y)));
+  opacity: var(--o);
+  transition: transform 720ms var(--ease-in-out), opacity 300ms var(--ease-out) 320ms;
 }
 .scene-heading::before { content: ""; position: absolute; left: 6px; top: 50%; width: 7px; height: 7px; margin-top: -3px; border-radius: 50%; background: var(--accent); }
 .scene-heading::after { content: ""; position: absolute; left: 19px; top: 50%; width: 20%; height: 4px; margin-top: -1px; border-radius: 2px; background: var(--muted); opacity: 0.55; }
-@keyframes scene-heading {
-  0%, 16% { transform: translateY(calc(var(--v) * var(--y0))); opacity: var(--o0); }
-  25%, 41% { transform: translateY(calc(var(--v) * var(--y1))); opacity: var(--o1); }
-  50%, 66% { transform: translateY(calc(var(--v) * var(--y2))); opacity: var(--o2); }
-  75%, 91% { transform: translateY(calc(var(--v) * var(--y3))); opacity: var(--o3); }
-  100% { transform: translateY(calc(var(--v) * var(--y0))); opacity: var(--o0); }
-}
+/* The caption names the layout on show. */
 .scene-caption { @apply mt-2 flex items-center gap-1.5 pr-10 text-xs; line-height: 1.1rem; color: var(--muted); }
 .scene-caption-label { flex: none; }
 .scene-names { position: relative; min-width: 0; flex: 1; height: 1.1rem; }
-.scene-name { position: absolute; inset: 0; @apply truncate font-semibold; color: var(--ink-2); opacity: 0; animation: scene-name 14s linear infinite; animation-delay: calc((var(--k) - 4) * 3.5s); }
-@keyframes scene-name { 0%, 21.9% { opacity: 1; } 22%, 100% { opacity: 0; } }
+.scene-name { position: absolute; inset: 0; @apply truncate font-semibold; color: var(--ink-2); opacity: 0; transition: opacity 200ms var(--ease-out); }
+.hero-scene:has([data-frame="0"]) .scene-name[data-k="0"],
+.hero-scene:has([data-frame="1"]) .scene-name[data-k="1"],
+.hero-scene:has([data-frame="2"]) .scene-name[data-k="2"],
+.hero-scene:has([data-frame="3"]) .scene-name[data-k="3"],
+.hero-scene:has([data-frame="4"]) .scene-name[data-k="4"] { opacity: 1; }
 .scene-toggle {
   position: absolute;
   right: 0;
@@ -1469,8 +1509,47 @@ html { -webkit-tap-highlight-color: transparent; }
 .scene-toggle:hover { border-color: var(--accent); color: var(--accent); }
 .scene-toggle-play, .scene-toggle[aria-pressed="true"] .scene-toggle-pause { display: none; }
 .scene-toggle[aria-pressed="true"] .scene-toggle-play { display: inline-flex; }
-/* It does not run where nobody is watching, or once it has been paused. */
-.hero-scene:is([data-paused], [data-offscreen], [data-tab-hidden], [data-frozen]) :is(.scene-cell, .scene-heading, .scene-name) { animation-play-state: paused; }
+
+/* The goal the demonstration "types": a picture over the empty field, one
+   span per character, each fading in at its moment (--t, from
+   HomeHelper#typed_chars). Opacity only; every character holds its place
+   from the start, so the line never reflows. It is hidden the moment the
+   visitor uses the field, and the field's own placeholder hides while it
+   shows. */
+.ghost {
+  position: absolute;
+  inset: 0 5.25rem 0 calc(1rem + 1px);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  font-size: 1rem;
+  color: var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ghost-line { display: none; }
+.ghost-line[data-on] { display: block; }
+.ghost-ch { opacity: 0; }
+.ghost-line[data-on] .ghost-ch { animation: ghost-type 1ms linear both; animation-delay: var(--t); }
+@keyframes ghost-type { to { opacity: 1; } }
+.hero:not([data-user]):has(.ghost-line[data-on]) .command-input::placeholder { color: transparent; }
+/* What the rules tier reads in it, under the bar: stacked in one grid cell,
+   so the row is as tall as its tallest set from the start and showing a set
+   moves nothing. */
+.hero-reading { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0.625rem 0 0; font-size: 0.75rem; color: var(--muted); opacity: 0; transition: opacity 200ms var(--ease-out); }
+.hero:has(.token-set[data-on]) .hero-reading { opacity: 1; }
+.reading-label { flex: none; line-height: 1.375rem; }
+.token-sets { display: grid; min-width: 0; flex: 1; }
+.token-set { grid-area: 1 / 1; display: flex; flex-wrap: wrap; gap: 0.375rem; visibility: hidden; }
+.token-set[data-on] { visibility: visible; }
+.token-set[data-on] .suggest-token { animation: token-in 260ms var(--ease-out) both; animation-delay: calc(var(--j) * 70ms); }
+@keyframes token-in { from { opacity: 0; transform: translateY(4px) scale(0.96); } }
+/* Between goals the old one fades; once the visitor uses the field, both go at once. */
+.hero[data-leaving] :is(.ghost, .hero-reading) { opacity: 0; transition: opacity 200ms ease-out; }
+.hero[data-user] :is(.ghost, .hero-reading) { visibility: hidden; }
+/* Held still (pointer, focus, the pause button, off screen, a hidden tab):
+   the typing and the tokens stop where they are. */
+.hero[data-paused] :is(.ghost-ch, .suggest-token) { animation-play-state: paused; }
 
 @media (max-width: 899px) {
   .hero { grid-template-columns: minmax(0, 1fr); padding-top: 0.5rem; }
@@ -1565,22 +1644,32 @@ table.data tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 55
    plan's own "motion" value, because on the dashboard a change of profile
    takes effect before any new plan is made. */
 :root:is([data-motion="none"], [data-profile="reduced_motion"], [data-profile="simplified"]) {
-  & :is(.hero-copy > *, .hero .goal-chips, .hero-mark .mark-cell, .scene-name, .side-item, .btn, .chip) { animation: none; transition: none; }
-  & .scene-cell { animation: none; transform: translate(calc(var(--u) * var(--x1)), calc(var(--v) * var(--y1))) scale(var(--sx1), var(--sy1)); opacity: var(--o1); }
-  & .scene-heading { animation: none; transform: translateY(calc(var(--v) * var(--y1))); opacity: var(--o1); }
-  & .scene-name[style*="--k: 1"] { opacity: 1; }
-  & .scene-toggle { display: none; }
+  & :is(.hero-copy > *, .hero .goal-chips, .hero-mark .mark-cell, .word, .side-item, .btn, .chip) { animation: none; transition: none; }
+  & :is(.scene-cell, .scene-heading) { transition: opacity 160ms ease-out; }
+  & .hero-stage > * { --x: var(--x1); --y: var(--y1); --sx: var(--sx1); --sy: var(--sy1); --o: var(--o1); }
+  & .hero-scene .scene-name { opacity: 0; transition: none; }
+  & .hero-scene .scene-name[data-k="1"] { opacity: 1; }
+  & .hero-reading { opacity: 1; }
+  & .token-set[data-k="1"] { visibility: visible; }
+  & .token-set .suggest-token { animation: none; }
+  & :is(.scene-toggle, .ghost) { display: none; }
+  & .cta-arrow { transition: none; }
   & :is(.sidebar, .scrim) { transition: none; animation: none; }
   & .control .control-run svg { animation: none; }
   & .control .control-done { animation: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .control[data-state] .control-run svg, .control[data-state] .control-done { animation: none; }
-  .hero-copy > *, .hero .goal-chips, .hero-mark .mark-cell, .scene-name { animation: none; }
-  .scene-cell { animation: none; transform: translate(calc(var(--u) * var(--x1)), calc(var(--v) * var(--y1))) scale(var(--sx1), var(--sy1)); opacity: var(--o1); }
-  .scene-heading { animation: none; transform: translateY(calc(var(--v) * var(--y1))); opacity: var(--o1); }
-  .scene-name[style*="--k: 1"] { opacity: 1; }
-  .scene-toggle { display: none; }
+  .hero-copy > .hero-slot, .hero .goal-chips, .hero-mark .mark-cell, :is(.hero-line, .hero-sub) .word { animation: none; }
+  :is(.scene-cell, .scene-heading) { transition: opacity 160ms ease-out; }
+  .hero-stage > * { --x: var(--x1); --y: var(--y1); --sx: var(--sx1); --sy: var(--sy1); --o: var(--o1); }
+  .hero-scene .scene-name { opacity: 0; transition: none; }
+  .hero-scene .scene-name[data-k="1"] { opacity: 1; }
+  .hero-reading { opacity: 1; }
+  .token-set[data-k="1"] { visibility: visible; }
+  .token-set .suggest-token { animation: none; }
+  .scene-toggle, .ghost { display: none; }
+  .cta-arrow { transition: none; }
 }
 
 /* ---- The command bar's suggestion list ---------------------------------------
@@ -1860,6 +1949,16 @@ body { font-size: 0.875rem; line-height: 1.45; }
   letter-spacing: 0;
   font-weight: 500;
 }
+/* It grows a little out of its entry as it appears (scale, so it reads the
+   same whether it sits beside the entry or above it), and lingers a moment
+   as it goes instead of vanishing. */
+.sidebar .dock-reason, .library-phone-slot .dock-reason {
+  scale: 0.97;
+  transition: opacity 140ms var(--ease-out), scale 160ms var(--ease-out), visibility 0s linear 160ms;
+}
+.dock-chip:is(:hover, :focus-visible) + .dock-reason { scale: 1; transition-delay: 0s; }
+:root[data-motion="none"] .dock-reason { scale: 1; }
+@media (prefers-reduced-motion: reduce) { .dock-reason { scale: 1; } }
 .dock-item { anchor-scope: --chip; }
 .dock-chip { anchor-name: --chip; }
 @supports (anchor-name: --a) {
@@ -2216,7 +2315,7 @@ table.data td.num { font-family: var(--font-sans); font-size: 0.8125rem; }
 .home-h2 { margin: 0 0 1.5rem; font-size: 1.5rem; font-weight: 650; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
 .home-lede { max-width: 62ch; margin: -0.75rem 0 1.5rem; color: var(--muted); line-height: 1.55; text-wrap: pretty; }
 .home-steps, .home-facts { display: grid; gap: 1.5rem; margin: 0; padding: 0; list-style: none; counter-reset: step; }
-.home-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.home-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 62rem; }
 .home-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .home-steps > li, .home-facts > li {
   padding: var(--card-pad, 1.5rem);
@@ -2243,29 +2342,147 @@ table.data td.num { font-family: var(--font-sans); font-size: 0.8125rem; }
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
-.home-steps h3 { margin: 0 0 0.375rem; font-size: 1rem; font-weight: 600; color: var(--ink); }
+.home-steps h3 { margin: 0 0 0.375rem; font-size: 1rem; font-weight: 600; color: var(--ink); text-wrap: balance; }
 .home-steps p { margin: 0; }
 .home-facts strong { display: block; margin-bottom: 0.25rem; color: var(--ink); }
 .home-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; max-width: 40rem; padding: 1.5rem; border: 1px dashed var(--line); border-radius: 16px; color: var(--muted); }
 .home-empty p { margin: 0; }
-#your-runs .timer-table { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow-rest); }
-#your-runs .timer-table :is(th, td) { padding-inline: 1rem; }
+#your-timer-runs .timer-table { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow-rest); }
+#your-timer-runs .timer-table :is(th, td) { padding-inline: 1rem; }
 .home-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 2rem; padding: 2rem 0 3rem; border-top: 1px solid var(--line); font-size: 0.75rem; color: var(--muted); }
 .home-foot p { margin: 0; }
+.home-section { scroll-margin-top: 1rem; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:has(.home-body):not([data-profile="reduced_motion"], [data-profile="simplified"]) { scroll-behavior: smooth; }
+}
+
+/* The one thing to do next: a calm hover, the caret leaning the way it goes. */
+.home-cta { gap: 0.375rem; }
+.cta-arrow { display: inline-flex; margin-right: -0.25rem; transition: transform 160ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .home-cta:hover .cta-arrow { transform: translateX(2px); }
+}
+
+/* ---- Sections rise in as they scroll into view ---------------------------------
+   Once each, a short rise and a fade (translate and opacity: the cards'
+   own transform is left free for the tilt). Only when the head set
+   data-reveal, which it does only when motion is wanted; otherwise
+   everything is simply there. Cards in a row follow each other with gaps
+   that shrink. */
+[data-reveal] { transition: opacity 520ms var(--ease-out), translate 520ms var(--ease-out); }
+:root[data-reveal] [data-reveal]:not([data-shown]) { opacity: 0; translate: 0 14px; }
+:is(.home-steps, .home-facts) > li {
+  transition: opacity 520ms var(--ease-out) var(--rd, 0ms), translate 520ms var(--ease-out) var(--rd, 0ms), transform 240ms var(--ease-out);
+}
+:is(.home-steps, .home-facts) > li:nth-child(2) { --rd: 70ms; }
+:is(.home-steps, .home-facts) > li:nth-child(3) { --rd: 120ms; }
+:is(.home-steps, .home-facts) > li:nth-child(4) { --rd: 150ms; }
+
+/* ---- How it works: each step shows itself as it scrolls into view -------------
+   The final state is the default; the start state applies only before the
+   card has been seen, so without motion each figure is drawn complete. */
+/* The four cards share their rows (number, figure, heading, text), so the
+   figures and headings line up across a row whatever each figure needs. */
+.home-steps > li { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
+.step-fig {
+  position: relative;
+  min-height: 7.5rem;
+  margin: 0 0 1rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-2) 70%, var(--canvas));
+}
+/* 1. Signals flow into one goal: what was typed, a simulated alert, recent activity. */
+.fig-signals { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: repeat(3, 1fr); align-items: center; padding: 0.5rem 0.75rem; }
+.signal { grid-column: 1; display: flex; align-items: center; gap: 0.375rem; min-width: 0; }
+.signal-name { flex: none; padding: 0.0625rem 0.4375rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 0.6875rem; line-height: 1.5; color: var(--ink-2); }
+.signal-line { position: relative; flex: 1; min-width: 0.75rem; height: 2px; margin-right: 0.375rem; background: var(--line); container-type: inline-size; }
+.signal-line i { position: absolute; left: 0; top: -2px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: 0; }
+.signal-goal { grid-column: 2; grid-row: 1 / -1; padding: 0.375rem 0.625rem; border: 1px solid var(--accent); border-radius: 8px; background: var(--surface); font-size: 0.75rem; font-weight: 600; color: var(--ink); }
+[data-shown] .signal-line i { animation: signal-flow 900ms var(--ease-in-out) both; animation-delay: calc(var(--s) * 160ms + 250ms); }
+[data-shown] .signal-goal { animation: goal-take 420ms var(--ease-out) both; animation-delay: 1380ms; }
+@keyframes signal-flow { from { opacity: 1; transform: none; } 85% { opacity: 1; } to { opacity: 0; transform: translateX(calc(100cqw - 6px)); } }
+@keyframes goal-take { 45% { transform: scale(1.06); } }
+/* 2. The goal turns into tokens. */
+.fig-tokens { display: flex; flex-direction: column; justify-content: center; gap: 0.5rem; padding: 0.625rem 0.75rem; }
+.fig-goal { font-size: 0.75rem; line-height: 1.35; color: var(--ink-2); }
+.fig-token-list { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+[data-shown] .fig-token-list .suggest-token { animation: token-in 280ms var(--ease-out) both; animation-delay: calc(var(--j) * 80ms + 450ms); }
+/* 3. Every widget is scored (the bars fill, in registry order), then ranked (the rows sort). */
+.fig-scores { padding: 0.5rem 0.75rem; }
+.score-row {
+  position: absolute;
+  inset: 0.5rem 0.75rem auto;
+  height: calc((7.5rem - 1rem - 2px) / var(--rows));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32% 2rem;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.6875rem;
+  transform: translateY(calc(var(--to) * 100%));
+}
+.score-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.score-track { height: 6px; overflow: hidden; border-radius: 3px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.score-track i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left; transform: scaleX(var(--s)); }
+.score-value { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+[data-shown] .score-track i { animation: score-fill 520ms var(--ease-out) both; animation-delay: calc(var(--from) * 70ms + 300ms); }
+[data-shown] .score-row { animation: score-sort 640ms var(--ease-in-out) both; animation-delay: 1150ms; }
+@keyframes score-fill { from { transform: scaleX(0); } }
+@keyframes score-sort { from { transform: translateY(calc(var(--from) * 100%)); } }
+/* 4. The grid rearranges: the dashboard becomes the flagship workspace. */
+.fig-grid { display: flex; align-items: center; justify-content: center; padding: 0.375rem; }
+.fig-grid .scene-stage { width: 100%; max-width: 15rem; border: 0; border-radius: 6px; }
+.fig-grid .scene-stage > * { --x: var(--x1); --y: var(--y1); --sx: var(--sx1); --sy: var(--sy1); --o: var(--o1); transition-delay: calc(var(--y) * 28ms + 450ms); }
+:root[data-reveal] [data-reveal]:not([data-shown]) .fig-grid .scene-stage > * { --x: var(--x0); --y: var(--y0); --sx: var(--sx0); --sy: var(--sy0); --o: var(--o0); }
+
+/* ---- The miniatures the visitor drives ---------------------------------------- */
+.mini { display: grid; gap: 1rem; max-width: 56rem; }
+.mini-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.mini-range { flex: 1; min-width: 8rem; min-height: 2.75rem; accent-color: var(--accent); cursor: grab; }
+.mini-range:active { cursor: grabbing; }
+.mini .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.profile-buttons { gap: 0.5rem; }
+.mini-notes { display: grid; }
+.mini-note { grid-area: 1 / 1; margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--muted); }
+.mini-note-sizer { visibility: hidden; }
+
+/* ---- Numbers, counted once as they scroll into view -----------------------------
+   An odometer: each digit is a column of 0 to 9 that slides (transform
+   only) to its value. Fixed-width digits, so the figure never changes width. */
+.home-numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem 1.5rem; margin: 0 0 2rem; padding: 0; list-style: none; }
+.home-numbers li { display: flex; flex-direction: column; gap: 0.375rem; }
+.home-number { font-size: 2rem; font-weight: 650; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.home-number-label { font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+.home-numbers li { min-width: 0; }
+.odo { display: inline-flex; flex-wrap: wrap; max-width: 100%; }
+.odo-digit { display: inline-block; height: 1.1em; overflow: hidden; }
+.odo-strip { display: flex; flex-direction: column; transform: translateY(calc(var(--n) * -1.1em)); }
+.odo-strip > span { height: 1.1em; }
+[data-shown] .odo-strip { animation: odo-roll 1100ms var(--ease-out) both; animation-delay: calc(var(--i) * 60ms + 150ms); }
+@keyframes odo-roll { from { transform: none; } }
+
 @media (max-width: 1023px) {
-  .home-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-facts { grid-template-columns: minmax(0, 1fr); }
+  .home-links { display: none; }
+  .home-numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
-  .home-links { display: none; }
   .home-hero { padding: 2rem 0 2.5rem; }
 }
 @media (max-width: 560px) {
   .home-nav { gap: 0.75rem; }
   .home-label { display: none; }
   .home-hero .command-input { padding: 0 0.75rem; font-size: 0.9375rem; }
+  .ghost { left: calc(0.75rem + 1px); font-size: 0.9375rem; right: 4.5rem; }
   .home-steps { grid-template-columns: minmax(0, 1fr); }
   .home-section { padding: 2.5rem 0; }
+  .home-number { font-size: 1.625rem; }
+}
+/* Without motion, every figure is drawn complete and nothing tilts or rolls. */
+:root:is([data-profile="reduced_motion"], [data-profile="simplified"]) :is(.home-steps, .home-facts) > li { transform: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.home-steps, .home-facts) > li { transform: none !important; }
 }
 
 /* ---- The hand-off from the home page to the dashboard ---------------------------

@@ -16,27 +16,11 @@ class SuggestionsController < ApplicationController
 
   def show
     text = params[:q].to_s.squish.first(MAX_LENGTH)
-    render json: { query: text, understood: understood(text), references: references(text) }
+    understood = text.present? ? GoalReading.read(text, catalog: EntityCatalog.from_database) : nil
+    render json: { query: text, understood: understood, references: references(text) }
   end
 
   private
-
-  # { task_type:, time_range:, urgency:, entities: [{ kind:, code:, label: }],
-  #   confident: } or nil when the rules recognise nothing yet.
-  def understood(text)
-    return nil if text.blank?
-
-    catalog = EntityCatalog.from_database
-    result = RulesClassifier.classify(text, catalog: catalog)
-    intent = result.intent
-    return nil unless intent
-
-    entities = intent.entities.flat_map do |kind, codes|
-      codes.map { |code| { kind: kind, code: code, label: catalog.label(kind, code) || code } }
-    end
-    { task_type: intent.task_type, time_range: intent.time_range[:preset], urgency: intent.urgency,
-      entities: entities, confident: result.confidence >= IntentEngine::THRESHOLD }
-  end
 
   # Payment references that start with the word being typed.
   def references(text)

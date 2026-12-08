@@ -52,7 +52,45 @@ RSpec.describe HeroScene do
 
   it "names each layout by its goal, in the suggested goals' own words" do
     expect(scene.captions).to eq([ "The dashboard", "Investigate today's failed transactions",
-                                   "Prepare yesterday's settlement report", "Sort out refunds for Urban Threads" ])
+                                   "Urgent: why are Kaveri Bank UPI payments failing?",
+                                   "Sort out refunds for Urban Threads", "Prepare yesterday's settlement report" ])
+  end
+
+  describe "the before-and-after miniature" do
+    it "is the dashboard and the flagship workspace, as in the hero" do
+      pair = described_class.build(:before_after)
+      expect(pair.captions).to eq(scene.captions.first(2))
+      expect(pair.cells.map { |cell| cell.frames.size }.uniq).to eq([ 2 ])
+      expect(pair.cells.map { |cell| cell.frames.first(2) }).to eq(scene.cells.map { |cell| cell.frames.first(2) })
+    end
+  end
+
+  describe "the profiles miniature" do
+    let(:profiles) { described_class.build(:profiles) }
+    let(:plan_for) do
+      ->(profile) { LayoutPlanner.plan(intent: SampleIntents.fetch("investigate_failures"), registry: Widgets.registry, viewport: :desktop, profile: profile) }
+    end
+
+    it "has one layout per profile, named as in the profile menu, and travels only where the plan moves" do
+      expect(profiles.captions).to eq(LayoutPlanner::PROFILES.map { |profile| described_class::PROFILE_NAMES.fetch(profile) })
+      expect(profiles.moves).to eq(LayoutPlanner::PROFILES.map { |profile| plan_for.call(profile).motion == :move })
+    end
+
+    it "draws a one-step-at-a-time layout as the screen first shows it: the first step's widgets, the rest out of sight" do
+      %i[low_vision simplified].each do |profile|
+        plan = plan_for.call(profile)
+        layout = LayoutPlanner::PROFILES.index(profile)
+        first, later = plan.placements.partition { |placement| placement.step == plan.steps.first.key }
+        shown = ->(placement) { profiles.cells.find { |cell| cell.id == placement.widget_id }.frames[layout].last }
+        expect(first.map(&shown)).to all(eq(1)), profile.to_s
+        expect(later.map(&shown)).to all(eq(0)), profile.to_s
+      end
+    end
+
+    it "gives the profiles that keep the default plan the default layout" do
+      default, keyboard, reduced = %i[default keyboard_only reduced_motion].map { |profile| LayoutPlanner::PROFILES.index(profile) }
+      expect(profiles.cells.map { |cell| [ cell.frames[keyboard], cell.frames[reduced] ] }).to eq(profiles.cells.map { |cell| [ cell.frames[default] ] * 2 })
+    end
   end
 
   it "shows a step heading only in layouts that have that step" do

@@ -8,3 +8,14 @@ import "./controllers"
 // button and would restore its own cached copy of the page over the morph.
 Turbo.session.drive = false
 Turbo.session.history.stop()
+
+// "Skip to content" moves focus to the content without writing "#main" into
+// the address; its href is only the fallback without JavaScript.
+document.addEventListener("click", (event) => {
+  const link = event.target.closest?.("a.skip-link")
+  const target = link && document.getElementById(link.hash.slice(1))
+  if (!target) return
+  event.preventDefault()
+  target.tabIndex = -1
+  target.focus()
+})

@@ -1,0 +1,16 @@
+<%# A miniature of the 20 widgets (see HeroScene): each card carries its place
+    in every layout as custom properties, and the stage's data-frame says
+    which layout is on show. Changing it moves the cards (CSS transitions,
+    transform and opacity only). It demonstrates the mechanism and carries no
+    information of its own, so it is hidden from assistive technology; the
+    text and controls beside it say the same thing in words.
+    locals: scene, stage_data (data attributes for the stage), css %>
+<%= tag.div class: [ "scene-stage", local_assigns[:css] ], data: { frame: 0, **local_assigns.fetch(:stage_data, {}) }, aria: { hidden: true } do %>
+  <% scene.headings.each do |frames| %>
+    <span class="scene-heading" style="<%= frame_style(frames, %w[y o]) %>"></span>
+  <% end %>
+  <% scene.cells.each_with_index do |cell, index| %>
+    <span class="scene-cell" data-kind="<%= cell.kind %>" data-widget-id="<%= cell.id %>"
+          style="--i: <%= index %>; --w: <%= cell.width %>; --h: <%= cell.height %>; <%= frame_style(cell.frames, %w[x y sx sy o]) %>"></span>
+  <% end %>
+<% end %>

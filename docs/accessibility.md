@@ -143,12 +143,17 @@ This project makes **no claim of conformance** to WCAG or any other standard.
 - On small screens the sidebar is a drawer: the menu button says whether it
   is open, focus moves into it, Escape closes it and returns focus to the
   button, and it is out of the tab order while closed.
-- The home page's moving scene is decorative and hidden from assistive
-  technology; the line beside it says the same thing in words. It has a
-  pause button, pauses off screen and in a hidden tab, and is a still
-  picture in the reduced-motion and simplified profiles and under
-  `prefers-reduced-motion`, where the hand-off into the dashboard is skipped
-  too. The home page has its own skip link, one `h1`, headed sections and
+- The home page's moving scene, its typed goal and its tokens are
+  decorative and hidden from assistive technology; the line beside it says
+  the same thing in words, and the typing is never the field's value. It
+  has a pause button, holds still on hover and while anything in the hero
+  has focus, pauses off screen and in a hidden tab, and stops once the
+  visitor types. In the reduced-motion and simplified profiles and under
+  `prefers-reduced-motion` it is a still picture, nothing below it rises in,
+  tilts or counts, and the hand-off into the dashboard is skipped too. The
+  before-and-after slider is a native range input with a spoken value, with
+  a button at each end; the profile buttons are toggle buttons whose note
+  is a polite status message. The home page has its own skip link, one `h1`, headed sections and
   the same command bar (combobox) as the dashboard; axe runs on it in both
   themes at 1440 and 390 pixels.
 - Status is never colour alone: every pill carries its word.

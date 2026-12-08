@@ -1,14 +1,16 @@
 <% content_for :title, "Morph · A payments dashboard that rebuilds itself around your goal" %>
 <% content_for :description, "State a goal and Morph's planner moves the widgets that matter into a step-by-step workspace. All data is synthetic." %>
-<div class="home" data-controller="scene">
+<% typed = HeroScene::GOALS.map { |name| typed_chars(HeroScene.goal_text(name)) } %>
+<div class="home">
   <header class="home-nav">
     <%= link_to root_path, class: "brand", aria: { label: "Morph home page" } do %>
       <%= render "shared/mark", size: 26 %><span class="brand-name" translate="no">Morph</span>
     <% end %>
     <nav class="home-links" aria-label="On this page">
-      <a href="#how">How it works</a>
-      <a href="#real">What is real</a>
-      <a href="#your-runs">Your timer runs</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#before-and-after">Before and after</a>
+      <a href="#what-is-real">What is real</a>
+      <a href="#your-timer-runs">Your timer runs</a>
     </nav>
     <span class="home-nav-end">
       <%= render "dashboard/data_labels", css: "home-label" %>
@@ -16,18 +18,28 @@
         <%= icon("circle-half") %><span class="sr-only">Theme: <span data-theme-target="label">Light</span></span>
         <span class="icon-tip" id="home-theme-tip" aria-hidden="true">Change the theme</span>
       </button>
-      <%= link_to "Open the dashboard", app_path, class: "btn btn-primary home-cta" %>
+      <%= link_to app_path, class: "btn btn-primary home-cta" do %>Open the dashboard<span class="cta-arrow" aria-hidden="true"><%= icon("caret-right", size: 14) %></span><% end %>
     </span>
   </header>
 
   <main id="main">
-    <section class="hero home-hero" aria-labelledby="home-title">
+    <%# The hero demonstrates the whole idea, in a loop: a goal is typed into
+        the command bar, the rules tier's tokens appear under it, and the
+        miniature moves into the layout the planner gives that goal. The
+        typing is a picture over the field, never its value, and it stops as
+        soon as the visitor uses the field. See scene_controller.js. %>
+    <section class="hero home-hero" aria-labelledby="home-title" data-controller="scene"
+             data-scene-typing-value="<%= typed.map(&:last).to_json %>"
+             data-action="focusin->scene#focused focusout->scene#blurred">
       <div class="hero-copy">
         <%= render "shared/mark", css: "hero-mark", size: 40 %>
-        <h1 class="hero-line" id="home-title">State your goal. The dashboard <em>rebuilds itself</em> around it.</h1>
-        <p class="hero-sub">Morph is a payments operations dashboard with 20 widgets. Say what you are trying to do, and a planner on the server moves the widgets that matter into a step-by-step workspace and keeps the rest in a library.</p>
+        <% words, next_word = rising_words("State your goal. The dashboard") %>
+        <% em, next_word = rising_words("rebuilds itself", from: next_word) %>
+        <h1 class="hero-line" id="home-title"><%= words %> <em><%= em %></em> <%= rising_words("around it.", from: next_word).first %></h1>
+        <p class="hero-sub"><%= rising_words("Morph is a payments operations dashboard with 20 widgets. Say what you are trying to do, and a planner on the server moves the widgets that matter into a step-by-step workspace and keeps the rest in a library.", step: 22, start: 380).first %></p>
         <div class="command-slot hero-slot">
           <div class="command-wrap" data-scene-target="command" data-controller="suggest"
+               data-action="mouseenter->scene#hover mouseleave->scene#unhover"
                data-suggest-url-value="<%= understand_path %>"
                data-suggest-options-value="<%= @token_options.to_json %>"
                data-suggest-goals-value="<%= @suggestions.to_json %>">
@@ -37,8 +49,11 @@
               <input id="goal-input" class="command-input" type="text" name="goal" maxlength="300" autocomplete="off" required
                      placeholder="State a goal, like failed UPI today…"
                      role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="goal-suggestions"
-                     data-suggest-target="input"
-                     data-action="input->suggest#typed keydown->suggest#keydown blur->suggest#blurred">
+                     data-suggest-target="input" data-scene-target="input"
+                     data-action="input->suggest#typed input->scene#typed keydown->suggest#keydown blur->suggest#blurred">
+              <span class="ghost" aria-hidden="true">
+                <% typed.each_with_index do |(chars, _ms), k| %><span class="ghost-line" data-k="<%= k + 1 %>" data-scene-target="ghost"><%= chars %></span><% end %>
+              </span>
               <button type="submit" class="btn btn-primary command-go">Go</button>
               <div class="suggest" data-suggest-target="popup" hidden>
                 <p class="suggest-none" data-suggest-target="none" role="status" hidden>Nothing matches that yet. Try one of the suggested goals:</p>
@@ -46,6 +61,18 @@
               </div>
             </form>
           </div>
+          <%# What the rules tier reads in each goal the demo types: the same
+              tokens the suggestion list shows for typed text. %>
+          <p class="hero-reading" aria-hidden="true">
+            <span class="reading-label">Understood as</span>
+            <span class="token-sets">
+              <% @hero_tokens.each_with_index do |tokens, k| %>
+                <span class="token-set" data-k="<%= k + 1 %>" data-scene-target="reading">
+                  <% tokens.each_with_index do |(label, value), j| %><span class="suggest-token" style="--j: <%= j %>"><span class="suggest-token-label"><%= label %></span> <%= value %></span><% end %>
+                </span>
+              <% end %>
+            </span>
+          </p>
         </div>
       </div>
       <div class="goal-chips">
@@ -56,45 +83,118 @@
           <% end %>
         </ul>
       </div>
-      <%= render "home/scene", scene: @scene %>
+      <div class="hero-scene" data-scene-target="scene" data-action="mouseenter->scene#hover mouseleave->scene#unhover">
+        <%= render "home/mini", scene: @scene, css: "hero-stage", stage_data: { scene_target: "stage" } %>
+        <p class="scene-caption" aria-hidden="true">
+          <span class="scene-caption-label">Planned for</span>
+          <span class="scene-names"><% @scene.captions.each_with_index do |caption, k| %><span class="scene-name" data-k="<%= k %>"><%= caption %></span><% end %></span>
+        </p>
+        <button type="button" class="scene-toggle" data-action="scene#toggle" data-scene-target="toggle" aria-pressed="false">
+          <span class="scene-toggle-pause"><%= icon("pause", size: 14) %></span><span class="scene-toggle-play"><%= icon("play", size: 14) %></span>
+          <span class="sr-only">Pause the demo</span>
+        </button>
+      </div>
     </section>
 
-    <section class="home-section" id="how" aria-labelledby="how-title">
-      <h2 class="home-h2" id="how-title">How it works</h2>
+    <section class="home-section" id="how-it-works" aria-labelledby="how-title">
+      <h2 class="home-h2" id="how-title" data-reveal>How it works</h2>
       <ol class="home-steps">
-        <li>
+        <li data-reveal data-action="pointerenter->home#tiltStart pointermove->home#tilt pointerleave->home#tiltEnd">
+          <div class="step-fig fig-signals" aria-hidden="true">
+            <% [ "Typed goal", "Simulated alert", "Recent activity" ].each_with_index do |name, s| %>
+              <span class="signal" style="--s: <%= s %>"><span class="signal-name"><%= name %></span><span class="signal-line"><i></i></span></span>
+            <% end %>
+            <span class="signal-goal">One goal</span>
+          </div>
           <h3>You state a goal</h3>
           <p>Type it in the command bar, or pick a suggested one. A simulated alert or what you have been doing can also suggest a goal; Morph only ever offers it.</p>
         </li>
-        <li>
+        <li data-reveal data-action="pointerenter->home#tiltStart pointermove->home#tilt pointerleave->home#tiltEnd">
+          <div class="step-fig fig-tokens" aria-hidden="true">
+            <span class="fig-goal">“<%= @example_goal %>”</span>
+            <span class="fig-token-list">
+              <% @example_tokens.each_with_index do |(label, value), j| %><span class="suggest-token" style="--j: <%= j %>"><span class="suggest-token-label"><%= label %></span> <%= value %></span><% end %>
+            </span>
+          </div>
           <h3>It is understood as an intent</h3>
           <p>A rules classifier turns the goal into a task, the banks and merchants named, a time range and an urgency. A language model is asked only when the rules are unsure, and the page says which one answered.</p>
         </li>
-        <li>
+        <li data-reveal data-action="pointerenter->home#tiltStart pointermove->home#tilt pointerleave->home#tiltEnd">
+          <% top = @scores.map(&:last).max %>
+          <% ranks = @scores.each_with_index.sort_by { |(_, score), index| [ -score, index ] }.map(&:last) %>
+          <div class="step-fig fig-scores" aria-hidden="true" style="--rows: <%= @scores.size %>">
+            <% @scores.each_with_index do |(title, score), index| %>
+              <span class="score-row" style="--from: <%= index %>; --to: <%= ranks.index(index) %>">
+                <span class="score-name"><%= title %></span>
+                <span class="score-track"><i style="--s: <%= (score / top).round(3) %>"></i></span>
+                <span class="score-value"><%= format("%.2f", score) %></span>
+              </span>
+            <% end %>
+          </div>
           <h3>A planner lays out the page</h3>
           <p>A deterministic planner scores all 20 widgets for that intent, your screen and your accessibility profile, and works out the steps, the sizes and a reason for every widget. There are no templates.</p>
         </li>
-        <li>
+        <li data-reveal data-action="pointerenter->home#tiltStart pointermove->home#tilt pointerleave->home#tiltEnd">
+          <div class="step-fig fig-grid" aria-hidden="true">
+            <%= render "home/mini", scene: @before_after %>
+          </div>
           <h3>The same widgets move, and learn</h3>
           <p>The widgets travel into the new layout. Pinning or dismissing one changes what the same kind of goal gives you next time, and “Why this layout” shows every score.</p>
         </li>
       </ol>
     </section>
 
-    <section class="home-section" id="real" aria-labelledby="real-title">
-      <h2 class="home-h2" id="real-title">What is real and what is not</h2>
+    <section class="home-section" id="before-and-after" aria-labelledby="before-title">
+      <h2 class="home-h2" id="before-title" data-reveal>Before and after</h2>
+      <p class="home-lede" data-reveal>The same 20 widgets: the dashboard as it opens, and the workspace the planner builds for “<%= HeroScene.goal_text(HeroScene::FLAGSHIP) %>”. Drag the slider, or choose either end.</p>
+      <div class="mini" data-reveal data-controller="mini" data-mini-moves-value="<%= @before_after.moves.to_json %>">
+        <%= render "home/mini", scene: @before_after, stage_data: { mini_target: "stage" } %>
+        <div class="mini-controls">
+          <button type="button" class="btn mini-end" aria-pressed="true" data-mini-target="button" data-mini-frame-param="0" data-action="mini#show">The dashboard</button>
+          <input type="range" class="mini-range" min="0" max="100" step="1" value="0" aria-label="From the dashboard to the workspace"
+                 aria-valuetext="The dashboard" data-mini-target="range" data-action="input->mini#scrub">
+          <button type="button" class="btn mini-end" aria-pressed="false" data-mini-target="button" data-mini-frame-param="1" data-action="mini#show">The workspace</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="home-section" id="accessibility" aria-labelledby="profiles-title">
+      <h2 class="home-h2" id="profiles-title" data-reveal>One goal, five ways of working</h2>
+      <p class="home-lede" data-reveal>The accessibility profile is part of what the planner plans for. Choose one to see the workspace for “<%= HeroScene.goal_text(HeroScene::FLAGSHIP) %>” re-planned for it.</p>
+      <div class="mini" data-reveal data-controller="mini" data-mini-moves-value="<%= @profiles.moves.to_json %>" data-mini-notes-value="<%= @profile_notes.to_json %>">
+        <div class="mini-controls profile-buttons" role="group" aria-label="Accessibility profile">
+          <% @profiles.captions.each_with_index do |caption, k| %>
+            <button type="button" class="btn" aria-pressed="<%= k.zero? %>" data-mini-target="button" data-mini-frame-param="<%= k %>" data-action="mini#show"><%= caption %></button>
+          <% end %>
+        </div>
+        <%= render "home/mini", scene: @profiles, stage_data: { mini_target: "stage" } %>
+        <%# Every note sits in the same cell, unseen, so the box is as tall as the longest from the start: changing profile moves nothing below. %>
+        <div class="mini-notes">
+          <p class="mini-note" role="status" data-mini-target="note"><%= @profile_notes.first %></p>
+          <% @profile_notes.each do |note| %><span class="mini-note mini-note-sizer" aria-hidden="true"><%= note %></span><% end %>
+        </div>
+      </div>
+    </section>
+
+    <section class="home-section" id="what-is-real" aria-labelledby="real-title">
+      <h2 class="home-h2" id="real-title" data-reveal>What is real and what is not</h2>
+      <ul class="home-numbers" data-reveal>
+        <% @numbers.each do |number, label| %>
+          <li><span class="home-number"><%= odometer(number) %></span> <span class="home-number-label"><%= label %></span></li>
+        <% end %>
+      </ul>
       <ul class="home-facts">
-        <li><strong>All data is synthetic.</strong> Every bank, merchant, payment, refund, settlement, alert and event is invented by a seeded generator, with one incident planted on purpose.</li>
-        <li><strong>Alerts and actions are simulated.</strong> “Simulate alert” replays the seeded alert, and the controls a goal is offered run only in the page: running one sends nothing, changes no data, and says so. Nothing reaches a real system.</li>
-        <li><strong>Measurements are real.</strong> Timer results come only from runs made in this browser, and “Understood by” names the tier that really answered.</li>
+        <li data-reveal data-action="pointerenter->home#tiltStart pointermove->home#tilt pointerleave->home#tiltEnd"><strong>All data is synthetic.</strong> Every bank, merchant, payment, refund, settlement, alert and event is invented by a seeded generator, with one incident planted on purpose.</li>
+        <li data-reveal data-action="pointerenter->home#tiltStart pointermove->home#tilt pointerleave->home#tiltEnd"><strong>Alerts and actions are simulated.</strong> “Simulate alert” replays the seeded alert, and the controls a goal is offered run only in the page: running one sends nothing, changes no data, and says so. Nothing reaches a real system.</li>
+        <li data-reveal data-action="pointerenter->home#tiltStart pointermove->home#tilt pointerleave->home#tiltEnd"><strong>Measurements are real.</strong> Timer results come only from runs made in this browser, and “Understood by” names the tier that really answered.</li>
       </ul>
     </section>
 
-    <section class="home-section" id="your-runs" aria-labelledby="runs-title">
-      <h2 class="home-h2" id="runs-title">Your timer runs</h2>
-      <p class="home-lede">“Time a task” measures how long it takes you to find the cause of today's failed payments, once on the static dashboard and once in the morphed workspace.</p>
+    <section class="home-section" id="your-timer-runs" aria-labelledby="runs-title">
+      <h2 class="home-h2" id="runs-title" data-reveal>Your timer runs</h2>
+      <p class="home-lede" data-reveal>“Time a task” measures how long it takes you to find the cause of today’s failed payments, once on the static dashboard and once in the morphed workspace.</p>
       <% if @runs.empty? %>
-        <div class="home-empty">
+        <div class="home-empty" data-reveal>
           <p>You have not timed a task in this browser yet, so there is nothing to show. No example runs are ever shown.</p>
           <%= link_to "Time a task", app_path(anchor: "time-a-task"), class: "btn" %>
         </div>

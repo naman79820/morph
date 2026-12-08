@@ -148,7 +148,7 @@ module MorphSystemHelpers
   # Waits until the first-visit entrance (the mark assembling, the words
   # and the suggested goals arriving) has finished.
   def wait_for_entrance
-    arriving = "document.getAnimations().some((a) => ['rise-in', 'mark-in'].includes(a.animationName) && a.playState === 'running')"
+    arriving = "document.getAnimations().some((a) => ['rise-in', 'mark-in', 'word-in'].includes(a.animationName) && a.playState === 'running')"
     Timeout.timeout(5) { sleep 0.05 while page.evaluate_script(arriving) }
   end
 

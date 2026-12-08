@@ -15,7 +15,25 @@ RSpec.describe "Home page", type: :request do
     page = Nokogiri::HTML(response.body)
     expect(page.at_css("h1").text.squish).to eq("State your goal. The dashboard rebuilds itself around it.")
     expect(page.at_css(".synthetic-label").text.squish).to start_with("Demo data")
-    expect(page.css(".scene-cell").size).to eq(20)
+    expect(page.css(".hero-scene .scene-cell").size).to eq(20)
+  end
+
+  it "shows only what the rules tier and the planner really give: the hero's tokens and the scores" do
+    get root_path
+    page = Nokogiri::HTML(response.body)
+    catalog = EntityCatalog.from_database
+    shown = page.css(".token-set").map { |set| set.css(".suggest-token").map { |token| token.text.squish } }
+    expect(shown).to eq(HeroScene::GOALS.map { |name| GoalReading.tokens(GoalReading.read(HeroScene.goal_text(name), catalog: catalog)).map { |pair| pair.join(" ") } })
+    plan = LayoutPlanner.plan(intent: SampleIntents.fetch("investigate_failures"), registry: Widgets.registry, viewport: :desktop)
+    scores = (plan.placements + plan.parked).to_h { |entry| [ Widgets.registry.fetch(entry.widget_id).title, format("%.2f", entry.score) ] }
+    expect(page.css(".score-row").map { |row| [ row.at_css(".score-name").text, row.at_css(".score-value").text ] }).to all(satisfy { |title, score| scores[title] == score })
+  end
+
+  it "counts its numbers instead of typing them in, and never links to a bare #" do
+    get root_path
+    page = Nokogiri::HTML(response.body)
+    expect(page.css(".home-number .sr-only").map(&:text)).to eq([ 20, 5, 3, Transaction.count ].map { |n| ActiveSupport::NumberHelper.number_to_delimited(n) })
+    expect(page.css("a").map { |a| a["href"] }).to all(satisfy { |href| href.present? && href != "#" && !href.end_with?("/#") })
   end
 
   it "sends goals, typed or suggested, into the dashboard" do
@@ -37,16 +55,16 @@ RSpec.describe "Home page", type: :request do
 
   it "shows no timer runs until this visitor makes one, and never another visitor's" do
     get root_path
-    expect(Nokogiri::HTML(response.body).at_css("#your-runs").text).to include("You have not timed a task in this browser yet")
+    expect(Nokogiri::HTML(response.body).at_css("#your-timer-runs").text).to include("You have not timed a task in this browser yet")
 
     other = open_session
     record_run(session: other, clicks: 99)
     get root_path
-    expect(Nokogiri::HTML(response.body).css("#your-runs table")).to be_empty
+    expect(Nokogiri::HTML(response.body).css("#your-timer-runs table")).to be_empty
 
     record_run(clicks: 7)
     get root_path
-    runs = Nokogiri::HTML(response.body).css("#your-runs .timer-runs tbody tr")
+    runs = Nokogiri::HTML(response.body).css("#your-timer-runs .timer-runs tbody tr")
     expect(runs.size).to eq(1)
     expect(runs.first.text).to include("7")
     expect(runs.first.text).not_to include("99")

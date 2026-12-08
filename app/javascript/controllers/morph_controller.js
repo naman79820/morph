@@ -914,7 +914,13 @@ export default class extends Controller {
       return section
     })
     this.dockListTarget.replaceChildren(...sections)
+    // The library's count says it changed: the new number rises into place.
+    const changed = this.dockCountTarget.textContent !== String(parked.length)
     this.dockCountTarget.textContent = parked.length
+    if (changed && this.motionWanted()) {
+      this.dockCountTarget.animate([{ transform: "translateY(40%)", opacity: 0 }, { transform: "none", opacity: 1 }],
+                                   { duration: 220, easing: "cubic-bezier(0.23, 1, 0.32, 1)" })
+    }
     this.libraryBadgeTarget.textContent = parked.length
     this.dockTarget.hidden = parked.length === 0
   }
