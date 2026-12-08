@@ -220,16 +220,29 @@ rate, and the range across the runs. Raw figures are in
 
 | | Movement | Median | Range of 3 runs | Worst frame (median run) | Frames over 33 ms |
 |---|---|---|---|---|---|
-| Normal speed | Morph, from the top bar | 50 fps | 48 to 50 | 67 ms | 1 |
-| Normal speed | Return, from the top bar | 49 fps | 47 to 50 | 33 ms | 4 |
-| Normal speed | Hand-off, home page to dashboard | 33 fps | 32 to 33 | 50 ms | 6 |
-| CPU throttled 4x | Morph, from the top bar | 40 fps | 38 to 41 | 267 ms | 3 |
-| CPU throttled 4x | Return, from the top bar | 40 fps | 38 to 42 | 183 ms | 5 |
-| CPU throttled 4x | Hand-off, home page to dashboard | 23 fps | 18 to 24 | 333 ms | 9 |
+| Normal speed | Morph, from the top bar | 48 fps | 46 to 49 | 83 ms | 3 |
+| Normal speed | Return, from the top bar | 48 fps | 47 to 49 | 50 ms | 4 |
+| Normal speed | Hand-off, home page to dashboard | 31 fps | 29 to 33 | 67 ms | 6 |
+| CPU throttled 4x | Morph, from the top bar | 37 fps | 37 to 39 | 233 ms | 5 |
+| CPU throttled 4x | Return, from the top bar | 40 fps | 37 to 40 | 217 ms | 3 |
+| CPU throttled 4x | Hand-off, home page to dashboard | 12 fps | 12 to 15 | 333 ms | 4 |
 
-These are from 8 December, after the home page's motion pass (the hero's
-miniature now moves by frames, and the dashboard gained the small motions
-listed above). Earlier that day, after the library's scroll box became the
+These are from the evening of 8 December, after the KPI cards and the
+sidebar were reworked (one line per row in the cards, icon buttons for pin
+and dismiss, a compact library with folding groups). A first run minutes
+earlier gave 48, 48 and 33 fps at normal speed and 37, 39 and 13 throttled.
+
+**The throttled hand-off is slower than before this rework** (12 to 15 fps,
+against 18 to 24 earlier the same day). The frame gaps (`GAPS=1`) show where:
+the arriving page's first two frames take 250 to 370 ms each while it is
+laid out, and the flight after them runs at 17 to 33 ms a frame, as before.
+At normal speed the hand-off is where it was. The cause inside the first
+layout has not been isolated.
+
+Before the rework, after the home page's motion pass (the hero's miniature
+now moves by frames, and the dashboard gained the small motions listed
+above), the same method gave 50, 49 and 33 fps at normal speed and 40, 40
+and 23 throttled. Earlier that day, after the library's scroll box became the
 steady part of the sidebar, the same method gave 50, 47 and 32 fps at normal
 speed and 41, 41 and 25 throttled. Two other runs that day gave 46 to 47 fps
 for the morph and the return and 31 to 32 for the hand-off at normal speed,
@@ -246,12 +259,13 @@ What these do and do not say:
 - The machine was headless Chrome inside WSL2 **without a GPU**, so every
   frame was composited in software. A browser with a GPU should do better;
   that has not been measured.
-- **The morph and the return are where they were**: 50 and 47 fps at normal
-  speed against 44 to 51 before, and 41 fps each throttled against 35 to 42. The
+- **The morph and the return are where they were**: 48 fps each at normal
+  speed against 44 to 51 before, and 37 and 40 fps throttled against 35 to 42. The
   differences are within what this machine varies between sessions. The
   worst frame is still the pause at the start, when the browser takes its
   pictures of the widgets.
-- **The hand-off is slower: about 32 fps at normal speed, 22 to 25 throttled.** Its
+- **The hand-off is slower: about 31 fps at normal speed, 12 to 15 throttled
+  (see above).** At normal speed its
   frames during the flight are mostly 33 to 50 ms (the frame gaps are
   printed by `GAPS=1`). It flies about 20 snapshots at once, each scaled,
   over a cross-fade of the whole page, all composited in software here, and

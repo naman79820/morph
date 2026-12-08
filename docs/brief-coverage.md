@@ -118,7 +118,8 @@ they cannot drift from what is on screen. Checked by
   language-model tier needs a Groq key. The bar shows which tier answered
   and how sure it is. (Partial.)
 - **Frame rates were measured without a GPU.** The hand-off from the home
-  page runs at about 33 fps there, below the morph's 50
+  page runs at about 31 fps there, below the morph's 48, and at about 12 fps
+  under a 4x CPU throttle, most of that in its first two frames
   (`docs/motion.md`). A real desktop browser has not been measured. The
   GIFs are of headless Chrome too. (Partial.)
 - **No testing with assistive technology** (screen reader, magnifier, switch
