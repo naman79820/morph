@@ -1537,7 +1537,7 @@ table.data tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 55
    One width for Run, Running and Done, so the label never moves the row.
    At work the arc turns; when done the tick settles in and the note fades
    in. All still where motion is not wanted (below). */
-.control-run { display: inline-flex; align-items: center; flex: none; width: 6.25rem; justify-content: center; gap: 0.375rem; }
+.control-run { display: inline-flex; align-items: center; flex: none; width: 6.75rem; justify-content: center; gap: 0.375rem; }
 .control-run svg { display: none; width: 0.875rem; height: 0.875rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .control-spin { transform-origin: center; }
 .control-spin circle { stroke-dasharray: 62 100; }

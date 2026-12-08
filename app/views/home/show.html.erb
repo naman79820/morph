@@ -35,7 +35,7 @@
               <label class="sr-only" for="goal-input">What do you want to do?</label>
               <span class="command-icon" aria-hidden="true"><%= icon("magnifying-glass", size: 16) %></span>
               <input id="goal-input" class="command-input" type="text" name="goal" maxlength="300" autocomplete="off" required
-                     placeholder="State a goal, like failed UPI today"
+                     placeholder="State a goal, like failed UPI today…"
                      role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="goal-suggestions"
                      data-suggest-target="input"
                      data-action="input->suggest#typed keydown->suggest#keydown blur->suggest#blurred">
@@ -76,7 +76,7 @@
         </li>
         <li>
           <h3>The same widgets move, and learn</h3>
-          <p>The widgets travel into the new layout. Pinning or dismissing one changes what the same kind of goal gives you next time, and "Why this layout" shows every score.</p>
+          <p>The widgets travel into the new layout. Pinning or dismissing one changes what the same kind of goal gives you next time, and “Why this layout” shows every score.</p>
         </li>
       </ol>
     </section>
@@ -85,14 +85,14 @@
       <h2 class="home-h2" id="real-title">What is real and what is not</h2>
       <ul class="home-facts">
         <li><strong>All data is synthetic.</strong> Every bank, merchant, payment, refund, settlement, alert and event is invented by a seeded generator, with one incident planted on purpose.</li>
-        <li><strong>Alerts and actions are simulated.</strong> "Simulate alert" replays the seeded alert, and resolution actions are marked "Simulated". Nothing reaches a real system.</li>
-        <li><strong>Measurements are real.</strong> Timer results come only from runs made in this browser, and "Understood by" names the tier that really answered.</li>
+        <li><strong>Alerts and actions are simulated.</strong> “Simulate alert” replays the seeded alert, and the controls a goal is offered run only in the page: running one sends nothing, changes no data, and says so. Nothing reaches a real system.</li>
+        <li><strong>Measurements are real.</strong> Timer results come only from runs made in this browser, and “Understood by” names the tier that really answered.</li>
       </ul>
     </section>
 
     <section class="home-section" id="your-runs" aria-labelledby="runs-title">
       <h2 class="home-h2" id="runs-title">Your timer runs</h2>
-      <p class="home-lede">"Time a task" measures how long it takes you to find the cause of today's failed payments, once on the static dashboard and once in the morphed workspace.</p>
+      <p class="home-lede">“Time a task” measures how long it takes you to find the cause of today's failed payments, once on the static dashboard and once in the morphed workspace.</p>
       <% if @runs.empty? %>
         <div class="home-empty">
           <p>You have not timed a task in this browser yet, so there is nothing to show. No example runs are ever shown.</p>
@@ -106,7 +106,7 @@
   </main>
 
   <footer class="home-foot">
-    <p>Morph is a prototype built for SNH'26, problem SNH-WD-02 "WebMorph". All data is synthetic.</p>
+    <p>Morph is a prototype built for SNH’26, problem SNH-WD-02 “WebMorph”. All data is synthetic.</p>
     <p>Set in Geist and JetBrains Mono (SIL Open Font License), served from this site.</p>
   </footer>
 </div>

@@ -44,7 +44,7 @@ export default class extends Controller {
     const title = row.querySelector(".feed-title").textContent
     row.dataset.state = "running"
     event.currentTarget.setAttribute("aria-disabled", "true")
-    row.querySelector(".control-label").textContent = "Running"
+    row.querySelector(".control-label").textContent = "Running…"
     const timer = setTimeout(() => {
       this.timers.delete(timer)
       row.dataset.state = "done"
