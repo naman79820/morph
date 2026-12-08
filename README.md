@@ -106,6 +106,10 @@ and "Why this layout" shows all of them.
 | Real-time interface transformation | The choreographed morph, dock, return, goal-to-goal and alert morphs | `app/javascript/controllers/morph_controller.js`, `app/assets/stylesheets/application.tailwind.css`, `docs/motion.md` |
 | User feedback and adaptation | Pins, dismissals, restores and dwell time become learned weights; the inspector explains every score | `app/feedback/`, `app/controllers/feedback_controller.rb`, `docs/feedback.md` |
 
+Every requirement of the brief and the spec, item by item, with its status,
+the spec that checks it, and the limits that remain:
+[`docs/brief-coverage.md`](docs/brief-coverage.md).
+
 ## 5. Technical implementation
 
 Everything that decides runs in Ruby on the server, where it is tested. The
@@ -238,9 +242,10 @@ the goal itself as the first action and counts it as one click.
 
 ### Accessibility: what was tested
 
-- Automated axe-core checks on the dashboard, the flagship workspace and the
-  inspector, in each of five profiles and both themes (30 checks), reporting
-  no violations.
+- Automated axe-core checks on the home page, the dashboard, the flagship
+  workspace and the inspector, in each of five profiles and both themes (40
+  checks), plus a finished simulated control in both themes, and the home
+  page at 390 px in both themes, reporting no violations.
 - The flagship flow completed with the keyboard alone in an automated browser
   test, with every control reachable by Tab and a visible focus ring.
 - Not tested: screen readers, magnifiers or other assistive technology, and

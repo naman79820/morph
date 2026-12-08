@@ -108,10 +108,12 @@ itself, and a declined suggestion is not offered again on that page.
 
 Automated, in the spec suite:
 
-- **axe-core** (4.14, through `axe-core-rspec`) on three pages: the dashboard,
-  the flagship workspace, and the workspace with the inspector open; in each
-  of the five profiles and both themes (30 checks). They report no
-  violations. Two kinds of problem were found and fixed on the way: scrollable
+- **axe-core** (4.14, through `axe-core-rspec`) on four pages: the home
+  page, the dashboard, the flagship workspace, and the workspace with the
+  inspector open; in each of the five profiles and both themes (40 checks).
+  Also a simulated control in its finished state, in both themes, and the
+  home page at 1440 and 390 pixels in both themes (`home_spec.rb`). They
+  report no violations. Two kinds of problem were found and fixed on the way: scrollable
   regions without keyboard access, and a skipped heading level.
 - **Keyboard only:** the flagship flow from typing the goal to stepping,
   pinning, dismissing, restoring, opening the inspector and returning, using
