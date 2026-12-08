@@ -270,6 +270,10 @@ These are from the evening of 8 December, after the KPI cards and the
 sidebar were reworked (one line per row in the cards, icon buttons for pin
 and dismiss, a compact library with folding groups). A first run minutes
 earlier gave 48, 48 and 33 fps at normal speed and 37, 39 and 13 throttled.
+A third run later that evening, made when the GIFs were re-recorded after
+the home page's pills and the third motion pass, gave 50, 48 and 31 fps at
+normal speed and 38, 38 and 13 throttled (the table and the JSON file keep
+the second run).
 
 **The throttled hand-off is slower than before this rework** (12 to 15 fps,
 against 18 to 24 earlier the same day). The frame gaps (`GAPS=1`) show where:

@@ -32,9 +32,9 @@ capture = lambda do |name|
 end
 # Whole-page shots: make the window as tall as the page, so sticky parts
 # (the bar, the dock) sit where they belong instead of mid-picture.
-capture_page = lambda do |name, width, height|
+capture_page = lambda do |name, width, height, settle = 0.3|
   resize.call(width, driver.execute_script("return document.documentElement.scrollHeight"))
-  sleep 0.3
+  sleep settle
   capture.call(name)
   resize.call(width, height)
 end
@@ -48,10 +48,12 @@ begin
       # Light is the default whatever the system prefers; dark is a choice the page stores.
       driver.execute_script("localStorage.clear(); localStorage.setItem('theme', arguments[0])", theme)
 
-      # The home page, at rest after its entrance.
+      # The home page, at rest after its entrance. Its lower sections appear
+      # and its figures count up as they come into view, which here is all at
+      # once when the window is made as tall as the page: wait for them.
       driver.get("#{BASE}/")
       sleep 1.6
-      capture_page.call("home-#{label}-#{theme}", width, height)
+      capture_page.call("home-#{label}-#{theme}", width, height, 3.5)
 
       driver.get("#{BASE}/app")
       wait.until { state.call == "idle" }

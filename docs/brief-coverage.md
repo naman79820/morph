@@ -106,8 +106,9 @@ they cannot drift from what is on screen. Checked by
 
 ## Limits and gaps
 
-- **Live demo URL.** Added to the README once the Render deploy is
-  confirmed. (Missing until then.)
+- **The live demo sleeps when idle.** It is at
+  <https://morph-gj06.onrender.com/>, on a free hosting tier, so the first
+  load after an idle spell can take up to a minute. (By design of the tier.)
 - **Device is read from the browser's primary pointer.** A phone or tablet
   reports touch; a laptop with a touch screen and a trackpad reports a
   mouse, and is planned as one. In Chrome's device toolbar, choose a phone

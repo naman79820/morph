@@ -30,11 +30,12 @@ capture = lambda do |name, width, height|
   puts "wrote docs/screenshots/#{name}.png"
   resize.call(width, height)
 end
+# The profiles are radio buttons in the sidebar's Accessibility menu.
 choose_profile = lambda do |profile|
   driver.execute_script(<<~JS, profile)
-    const select = document.querySelector("label.profile-picker select")
-    select.value = arguments[0]
-    select.dispatchEvent(new Event("change", { bubbles: true }))
+    const option = document.querySelector(`.profile-menu input[name="profile"][value="${arguments[0]}"]`)
+    option.checked = true
+    option.dispatchEvent(new Event("change", { bubbles: true }))
   JS
   wait.until { driver.execute_script("return document.documentElement.dataset.profile") == profile }
   sleep 1
@@ -53,8 +54,11 @@ begin
   end
   choose_profile.call("default")
 
-  # The phone flow: step 1, then step 2 after "Next".
+  # The phone flow: step 1, then step 2 after "Next". A phone is a narrow
+  # window used by touch; a narrow window alone gets the one-column desktop
+  # plan, so touch is emulated too.
   resize.call(390, 844)
+  driver.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
   driver.get(GOAL_URL)
   idle.call
   capture.call("phone-flow-390-step-1", 390, 844)
