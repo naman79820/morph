@@ -17,7 +17,9 @@ databases:
 
 services:
   - type: web
-    name: morph
+    # The name sets the address, https://morph-dashboard.onrender.com, when
+    # the service is created; Render cannot change the address afterwards.
+    name: morph-dashboard
     runtime: docker
     plan: free            # 512 MB; sleeps after 15 idle minutes, about a minute to wake
     region: singapore     # must match the database's region to use its internal URL

@@ -36,8 +36,12 @@ asks for them in its dashboard.
 2. In the Render dashboard: **New > Blueprint**, connect the repository, and
    Render reads `render.yaml`.
 3. Enter the two secrets when prompted, then apply.
-4. To change a secret later: open the **morph** service, **Environment**,
-   edit the value and save (this redeploys).
+4. To change a secret later: open the **morph-dashboard** service,
+   **Environment**, edit the value and save (this redeploys).
+
+The service's name sets its address, `https://morph-dashboard.onrender.com`,
+when the service is created. Render offers no way to change that address
+later: a new name means a new service (the database can stay).
 
 ## Free-tier limits to know
 
