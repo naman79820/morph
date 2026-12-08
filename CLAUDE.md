@@ -153,9 +153,16 @@ Drop this once a Capybara release that handles newer Chrome is in
 - "Reset what Morph has learned" must only delete feedback tables; other data
   stored against a visitor (timer runs) has to survive it. Never seed,
   fake or pre-fill a timer run: every row must be a run someone made.
-- Features are frozen after Task 7. Only fixes, documentation and visual
-  work from here: the visual refresh of 5 December changed the look and the
-  hero, not what the planner or the intent engine decide.
+- Features are frozen after Task 7, with one exception agreed for the
+  `homepage` branch only (December 2026): the calm dashboard overview and
+  its widget library, the home page at `/` with the dashboard moved to
+  `/app` (`/?goal=` redirects there), the cross-document hand-off from `/`
+  to `/app`, and intent-driven simulated controls and micro-interactions.
+  Nothing else is added: the intent engine is unchanged, goal layouts are
+  unchanged, and anything simulated says so on screen.
+- Only `/` to `/app` gets the cross-document view transition, never in the
+  reduced-motion or simplified profiles or under prefers-reduced-motion,
+  and it animates transform and opacity only (see `layouts/_head.html.erb`).
 - The rail threshold (1400px) and the sidebar width go together with the
   planner's desktop breakpoint (1100px of grid width): widening the sidebar
   or lowering the threshold would hand laptops the tablet plan.

@@ -12,7 +12,7 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
 
     before do
       resize_window(390, 844)
-      visit root_path
+      visit app_path
       wait_for_goal("")
       choose_goal(flagship)
     end
@@ -78,7 +78,7 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
   end
 
   it "scrolls through every step on one page on a desktop window" do
-    visit root_path
+    visit app_path
     choose_goal(flagship)
     expect(page).to have_css("#dashboard-grid[data-flow='scroll']")
     expect(page).to have_no_css(".pager", visible: :visible)
@@ -87,7 +87,7 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
 
   describe "accessibility profiles" do
     before do
-      visit root_path
+      visit app_path
       wait_for_goal("")
       choose_goal(flagship)
     end
@@ -162,7 +162,7 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
   end
 
   it "announces every morph to screen readers with a short summary" do
-    visit root_path
+    visit app_path
     wait_for_goal("")
     choose_goal(flagship)
     expect(page).to have_css("[role='status'].sr-only", text: "Layout changed. 4 steps, 10 widgets. Step 1: Failed transactions.", visible: :all)

@@ -4,7 +4,7 @@ RSpec.describe "The command bar", type: :system do
   include_context "with demo data"
 
   before do
-    visit root_path
+    visit app_path
     wait_for_goal("")
   end
 
@@ -83,7 +83,7 @@ RSpec.describe "The command bar", type: :system do
     expect(page).to have_css(".engine-message", text: "I could not tell what you want to do")
     expect(page).to have_css("#dashboard-grid[data-mode='dashboard'][data-state='idle']")
     expect(page).to have_css("article.widget", count: 8, visible: :visible)
-    expect(page).to have_current_path("/")
+    expect(page).to have_current_path("/app")
   end
 
   it "names a bank it does not know instead of guessing" do

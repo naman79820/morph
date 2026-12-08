@@ -20,7 +20,7 @@ RSpec.describe "Dashboard in a browser", type: :system do
   end
 
   it "shows the calm overview at desktop width, and labels the data" do
-    visit root_path
+    visit app_path
     wait_for_goal("")
     expect(page).to have_css("article.widget", count: 8)
     expect(page).to have_css(".synthetic-label", text: "Demo data")
@@ -31,9 +31,9 @@ RSpec.describe "Dashboard in a browser", type: :system do
     %w[light dark].each do |theme|
       it "cuts nothing off at #{label} in the #{theme} theme, on the dashboard and in the flagship workspace" do
         resize_window(width, height)
-        visit root_path
+        visit app_path
         page.execute_script("localStorage.setItem('theme', '#{theme}')")
-        visit root_path
+        visit app_path
         wait_for_goal("")
         expect(page).to have_css("html[data-theme='#{theme}']")
         expect(clipped).to eq([]), "dashboard"
@@ -48,7 +48,7 @@ RSpec.describe "Dashboard in a browser", type: :system do
 
   it "stacks the overview in one column at 390px, with the library as a drawer below it" do
     resize_window(390, 900)
-    visit root_path
+    visit app_path
     wait_for_goal("")
     expect(page).to have_css("article.widget", count: 8)
     lefts = page.evaluate_script("[...document.querySelectorAll('article.widget:not([hidden])')].map(w => Math.round(w.getBoundingClientRect().left))")
@@ -58,7 +58,7 @@ RSpec.describe "Dashboard in a browser", type: :system do
   end
 
   it "starts light, and the theme control steps through light, dark and the system setting, naming the current one" do
-    visit root_path
+    visit app_path
     expect(page).to have_css("html[data-theme='light']")
     expect(page).to have_button("Theme: Light")
     click_button "Theme"
@@ -73,7 +73,7 @@ RSpec.describe "Dashboard in a browser", type: :system do
   end
 
   it "raises the cards from the canvas in the dark theme" do
-    visit root_path
+    visit app_path
     page.execute_script("document.documentElement.dataset.theme = 'dark'")
     colours = page.evaluate_script("[getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('article.widget')).backgroundColor]")
     expect(colours.uniq.size).to eq(2)

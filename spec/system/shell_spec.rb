@@ -9,7 +9,7 @@ RSpec.describe "The app shell", type: :system do
 
   def open_at(width, height = 900)
     resize_window(width, height)
-    visit root_path
+    visit app_path
     wait_for_goal("")
   end
 
@@ -229,11 +229,11 @@ RSpec.describe "The app shell", type: :system do
   describe "the Ctrl K hint" do
     it "is shown wherever the command bar can be opened" do
       open_at(1440)
-      expect(page).to have_css(".hero .command-hint", text: /Ctrl[[:space:]]K/, visible: :visible)       # the hero's command bar
-      expect(page).to have_css(".sidebar .side-command kbd", text: /Ctrl[[:space:]]K/, visible: :visible) # the sidebar trigger
+      expect(page).to have_css(".workspace-bar .command-hint", text: /Ctrl[[:space:]]K/, visible: :visible) # the top bar
+      expect(page).to have_css(".sidebar .side-command kbd", text: /Ctrl[[:space:]]K/, visible: :visible)  # the sidebar trigger
 
       choose_goal("investigate_failures")
-      expect(page).to have_css(".workspace-bar .command-hint", text: /Ctrl[[:space:]]K/, visible: :visible) # the top bar
+      expect(page).to have_css(".workspace-bar .command-hint", text: /Ctrl[[:space:]]K/, visible: :visible) # and with a goal
 
       press_with_control("k")
       expect(focused).to eq("goal-input")
@@ -241,7 +241,7 @@ RSpec.describe "The app shell", type: :system do
 
     it "is in the drawer and beside the field on a phone" do
       open_at(390, 844)
-      expect(page).to have_css(".hero .command-hint", text: /Ctrl[[:space:]]K/, visible: :visible)
+      expect(page).to have_css(".workspace-bar .command-hint", text: /Ctrl[[:space:]]K/, visible: :visible)
       click_button "Menu"
       expect(page).to have_css(".sidebar .side-command kbd", text: /Ctrl[[:space:]]K/, visible: :visible)
     end

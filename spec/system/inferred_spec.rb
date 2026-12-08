@@ -7,7 +7,7 @@ RSpec.describe "Inferred intent in the browser", type: :system do
   let(:inferred_intent) { AlertIntent.from_alert(Alert.critical.find_by!(metric: "upi_success_rate")) }
 
   before do
-    visit root_path
+    visit app_path
     wait_for_goal("")
   end
 

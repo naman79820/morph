@@ -23,7 +23,7 @@
   </button>
 
   <nav class="side-nav" aria-label="Main">
-    <%= link_to root_path, class: "side-item return-link", title: "Back to the dashboard (Esc)",
+    <%= link_to app_path, class: "side-item return-link", title: "Back to the dashboard (Esc)",
           data: { action: "morph#returnToDashboard", morph_target: "return" }, aria: { current: (intent_mode ? nil : "page") } do %><%= icon("squares-four") %><span class="side-text return-text">Dashboard</span><% end %>
   </nav>
 

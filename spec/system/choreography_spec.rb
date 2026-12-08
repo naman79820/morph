@@ -10,7 +10,7 @@ RSpec.describe "The morph choreography", type: :system do
   let(:report) { "Prepare yesterday's settlement report" }
 
   before do
-    visit root_path
+    visit app_path
     wait_for_goal("")
   end
 

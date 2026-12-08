@@ -1,0 +1,112 @@
+<% content_for :title, "Morph · A payments dashboard that rebuilds itself around your goal" %>
+<% content_for :description, "State a goal and Morph's planner moves the widgets that matter into a step-by-step workspace. All data is synthetic." %>
+<div class="home" data-controller="scene">
+  <header class="home-nav">
+    <%= link_to root_path, class: "brand", aria: { label: "Morph home page" } do %>
+      <%= render "shared/mark", size: 26 %><span class="brand-name" translate="no">Morph</span>
+    <% end %>
+    <nav class="home-links" aria-label="On this page">
+      <a href="#how">How it works</a>
+      <a href="#real">What is real</a>
+      <a href="#your-runs">Your timer runs</a>
+    </nav>
+    <span class="home-nav-end">
+      <%= render "dashboard/data_labels", css: "home-label" %>
+      <button type="button" class="icon-btn theme-button" data-controller="theme" data-action="theme#toggle" data-theme-target="button" aria-describedby="home-theme-tip">
+        <%= icon("circle-half") %><span class="sr-only">Theme: <span data-theme-target="label">Light</span></span>
+        <span class="icon-tip" id="home-theme-tip" aria-hidden="true">Change the theme</span>
+      </button>
+      <%= link_to "Open the dashboard", app_path, class: "btn btn-primary home-cta" %>
+    </span>
+  </header>
+
+  <main id="main">
+    <section class="hero home-hero" aria-labelledby="home-title">
+      <div class="hero-copy">
+        <%= render "shared/mark", css: "hero-mark", size: 40 %>
+        <h1 class="hero-line" id="home-title">State your goal. The dashboard <em>rebuilds itself</em> around it.</h1>
+        <p class="hero-sub">Morph is a payments operations dashboard with 20 widgets. Say what you are trying to do, and a planner on the server moves the widgets that matter into a step-by-step workspace and keeps the rest in a library.</p>
+        <div class="command-slot hero-slot">
+          <div class="command-wrap" data-scene-target="command" data-controller="suggest"
+               data-suggest-url-value="<%= understand_path %>"
+               data-suggest-options-value="<%= @token_options.to_json %>"
+               data-suggest-goals-value="<%= @suggestions.to_json %>">
+            <form class="command-bar" role="search" action="<%= app_path %>" method="get" data-action="submit->suggest#close">
+              <label class="sr-only" for="goal-input">What do you want to do?</label>
+              <span class="command-icon" aria-hidden="true"><%= icon("magnifying-glass", size: 16) %></span>
+              <input id="goal-input" class="command-input" type="text" name="goal" maxlength="300" autocomplete="off" required
+                     placeholder="State a goal, like failed UPI today"
+                     role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="goal-suggestions"
+                     data-suggest-target="input"
+                     data-action="input->suggest#typed keydown->suggest#keydown blur->suggest#blurred">
+              <button type="submit" class="btn btn-primary command-go">Go</button>
+              <div class="suggest" data-suggest-target="popup" hidden>
+                <p class="suggest-none" data-suggest-target="none" role="status" hidden>Nothing matches that yet. Try one of the suggested goals:</p>
+                <div id="goal-suggestions" role="listbox" aria-label="Suggestions" data-suggest-target="list"></div>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+      <div class="goal-chips">
+        <h2 class="bar-label" id="goals-label">Or start with a suggested goal</h2>
+        <ul class="chip-list" aria-labelledby="goals-label">
+          <% @suggestions.each do |text| %>
+            <li><%= link_to text, app_path(goal: text), class: "chip" %></li>
+          <% end %>
+        </ul>
+      </div>
+      <%= render "home/scene", scene: @scene %>
+    </section>
+
+    <section class="home-section" id="how" aria-labelledby="how-title">
+      <h2 class="home-h2" id="how-title">How it works</h2>
+      <ol class="home-steps">
+        <li>
+          <h3>You state a goal</h3>
+          <p>Type it in the command bar, or pick a suggested one. A simulated alert or what you have been doing can also suggest a goal; Morph only ever offers it.</p>
+        </li>
+        <li>
+          <h3>It is understood as an intent</h3>
+          <p>A rules classifier turns the goal into a task, the banks and merchants named, a time range and an urgency. A language model is asked only when the rules are unsure, and the page says which one answered.</p>
+        </li>
+        <li>
+          <h3>A planner lays out the page</h3>
+          <p>A deterministic planner scores all 20 widgets for that intent, your screen and your accessibility profile, and works out the steps, the sizes and a reason for every widget. There are no templates.</p>
+        </li>
+        <li>
+          <h3>The same widgets move, and learn</h3>
+          <p>The widgets travel into the new layout. Pinning or dismissing one changes what the same kind of goal gives you next time, and "Why this layout" shows every score.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="home-section" id="real" aria-labelledby="real-title">
+      <h2 class="home-h2" id="real-title">What is real and what is not</h2>
+      <ul class="home-facts">
+        <li><strong>All data is synthetic.</strong> Every bank, merchant, payment, refund, settlement, alert and event is invented by a seeded generator, with one incident planted on purpose.</li>
+        <li><strong>Alerts and actions are simulated.</strong> "Simulate alert" replays the seeded alert, and resolution actions are marked "Simulated". Nothing reaches a real system.</li>
+        <li><strong>Measurements are real.</strong> Timer results come only from runs made in this browser, and "Understood by" names the tier that really answered.</li>
+      </ul>
+    </section>
+
+    <section class="home-section" id="your-runs" aria-labelledby="runs-title">
+      <h2 class="home-h2" id="runs-title">Your timer runs</h2>
+      <p class="home-lede">"Time a task" measures how long it takes you to find the cause of today's failed payments, once on the static dashboard and once in the morphed workspace.</p>
+      <% if @runs.empty? %>
+        <div class="home-empty">
+          <p>You have not timed a task in this browser yet, so there is nothing to show. No example runs are ever shown.</p>
+          <%= link_to "Time a task", app_path(anchor: "time-a-task"), class: "btn" %>
+        </div>
+      <% else %>
+        <%= render "timer_runs/results", runs: @runs, total: @run_total, summary: @run_summary %>
+        <p><%= link_to "Time another task", app_path(anchor: "time-a-task"), class: "btn" %></p>
+      <% end %>
+    </section>
+  </main>
+
+  <footer class="home-foot">
+    <p>Morph is a prototype built for SNH'26, problem SNH-WD-02 "WebMorph". All data is synthetic.</p>
+    <p>Set in Geist and JetBrains Mono (SIL Open Font License), served from this site.</p>
+  </footer>
+</div>

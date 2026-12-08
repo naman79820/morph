@@ -18,7 +18,7 @@ RSpec.describe "Automated accessibility checks (axe-core)", type: :system do
     %w[light dark].each do |theme|
       context "with the #{label} profile and the #{theme} theme" do
         before do
-          visit root_path
+          visit app_path
           wait_for_goal("")
           choose_profile(label) unless profile == "default"
           use_theme(theme)

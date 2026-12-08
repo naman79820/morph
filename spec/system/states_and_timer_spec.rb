@@ -6,7 +6,7 @@ RSpec.describe "States, the about panel and the task timer", type: :system do
   let(:flagship) { "Investigate today's failed transactions" }
 
   before do
-    visit root_path
+    visit app_path
     wait_for_goal("")
   end
 
@@ -24,7 +24,7 @@ RSpec.describe "States, the about panel and the task timer", type: :system do
         expect(page).to have_no_css(".metric")
       end
       expect(page).to have_css("#widget-kpi_success_rate .metric") # the others are untouched
-      expect(page).to have_current_path(root_path)
+      expect(page).to have_current_path(app_path)
 
       within("#widget-kpi_failed") { click_button "Try again" }
       expect(page).to have_css("#widget-kpi_failed turbo-frame[data-state='ready'] .metric", text: figure)

@@ -38,9 +38,9 @@ alert morph and the return to the dashboard.
 The longest path (last step's last widget, then its draw-in) ends about
 860 ms after the layout changes.
 
-## The first-visit hero
+## The home page and the hand-off
 
-The top of the dashboard on a first visit (`docs/screenshots/hero-handoff-full-speed.gif`).
+The hero of the home page at `/` (`docs/screenshots/hero-handoff-full-speed.gif`).
 
 - **The mark assembles** on load: four cells slide into place, the Marigold
   one last (560 ms, once). The headline, command bar and suggested goals rise
@@ -52,22 +52,32 @@ The top of the dashboard on a first visit (`docs/screenshots/hero-handoff-full-s
   layout, a short ripple apart. Parked widgets shrink into the scene's dock.
   It pauses when it is off screen, when the tab is hidden, and with its pause
   button (a loop this long must be stoppable).
-- **The hand-off.** Choosing a goal on a first visit is one view transition,
-  the same one the morph always uses:
-  - a placed widget takes off from its real box if that box is on screen,
-    otherwise from its miniature in the scene, which flies and grows into it;
-  - miniatures of parked widgets fly into their widget library entries;
-  - a miniature whose widget lands off screen fades with the hero;
-  - the command bar (one element, moved from the hero to the top bar) glides
-    up and shrinks into place.
-  The rule keeps every flight honest: something only ever leaves from a place
-  where it, or its stand-in, was on screen.
-- **Afterwards** a cookie keeps the hero collapsed for that browser, rendered
-  that way by the server. "Replay the intro" in About opens it again.
+- **The hand-off.** Choosing a goal (or "Open the dashboard") loads `/app`,
+  and the two documents share one cross-document view transition
+  (`@view-transition`, where the browser supports it; elsewhere the page
+  simply loads):
+  - as the home page goes, each miniature that can be seen takes its
+    widget's transition name (`scene_controller.js`), and the command bar
+    takes `command`;
+  - on arrival the dashboard's widgets and its command bar carry the same
+    names, so each miniature flies and grows into its real widget, and the
+    command bar glides up and shrinks into the top bar, while the rest of
+    the page cross-fades (old page out in 180 ms, new in 320 ms);
+  - each flight is 480 ms on the strong ease-in-out, together, with no
+    stagger: it is one gesture, seen once per visit. The browser's own
+    flight animates width and height, so the head script keeps only where
+    it starts and ends and flies there with a translate and a scale;
+  - widgets with no miniature on screen fade in with the page, and library
+    entries do too (a snapshot is drawn unclipped and would show through
+    the sidebar's scrolled list).
+  Only `/` to `/app` gets it: back to the home page, and every other
+  navigation, is plain (both checked in `spec/system/home_spec.rb`).
 - **Still version.** In the reduced-motion and simplified profiles, and under
   `prefers-reduced-motion`, the scene rests on the flagship layout, nothing
   assembles or rises in, there is no pause button because nothing moves, and
-  choosing a goal is the usual 120 ms cross-fade.
+  choosing a goal simply loads the dashboard: the hand-off is skipped
+  (`skipTransition()` on both pages for the profiles; the stylesheet does
+  not opt in at all under the system setting).
 
 ## Rules
 

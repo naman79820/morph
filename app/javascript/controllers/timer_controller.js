@@ -22,6 +22,11 @@ export default class extends Controller {
   connect() {
     this.count = this.count.bind(this)
     document.addEventListener("click", this.count, true)
+    // "Time a task" on the home page links here with #time-a-task.
+    if (window.location.hash === "#time-a-task") {
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search)
+      this.open()
+    }
   }
 
   disconnect() {

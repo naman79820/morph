@@ -10,7 +10,7 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
   { "with view transitions" => true, "without startViewTransition" => false }.each do |label, transitions|
     context label do
       before do
-        visit root_path
+        visit app_path
         wait_for_goal("")
         page.execute_script("document.startViewTransition = undefined") unless transitions
       end
@@ -83,7 +83,7 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
         overview = overview_plan
         expect(page).to have_css("article.widget", count: 8, visible: :visible)
         expect(page).to have_no_css(".step-heading")
-        expect(page).to have_current_path("/")
+        expect(page).to have_current_path("/app")
         expect(page.all("article.widget").map { |w| w["data-widget-id"] }).to eq(overview.placements.map(&:widget_id))
         expect(page.all(".dock-chip").map { |chip| chip["data-widget-id"] }).to eq(library_order(overview))
         expect(measured_layout).to eq(planned_layout(overview))
@@ -97,7 +97,7 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
   end
 
   it "keeps the goal on reload, rendered by the server" do
-    visit root_path
+    visit app_path
     choose_goal(flagship)
     visit current_url
 
@@ -109,7 +109,7 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
   end
 
   it "follows the browser's back and forward buttons" do
-    visit root_path
+    visit app_path
     choose_goal(flagship)
     choose_goal_from_dashboard = lambda do |name|
       click_link "Dashboard"
@@ -131,7 +131,7 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
   end
 
   it "reloads placed widgets for the goal's entities once the move is done" do
-    visit root_path
+    visit app_path
     choose_goal("investigate_kaveri")
 
     within("#widget-failed_transactions") do
@@ -151,13 +151,13 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
   end
 
   it "does not move widgets while their data reloads" do
-    visit root_path
+    visit app_path
     choose_goal("investigate_kaveri")
     expect(measured_layout).to eq(planned_layout(plan_for_goal("investigate_kaveri")))
   end
 
   it "moves focus and scroll to a step chosen in the step navigation" do
-    visit root_path
+    visit app_path
     choose_goal(flagship)
 
     click_button "Root cause"
@@ -170,7 +170,7 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
   end
 
   it "re-plans for the new viewport when the window crosses a breakpoint" do
-    visit root_path
+    visit app_path
     choose_goal(flagship)
     expect(page).to have_css("#dashboard-grid[data-viewport='desktop']")
 
@@ -187,7 +187,7 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
 
   it "renders a reloaded goal for the viewport the browser last reported" do
     resize_window(390)
-    visit root_path
+    visit app_path
     choose_goal(flagship)
     visit current_url
     expect(page).to have_css("#dashboard-grid[data-viewport='phone']")
@@ -195,7 +195,7 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
   end
 
   it "still works with reduced motion requested" do
-    visit root_path
+    visit app_path
     page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: [ { name: "prefers-reduced-motion", value: "reduce" } ])
     expect(page.evaluate_script("matchMedia('(prefers-reduced-motion: reduce)').matches")).to be(true)
     choose_goal(flagship)

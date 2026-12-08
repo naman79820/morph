@@ -68,7 +68,7 @@ RSpec.describe "Inferred intent and profiles", type: :request do
 
     it "renders the page for the stored profile" do
       json(:patch, "/profile", profile: "simplified")
-      get root_path(goal: "Investigate today's failed transactions")
+      get app_path(goal: "Investigate today's failed transactions")
       page = Nokogiri::HTML(response.body)
       expect(page.at_css("html")["data-profile"]).to eq("simplified")
       expect(page.at_css("#dashboard-grid")["data-flow"]).to eq("stepped")

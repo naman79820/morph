@@ -977,7 +977,7 @@
 .timer-error:empty { display: none; }
 /* Static-dashboard runs: no command bar, suggested goals or alert, so
    nothing can morph. The data labels stay on screen. */
-:root[data-timing="dashboard"] :is(.command-wrap, .hero, .simulate-alert, .side-command) { display: none; }
+:root[data-timing="dashboard"] :is(.command-wrap, .try-goals, .simulate-alert, .side-command) { display: none; }
 :root[data-timing] .timer-open { display: none; }
 
 /* ---- Widget states: loading, empty, error --------------------------------- */
@@ -1303,7 +1303,7 @@ html { -webkit-tap-highlight-color: transparent; }
 .pill[data-tone="ok"]::before { background: var(--ok); }
 .pill[data-tone="held"]::before { background: var(--held); }
 
-/* ---- The hero: the top of the dashboard on a first visit -------------------- */
+/* ---- The hero: the top of the home page -------------------------------------- */
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
@@ -1311,7 +1311,6 @@ html { -webkit-tap-highlight-color: transparent; }
   gap: 1.5rem 2.5rem;
   padding: 1rem 0.25rem 1.5rem;
 }
-.dashboard[data-mode="intent"] .hero { display: none; }
 .hero-copy { @apply flex min-w-0 flex-col items-start; gap: 0.75rem; }
 .hero-line {
   font-family: var(--font-display);
@@ -1328,13 +1327,9 @@ html { -webkit-tap-highlight-color: transparent; }
 .hero .command-go { height: 3rem; padding: 0 1.25rem; font-size: 0.9375rem; border-radius: 10px; }
 .hero .goal-chips { @apply flex-col items-start; gap: 0.5rem; grid-column: 1 / -1; grid-row: 2; animation: rise-in 460ms var(--ease-out) both; animation-delay: 340ms; }
 .hero-scene { grid-column: 2; grid-row: 1; }
-.when-bar { display: none; }
-/* Once a goal has run only the suggested goals remain, as a strip above the grid. */
-.dashboard.has-run .hero { display: block; padding: 0 0 0.75rem; }
-.dashboard.has-run[data-mode="intent"] .hero { display: none; }
-.dashboard.has-run :is(.hero-mark, .hero-line, .hero-sub, .hero-slot, .hero-scene, .when-hero) { display: none; }
-.dashboard.has-run .when-bar { display: inline; }
-.dashboard.has-run .hero .goal-chips { @apply flex-row items-center; gap: 0.5rem 1rem; animation: none; }
+/* On the dashboard the suggested goals are a strip above the grid. */
+.try-goals { @apply flex flex-row flex-wrap items-center; gap: 0.5rem 1rem; padding: 0 0 0.75rem; }
+.try-goals[hidden] { display: none; }
 
 /* It arrives in order: the mark assembles, then the words, the field, the goals. */
 .hero-copy > * { animation: rise-in 460ms var(--ease-out) both; animation-delay: calc(var(--n, 0) * 55ms + 120ms); }
@@ -1718,11 +1713,10 @@ body { font-size: 0.875rem; line-height: 1.45; }
 .bar-labels { flex: none; }
 
 /* ---- "Try a goal": a light row of chips under the header ---------------------- */
-.dashboard.has-run .hero { padding: 0 0 1.5rem; }
-.dashboard.has-run .hero .goal-chips { gap: 0.5rem 0.75rem; align-items: center; }
-.dashboard.has-run .hero .bar-label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
-.dashboard.has-run .hero .chip-list { gap: 0.375rem 0.5rem; text-wrap: balance; }
-.dashboard.has-run .hero .chip {
+.try-goals { padding: 0 0 1.5rem; gap: 0.5rem 0.75rem; align-items: center; }
+.try-goals .bar-label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.try-goals .chip-list { gap: 0.375rem 0.5rem; text-wrap: balance; }
+.try-goals .chip {
   height: 1.625rem;
   padding: 0 0.625rem;
   border-color: var(--line);
@@ -1732,7 +1726,7 @@ body { font-size: 0.875rem; line-height: 1.45; }
   background: transparent;
   color: var(--ink-2);
 }
-.dashboard.has-run .hero .chip:hover { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.try-goals .chip:hover { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
 
 /* ---- Sidebar ------------------------------------------------------------------- */
 .sidebar :focus-visible { outline-color: var(--navy-mark); }
@@ -2167,6 +2161,114 @@ table.data td.num { font-family: var(--font-sans); font-size: 0.8125rem; }
   .dashboard[data-mode="intent"] .bar-spacer { display: none; }
 }
 @media (max-width: 899px) { .workspace-bar .badge.bar-labels { display: none; } }
+
+/* ---- The home page (/) ------------------------------------------------------------
+   Same tokens as the app: the canvas, cards at radius 16 with soft shadows,
+   Geist, peacock for the one thing to do next. One column of reading width
+   for the sections, the hero as wide as the dashboard. */
+.home-body { background: var(--canvas); }
+.home { width: 100%; max-width: 75rem; margin: 0 auto; padding: 0 var(--pad, 2rem); }
+.home-nav { display: flex; align-items: center; gap: 1.5rem; min-height: 4.5rem; border-bottom: 1px solid var(--line); }
+.home .brand { flex: none; color: var(--ink); text-decoration: none; }
+.home .brand-name { color: var(--ink); }
+.home-links { display: flex; gap: 0.25rem; }
+.home-links a { padding: 0.5rem 0.625rem; border-radius: 8px; font-size: 0.875rem; color: var(--muted); text-decoration: none; }
+.home-links a:hover { color: var(--ink); background: var(--surface-2); }
+.home-nav-end { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; }
+.home-cta { min-height: 2.5rem; padding: 0 1rem; }
+.home-hero { padding: 3.5rem 0 4rem; }
+.home-hero .goal-chips .bar-label { margin: 0; }
+.home-section { padding: 3.5rem 0; border-top: 1px solid var(--line); }
+.home-h2 { margin: 0 0 1.5rem; font-size: 1.5rem; font-weight: 650; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+.home-lede { max-width: 62ch; margin: -0.75rem 0 1.5rem; color: var(--muted); line-height: 1.55; text-wrap: pretty; }
+.home-steps, .home-facts { display: grid; gap: 1.5rem; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.home-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.home-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.home-steps > li, .home-facts > li {
+  padding: var(--card-pad, 1.5rem);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-rest);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.home-steps > li { counter-increment: step; }
+.home-steps > li::before {
+  content: counter(step);
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-bottom: 1rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.home-steps h3 { margin: 0 0 0.375rem; font-size: 1rem; font-weight: 600; color: var(--ink); }
+.home-steps p { margin: 0; }
+.home-facts strong { display: block; margin-bottom: 0.25rem; color: var(--ink); }
+.home-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; max-width: 40rem; padding: 1.5rem; border: 1px dashed var(--line); border-radius: 16px; color: var(--muted); }
+.home-empty p { margin: 0; }
+#your-runs .timer-table { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow-rest); }
+#your-runs .timer-table :is(th, td) { padding-inline: 1rem; }
+.home-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 2rem; padding: 2rem 0 3rem; border-top: 1px solid var(--line); font-size: 0.75rem; color: var(--muted); }
+.home-foot p { margin: 0; }
+@media (max-width: 1023px) {
+  .home-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-facts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .home-links { display: none; }
+  .home-hero { padding: 2rem 0 2.5rem; }
+}
+@media (max-width: 560px) {
+  .home-nav { gap: 0.75rem; }
+  .home-label { display: none; }
+  .home-hero .command-input { padding: 0 0.75rem; font-size: 0.9375rem; }
+  .home-steps { grid-template-columns: minmax(0, 1fr); }
+  .home-section { padding: 2.5rem 0; }
+}
+
+/* ---- The hand-off from the home page to the dashboard ---------------------------
+   One cross-document view transition: the miniatures in the scene fly into
+   the real widgets, the command bar into the top bar, and the rest of the
+   page cross-fades. Only from / to /app, never in the profiles without
+   motion, and not at all under the system's reduced-motion setting (see
+   layouts/_head.html.erb). It moves snapshots with transform and opacity
+   only, which is all the browser's own view transition animates. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+:root[data-arrival="handoff"] .workspace-bar .command-wrap { view-transition-name: command; }
+/* The in-page morph turns the browser's group animation off and flies each
+   snapshot itself. Here the browser's own animation is brought back
+   ("revert") only so that its first frame says where each miniature was:
+   the head script then replaces it with a transform-only flight (a
+   translate and a scale from the top-left corner), because the browser's
+   own animates width and height. The miniature cross-fades into the
+   widget as it goes. */
+:root[data-arrival="handoff"]::view-transition-group(*) {
+  animation-name: revert;
+  animation-duration: 480ms;
+  animation-fill-mode: both;
+  transform-origin: 0 0;
+}
+:root[data-arrival="handoff"]::view-transition-group(root) { animation: none; } /* the page itself does not move */
+/* A snapshot is drawn above everything, unclipped: entries scrolled out of
+   the library's list would show through the sidebar. They arrive with the
+   page instead. (Their own inline name is overridden, hence !important.) */
+:root[data-arrival="handoff"] .library .dock-chip { view-transition-name: none !important; }
+:root[data-arrival="handoff"]::view-transition-old(*),
+:root[data-arrival="handoff"]::view-transition-new(*) { width: 100%; height: 100%; object-fit: fill; }
+:root[data-arrival="handoff"]::view-transition-old(*) { animation-duration: 240ms; }
+:root[data-arrival="handoff"]::view-transition-new(*) { animation-duration: 480ms; }
+:root[data-arrival="handoff"]::view-transition-old(root) { animation-duration: 180ms; }
+:root[data-arrival="handoff"]::view-transition-new(root) { animation-duration: 320ms; }
 
 /* ---- Every figure lines up in columns. Last on purpose: a "font"
    shorthand anywhere above resets font-variant-numeric. ---------------------- */

@@ -10,7 +10,7 @@ RSpec.describe "Command bar suggestions", type: :system do
   let(:flagship) { "Investigate today's failed transactions" }
 
   before do
-    visit root_path
+    visit app_path
     wait_for_goal("")
     wait_for_entrance
   end
@@ -159,7 +159,7 @@ RSpec.describe "Command bar suggestions", type: :system do
     it "closes when the field loses focus" do
       type("kav")
       expect(page).to have_css(".suggest", visible: :visible)
-      find(".hero-line, .widget-title", match: :first).click
+      find(".page-h1").click
       expect(page).to have_no_css(".suggest", visible: :visible)
     end
   end

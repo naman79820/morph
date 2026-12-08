@@ -1,4 +1,4 @@
-# The dashboard page. With no goal it is the planner's default plan: a calm
+# The dashboard page, at /app. With no goal it is the planner's default plan: a calm
 # overview, with the other widgets parked in the widget library.
 # With ?goal=<typed text> the goal goes through the intent engine
 # and the server renders its plan directly, so a reload or a shared link
@@ -38,9 +38,6 @@ class DashboardController < ApplicationController
       entity_labels: labels
     )
     @slots = slots_for(@plan)
-    # The first-visit hero: collapsed once this browser has run a goal.
-    @hero_seen = cookies[:morph_hero] == "seen"
-    @scene = HeroScene.cached
   end
 
   private

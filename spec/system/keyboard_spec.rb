@@ -7,7 +7,7 @@ RSpec.describe "Keyboard-only use", type: :system do
   let(:goal) { "Investigate today's failed transactions" }
 
   it "completes the flagship flow with the keyboard alone" do
-    visit root_path
+    visit app_path
     wait_for_goal("")
 
     # The skip link is the first stop and jumps past the header.
@@ -71,7 +71,7 @@ RSpec.describe "Keyboard-only use", type: :system do
   end
 
   it "reaches every control in a workspace with Tab, and never traps focus" do
-    visit root_path
+    visit app_path
     choose_goal("investigate_failures")
     controls = [ ".return-link", "#goal-input", ".inspector-open", ".simulate-alert", "[data-token='task_type']", ".step-button",
                  ".widget-pin", ".widget-dismiss", ".dock summary", ".dock-chip", "label.profile-picker select" ]
@@ -92,7 +92,7 @@ RSpec.describe "Keyboard-only use", type: :system do
   end
 
   it "shows a visible focus ring on what it focuses" do
-    visit root_path
+    visit app_path
     choose_goal("investigate_failures")
     [ ".return-link", ".step-button", ".widget-pin", ".dock-chip" ].each do |selector|
       tab_to(selector)

@@ -85,7 +85,7 @@ RSpec.describe "Feedback", type: :request do
 
   it "persists across requests and page loads for the same visitor" do
     give("pin", "latency_percentiles")
-    get root_path(goal: goal)
+    get app_path(goal: goal)
 
     page = Nokogiri::HTML(response.body)
     widget = page.at_css("#widget-latency_percentiles")
@@ -184,7 +184,7 @@ RSpec.describe "Feedback", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
       expect(WidgetFeedback.count).to eq(0)
 
-      get root_path
+      get app_path
       token = Nokogiri::HTML(response.body).at_css("meta[name='csrf-token']")["content"]
       post "/feedback", params: { feedback_action: "pin", task_type: "investigate", widget_id: "alerts" }.to_json,
                         headers: json_headers.merge("X-CSRF-Token" => token)

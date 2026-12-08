@@ -22,8 +22,8 @@
       <li><strong>Resolution actions are simulated.</strong> They are suggestions marked "Simulated" and do nothing outside this page.</li>
       <li><strong>Measurements are real.</strong> Task timer results come only from runs made in this browser. "Understood by" names the tier that really answered.</li>
     </ul>
-    <p><button type="button" class="btn" data-action="dialog#close morph#replayIntro">Replay the intro</button>
-       <span class="note">Shows the first-visit screen again.</span></p>
+    <p><%= link_to "See the introduction", root_path, class: "btn" %>
+       <span class="note">The home page, with the layouts in miniature and your own task timer results.</span></p>
     <p class="about-foot">"Why this layout" shows every widget's score and reason. Built for SNH'26, problem SNH-WD-02 "WebMorph".</p>
   </div>
 </dialog>

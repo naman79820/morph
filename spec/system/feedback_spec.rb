@@ -6,7 +6,7 @@ RSpec.describe "Feedback and adaptation in the browser", type: :system do
   let(:flagship) { "investigate_failures" }
 
   before do
-    visit root_path
+    visit app_path
     wait_for_goal("")
     choose_goal(flagship)
   end

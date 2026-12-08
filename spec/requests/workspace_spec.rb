@@ -12,7 +12,7 @@ RSpec.describe "Goal workspace rendered by the server", type: :request do
   end
 
   it "renders the goal's plan directly: explicit positions, step headings, stepper and widget library" do
-    get root_path(goal: flagship)
+    get app_path(goal: flagship)
     plan = flagship_plan
 
     grid = page.at_css("#dashboard-grid")
@@ -30,7 +30,7 @@ RSpec.describe "Goal workspace rendered by the server", type: :request do
   end
 
   it "keeps parked widgets in the page, hidden, with their transition name on the library entry" do
-    get root_path(goal: flagship)
+    get app_path(goal: flagship)
     parked = page.at_css("#widget-settlement_batches")
     expect(parked["hidden"]).not_to be_nil
     expect(parked["style"]).to include("view-transition-name: none")
@@ -39,7 +39,7 @@ RSpec.describe "Goal workspace rendered by the server", type: :request do
   end
 
   it "puts widgets in plan order in the document, so tab order follows the layout" do
-    get root_path(goal: flagship)
+    get app_path(goal: flagship)
     plan = flagship_plan
     visible = page.css("article.widget:not([hidden])").map { |w| w["data-widget-id"] }
     expect(visible).to eq(plan.placements.map(&:widget_id))
@@ -47,13 +47,13 @@ RSpec.describe "Goal workspace rendered by the server", type: :request do
 
   it "plans for the viewport class in the cookie" do
     cookies[:morph_viewport] = "phone"
-    get root_path(goal: flagship)
+    get app_path(goal: flagship)
     expect(page.at_css("#dashboard-grid")["style"]).to include("--columns: 1;")
     expect(page.css("article.widget:not([hidden])").size).to eq(6)
   end
 
   it "loads widget data for the goal's entities" do
-    get root_path(goal: kaveri)
+    get app_path(goal: kaveri)
     banks = page.css("#widget-failed_transactions tbody tr td:nth-child(4)").map(&:text).uniq
     expect(banks).to eq([ "Kaveri" ])
     key = DashboardContext.key_for(IntentEngine.new(llm: nil).resolve(kaveri).intent)
@@ -61,7 +61,7 @@ RSpec.describe "Goal workspace rendered by the server", type: :request do
   end
 
   it "shows the command bar and suggested goals on the dashboard, and marks the return control as the current page" do
-    get root_path
+    get app_path
     expect(page.at_css("form.command-bar input[name='goal']")).to be_present
     expect(page.css(".goal-chips a.chip").map(&:text)).to eq(SampleIntents::ALL.values.pluck(:goal_text))
     expect(page.at_css(".return-link")["aria-current"]).to eq("page")
@@ -70,13 +70,13 @@ RSpec.describe "Goal workspace rendered by the server", type: :request do
   end
 
   it "says which tier understood the goal" do
-    get root_path(goal: kaveri)
+    get app_path(goal: kaveri)
     engine = JSON.parse(page.at_css("[data-controller~='morph']")["data-morph-engine-value"])
     expect(engine).to include("tier" => "rules", "label" => "Rules", "confidence" => 0.8)
   end
 
   it "stays on the dashboard with a helpful message when the goal is not understood" do
-    get root_path(goal: "asdf qwerty")
+    get app_path(goal: "asdf qwerty")
     expect(response).to have_http_status(:ok)
     expect(page.at_css("#dashboard-grid")["data-mode"]).to eq("dashboard")
     expect(page.at_css(".engine-message").text).to include("I could not tell what you want to do")

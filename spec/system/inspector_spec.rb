@@ -6,7 +6,7 @@ RSpec.describe "The inspector: Why this layout", type: :system do
   let(:goal) { "Urgent: why are Kaveri Bank UPI payments failing?" }
 
   before do
-    visit root_path
+    visit app_path
     wait_for_goal("")
   end
 
@@ -124,7 +124,7 @@ RSpec.describe "The inspector: Why this layout", type: :system do
   describe "on a 390px phone" do
     before do
       resize_window(390, 844)
-      visit root_path
+      visit app_path
       wait_for_goal("")
       type_goal(goal)
       wait_for_goal(goal)

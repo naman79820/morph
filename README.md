@@ -164,9 +164,13 @@ flowchart LR
   appears in its source. `score = (task fit + 0.3 x entity match + urgency
   boost) x learned weight`; then select to a budget, choose sizes, pack the
   grid and fill the rows. Profiles and viewport adjust it through one table.
-- **Hero scene** (`app/dashboard/hero_scene.rb`). The first-visit miniature
-  is not drawn by hand: it is the planner's output for the dashboard and
-  three sample goals, scaled down and animated by the stylesheet.
+- **Home page and hero scene** (`/`, `app/dashboard/hero_scene.rb`). The
+  miniature on the home page is not drawn by hand: it is the planner's
+  output for the dashboard and three sample goals, scaled down and animated
+  by the stylesheet. Choosing a goal there opens the dashboard at `/app`
+  with a cross-document view transition that flies each miniature into its
+  real widget (`app/views/layouts/_head.html.erb`, `scene_controller.js`).
+  Old `/?goal=` links redirect to `/app`.
 - **Morph renderer** (`app/javascript/controllers/morph_controller.js`).
   Copies a plan onto one CSS grid inside `document.startViewTransition` and
   choreographs each widget's snapshot with the Web Animations API, using
@@ -260,7 +264,7 @@ Chrome (for system specs).
 ```sh
 bin/setup --skip-server   # gems, packages, asset build, databases, demo seed
 cp .env.example .env      # optional: add GROQ_API_KEY for the language-model tier
-bin/dev                   # http://localhost:3000
+bin/dev                   # http://localhost:3000 (home page); the dashboard is at /app
 bundle exec rspec         # specs
 bin/rails "planner:show[investigate_failures]"   # print a layout plan
 bin/rubocop               # lint
@@ -301,7 +305,7 @@ rules tier. Deployment (Docker on Render) is described in `docs/deploy.md`.
   deleted from the app.
 - **Frame rates were measured without a GPU**, as single runs. A real
   desktop browser has not been measured.
-- **The hero scene shows three of the five sample goals**, plus the full
+- **The home page's scene shows three of the five sample goals**, plus the
   dashboard, and only the first screenful of each layout. It is an
   illustration of real planner output, not a live preview of every goal.
 - **The sidebar is an icon rail below 1400 px of window width** and cannot

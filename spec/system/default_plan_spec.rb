@@ -34,7 +34,7 @@ RSpec.describe "Default plan matches the rendered dashboard", type: :system do
   { desktop: 1440, tablet: 900, phone: 390 }.each do |viewport, width|
     it "places every widget of the overview where the plan says at #{viewport} width" do
       page.driver.browser.manage.window.resize_to(width, 1000)
-      visit root_path
+      visit app_path
       measured = page.evaluate_script(measure_script).map { |w| w.transform_keys(&:to_sym) }
 
       plan = LayoutPlanner.plan(intent: nil, registry: Widgets.registry, viewport: viewport)

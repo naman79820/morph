@@ -1,11 +1,13 @@
-<%# The hero scene: a miniature of the 20 widgets, moving between the layouts
+<%# The scene: a miniature of the 20 widgets, moving between the layouts
     the planner computes (see HeroScene). It demonstrates the mechanism and
     carries no information of its own, so it is hidden from assistive
     technology; the text beside it says the same thing in words. The pause
-    button stops it; it also pauses off screen and in a hidden tab. %>
+    button stops it; it also pauses off screen and in a hidden tab.
+    When a goal is chosen, its miniatures fly into the real widgets on the
+    dashboard (a cross-document view transition; see scene_controller.js). %>
 <% frame = ->(numbers, names) { names.zip(numbers).map { |name, number| "--#{name}: #{number}" }.join("; ") } %>
-<div class="hero-scene" data-morph-target="scene">
-  <div class="scene-stage" aria-hidden="true">
+<div class="hero-scene" data-scene-target="scene">
+  <div class="scene-stage" data-scene-target="stage" aria-hidden="true">
     <% scene.headings.each do |frames| %>
       <span class="scene-heading" style="<%= frames.each_with_index.map { |(top, shown), k| "--y#{k}: #{top}; --o#{k}: #{shown}" }.join("; ") %>"></span>
     <% end %>
@@ -18,7 +20,7 @@
     <span class="scene-caption-label">Planned for</span>
     <span class="scene-names"><% scene.captions.each_with_index do |caption, k| %><span class="scene-name" style="--k: <%= k %>"><%= caption %></span><% end %></span>
   </p>
-  <button type="button" class="scene-toggle" data-action="morph#toggleScene" data-morph-target="sceneToggle" aria-pressed="false">
+  <button type="button" class="scene-toggle" data-action="scene#toggle" data-scene-target="toggle" aria-pressed="false">
     <span class="scene-toggle-pause"><%= icon("pause", size: 14) %></span><span class="scene-toggle-play"><%= icon("play", size: 14) %></span>
     <span class="sr-only">Pause the layout animation</span>
   </button>

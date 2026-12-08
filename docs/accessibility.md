@@ -133,7 +133,7 @@ Not tested:
 
 This project makes **no claim of conformance** to WCAG or any other standard.
 
-## The shell and the hero
+## The shell and the home page
 
 - The sidebar is a landmark with its own label; its icon rail keeps every
   control's name as real text, shown as a tooltip beside the icon on hover
@@ -141,11 +141,14 @@ This project makes **no claim of conformance** to WCAG or any other standard.
 - On small screens the sidebar is a drawer: the menu button says whether it
   is open, focus moves into it, Escape closes it and returns focus to the
   button, and it is out of the tab order while closed.
-- The hero's moving scene is decorative and hidden from assistive
+- The home page's moving scene is decorative and hidden from assistive
   technology; the line beside it says the same thing in words. It has a
   pause button, pauses off screen and in a hidden tab, and is a still
   picture in the reduced-motion and simplified profiles and under
-  `prefers-reduced-motion`.
+  `prefers-reduced-motion`, where the hand-off into the dashboard is skipped
+  too. The home page has its own skip link, one `h1`, headed sections and
+  the same command bar (combobox) as the dashboard; axe runs on it in both
+  themes at 1440 and 390 pixels.
 - Status is never colour alone: every pill carries its word.
 - The sidebar's width is fixed in pixels, so the low-vision profile's larger
   text does not squeeze the grid into a narrower layout.

@@ -160,13 +160,15 @@ dashboard. (Revised twice: on 4 December 2026 from "dense and calm", and on
 - **Type.** Geist for the whole interface, with tabular numerals;
   JetBrains Mono for payment references and UTRs. Both self-hosted and
   disclosed.
-- **The first-visit hero** is the top of the dashboard itself, not a landing
-  page: one line saying what Morph does, the command bar, the suggested
-  goals, and a miniature of the 20 widgets moving between layouts the
-  planner really computed. Choosing a goal is one continuous shot: the
-  miniatures fly into the real widgets, the command bar glides into the top
-  bar, and the morph plays. Afterwards the hero stays collapsed for that
-  visitor; About can replay it.
+- **The home page** at `/` says what Morph does in one line, with the
+  command bar, the suggested goals and a miniature of the 20 widgets moving
+  between layouts the planner really computed; then how it works, what is
+  real and what is simulated, and the visitor's own task timer runs (none
+  are ever shown that they did not make). The dashboard lives at `/app`;
+  old `/?goal=` links redirect there. Choosing a goal is one continuous
+  shot across the two pages (a cross-document view transition): the
+  miniatures fly into the real widgets and the command bar glides into the
+  top bar. About links back to the home page.
 - **The morph** is the signature moment and is choreographed: widgets lift
   off the grid and travel with depth and shadow, land in step order, the
   steps appear, and parked widgets fly into the widget library. The return, a
@@ -175,9 +177,9 @@ dashboard. (Revised twice: on 4 December 2026 from "dense and calm", and on
   something went.
 - **Limits.** No WebGL and no 3D, animation or chart library. Animations use
   transform and opacity only. The reduced-motion and simplified profiles, and
-  `prefers-reduced-motion`, get a still hero and quick cross-fades and
-  nothing else. The hero scene pauses off screen, in a hidden tab and on
-  request. Nothing animates while the user is typing. Controls are clickable
+  `prefers-reduced-motion`, get a still home page, no hand-off, quick
+  cross-fades and nothing else. The home page's scene pauses off screen, in
+  a hidden tab and on request. Nothing animates while the user is typing. Controls are clickable
   as soon as they are visible. Screen readers hear only final values.
   Details and measured frame rates: `docs/motion.md`.
 
