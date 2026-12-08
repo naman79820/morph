@@ -37,6 +37,7 @@ class DashboardController < ApplicationController
       viewport: intent ? viewport_from_cookie : :desktop, profile: visitor_profile,
       entity_labels: labels
     )
+    @context.controls = @plan.controls
     @slots = slots_for(@plan)
   end
 

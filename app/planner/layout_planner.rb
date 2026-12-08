@@ -159,7 +159,8 @@ class LayoutPlanner
                              row: heading_rows[key], rows: step_rows[key])
       end,
       placements: placements,
-      parked: parked_entries
+      parked: parked_entries,
+      controls: ControlPlanner.plan(intent, entity_labels: @entity_labels)
     )
   end
 
@@ -206,7 +207,8 @@ class LayoutPlanner
       flow: :scroll, motion: rules[:motion],
       steps: [ LayoutPlan::Step.new(key: :dashboard, title: "Dashboard", widget_ids: shown.map(&:id), row: nil, rows: rows) ],
       placements: placements,
-      parked: parked
+      parked: parked,
+      controls: ControlPlanner.plan(nil)
     )
   end
 

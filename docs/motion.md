@@ -79,6 +79,27 @@ The hero of the home page at `/` (`docs/screenshots/hero-handoff-full-speed.gif`
   (`skipTransition()` on both pages for the profiles; the stylesheet does
   not opt in at all under the system setting).
 
+## Simulated controls
+
+The Resolution actions widget offers the controls the plan chose for the
+goal (`ControlPlanner`). Running one is feedback, seen a few times a visit,
+so it is small and quick (`controls_controller.js`):
+
+- the button presses in (`scale(0.97)`, 100 ms), like every button;
+- while it "works" (700 ms, a stand-in for a real request, not an
+  animation) an arc turns beside the word Running (linear, 800 ms a turn);
+- when done, a tick settles in (opacity and `scale(0.85)` to 1, 180 ms on
+  the strong ease-out) and the line "Simulated: nothing was sent and no
+  data changed." fades in (180 ms). A screen reader hears the same line.
+- the button keeps one width for Run, Running and Done, so nothing in the
+  row moves when the word changes;
+- a change of goal reorders the list at once, inside the morph: the widget's
+  own flight is the movement, so the rows do not animate on their own.
+
+In the reduced-motion and simplified profiles, and under
+`prefers-reduced-motion`, the words change and nothing turns, settles or
+fades (`spec/system/controls_spec.rb`).
+
 ## Rules
 
 - **Transform and opacity only.** The browser's default snapshot animation
@@ -111,53 +132,56 @@ The hero of the home page at `/` (`docs/screenshots/hero-handoff-full-speed.gif`
 
 ## Measured frame rates
 
-Measured by `script/morph_capture.rb` on 5 December 2026, after the visual
-refresh: the time between animation frames from the trigger until everything
-has settled, at a 1440 by 900 window, and again with Chrome's CPU throttle
-at 4x (`Emulation.setCPUThrottlingRate`, the same control as the Performance
-panel). A goal can start from two places, so both are measured: the
-first-visit hero, whose scene hands over to the workspace, and the compact
-top bar a returning visitor has. Each case was run 3 times; the table
-gives the run with the median frame rate, and the range across the runs.
-Raw figures are in `docs/screenshots/morph-frame-rates.json`.
+Measured by `script/morph_capture.rb` on 8 December 2026, after the home
+page moved to `/` and the dashboard to `/app`, at a 1440 by 900 window, and
+again with Chrome's CPU throttle at 4x (`Emulation.setCPUThrottlingRate`,
+the same control as the Performance panel). Two kinds of movement:
 
-| | Movement | Median | Range of 3 runs | Worst frame (median run) |
-|---|---|---|---|---|
-| Normal speed | Morph, from the first-visit hero | 50 fps | 48 to 52 | 117 ms |
-| Normal speed | Return, from the first-visit hero | 48 fps | 40 to 50 | 167 ms |
-| Normal speed | Morph, from the compact bar | 51 fps | 48 to 51 | 100 ms |
-| Normal speed | Return, from the compact bar | 44 fps | 42 to 44 | 117 ms |
-| CPU throttled 4x | Morph, from the first-visit hero | 38 fps | 33 to 39 | 367 ms |
-| CPU throttled 4x | Return, from the first-visit hero | 35 fps | 34 to 35 | 367 ms |
-| CPU throttled 4x | Morph, from the compact bar | 42 fps | 41 to 43 | 317 ms |
-| CPU throttled 4x | Return, from the compact bar | 35 fps | 35 to 37 | 367 ms |
+- **the morph and the return on the dashboard**, from the top bar: the time
+  between animation frames from the trigger until everything has settled;
+- **the hand-off from the home page**: on the arriving dashboard, from its
+  first frame until the view transition has finished and everything has
+  settled. This includes the new page's own first frames, so it is a
+  harder measure than the morph's.
 
-Before the refresh this document recorded, from single runs: morph 52 fps
-and return 49 fps at normal speed; morph 41 fps and return 34 fps throttled.
+Each case was run 3 times; the table gives the run with the median frame
+rate, and the range across the runs. Raw figures are in
+`docs/screenshots/morph-frame-rates.json`.
+
+| | Movement | Median | Range of 3 runs | Worst frame (median run) | Frames over 33 ms |
+|---|---|---|---|---|---|
+| Normal speed | Morph, from the top bar | 47 fps | 46 to 47 | 67 ms | 1 |
+| Normal speed | Return, from the top bar | 47 fps | 47 to 47 | 33 ms | 3 |
+| Normal speed | Hand-off, home page to dashboard | 32 fps | 31 to 34 | 67 ms | 6 |
+| CPU throttled 4x | Morph, from the top bar | 38 fps | 38 to 39 | 217 ms | 5 |
+| CPU throttled 4x | Return, from the top bar | 38 fps | 38 to 38 | 200 ms | 5 |
+| CPU throttled 4x | Hand-off, home page to dashboard | 25 fps | 22 to 26 | 300 ms | 7 |
+
+On 5 December, with the hero still at the top of the dashboard, this
+document recorded (same method): from the compact bar, morph 51 fps and
+return 44 fps at normal speed, 42 and 35 fps throttled; from the
+first-visit hero, morph 50 fps and return 48 fps, 38 and 35 fps throttled.
 
 What these do and do not say:
 
 - The machine was headless Chrome inside WSL2 **without a GPU**, so every
   frame was composited in software. A browser with a GPU should do better;
   that has not been measured.
-- The worst frame in every row is the single pause at the start, when the
-  browser takes its pictures of the widgets. After it, frames are mostly
-  17 to 33 ms.
-- **At normal speed nothing changed**: 50 fps from the hero and 51 fps
-  from the compact bar, against 52 before.
-- **Throttled, the compact-bar morph is where it was** (42 fps against 41).
-  **The first-visit morph is a little lower** (38 fps), because its first
-  frame is longer: about 367 ms against 317 ms. Two experiments, one
-  with the miniature flights turned off and one with the command bar's
-  flight turned off, did not shorten that frame (34.5 and 36.2 fps against
-  36.1 in the same session). The cost is in replacing a larger first
-  screen, not in the hand-off's animation. A visitor meets it once.
-- A second session the same day, five runs per case, gave: from the hero
-  51 and 49 fps at normal speed and 39 and 34 fps throttled (morph and
-  return); from the compact bar 53 and 51, and 40 and 34.
-- Throttled figures move between sessions on this machine. The code from
-  before the refresh, re-measured in the same session as three single runs,
-  gave 34, 37.5 and 42 fps for the morph.
+- **The morph and the return are where they were**: 47 fps each at normal
+  speed against 44 to 51 before, and 38 fps throttled against 35 to 42. The
+  differences are within what this machine varies between sessions. The
+  worst frame is still the pause at the start, when the browser takes its
+  pictures of the widgets.
+- **The hand-off is slower: 32 fps at normal speed, 25 throttled.** Its
+  frames during the flight are mostly 33 to 50 ms (the frame gaps are
+  printed by `GAPS=1`). It flies about 20 snapshots at once, each scaled,
+  over a cross-fade of the whole page, all composited in software here, and
+  the arriving page lays itself out in the same window. One experiment,
+  turning off the browser's plus-lighter blending of each snapshot pair,
+  made no measurable difference (31 to 34 fps), so it was not kept. A
+  visitor meets the hand-off once per visit, and in the reduced-motion and
+  simplified profiles never.
+- Throttled figures move between sessions on this machine.
 
 ## Known limits
 

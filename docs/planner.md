@@ -6,8 +6,16 @@ plan, and it never touches the database, the clock or a random number.
 
 ```
 IntentSpec + widget registry + viewport            ->   LayoutPlan
-(+ learned weights, pins, dismissals, profile)          steps, placements, parked
+(+ learned weights, pins, dismissals, profile)          steps, placements, parked, controls
 ```
+
+`controls` comes from `ControlPlanner` (`app/planner/control_planner.rb`),
+pure in the same way: which simulated controls the goal gets, best first,
+scored `task fit + 0.3 × entity match + urgency boost` (urgent goals only),
+offered from 0.5 up and at most four, ties in catalogue order, each with
+its reason. With no goal the dashboard gets the controls the open alerts
+call for. The browser copies the choice and order onto the Resolution
+actions widget, as it copies widget positions.
 
 There are no templates. The planner never names a widget; it reads only what
 each widget declares about itself (`app/dashboard/widgets/*.rb`): how well it

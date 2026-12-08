@@ -24,3 +24,6 @@ application.register("chart", ChartController)
 
 import SceneController from "./scene_controller"
 application.register("scene", SceneController)
+
+import ControlsController from "./controls_controller"
+application.register("controls", ControlsController)

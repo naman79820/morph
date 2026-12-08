@@ -744,6 +744,8 @@ export default class extends Controller {
     grid.dataset.density = plan.density
     grid.dataset.flow = plan.flow
     document.documentElement.dataset.motion = plan.motion
+    // The simulated controls follow the plan too (controls_controller.js).
+    document.dispatchEvent(new CustomEvent("morph:planned", { detail: { controls: plan.controls || [], goal: workspace } }))
     if (workspace) {
       grid.style.setProperty("--columns", plan.columns)
       grid.style.gridTemplateRows = this.rowsTemplate(plan.rows, plan.steps.map((step) => step.row))

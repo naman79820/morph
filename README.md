@@ -141,7 +141,7 @@ flowchart LR
   E -- IntentSpec --> P
   W --> P
   F -- "weights, pins, dismissals" --> P
-  P -- "LayoutPlan JSON:<br/>steps, placements, parked, reasons" --> R
+  P -- "LayoutPlan JSON:<br/>steps, placements, parked, controls, reasons" --> R
   R --> I
   R -- "pin, dismiss, restore, dwell" --> F
   F <--> DB
@@ -164,6 +164,13 @@ flowchart LR
   appears in its source. `score = (task fit + 0.3 x entity match + urgency
   boost) x learned weight`; then select to a budget, choose sizes, pack the
   grid and fill the rows. Profiles and viewport adjust it through one table.
+- **Control planner** (`app/planner/control_planner.rb`). Part of the plan:
+  which simulated controls the goal gets (notify a bank, route UPI around
+  it, review a merchant's refunds, export the view, page the on-call
+  engineer...), best first, by `task fit + 0.3 x entity match + urgency
+  boost`, with the reason for each. The Resolution actions widget fills them
+  in with live counts and aims them at what the goal names. Running one is
+  simulated in the page and says so: nothing is sent and no data changes.
 - **Home page and hero scene** (`/`, `app/dashboard/hero_scene.rb`). The
   miniature on the home page is not drawn by hand: it is the planner's
   output for the dashboard and three sample goals, scaled down and animated
@@ -293,7 +300,8 @@ rules tier. Deployment (Docker on Render) is described in `docs/deploy.md`.
 ## Known limitations
 
 - **All data is synthetic**, and one incident is planted in it. The alert is
-  a simulation and the resolution actions do nothing outside the page.
+  a simulation, and the controls in Resolution actions are simulated in the
+  page: running one sends nothing and changes no data.
 - **The rules tier is imperfect**: 6 of the 47 fixture phrasings are not
   fully right by rules alone, and one confident answer in 35 is wrong.
 - **The language-model tier is optional and external.** Without a key it is

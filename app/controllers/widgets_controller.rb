@@ -8,6 +8,9 @@ class WidgetsController < ApplicationController
 
     intent = params[:intent].present? ? IntentSpec.from_h(JSON.parse(params[:intent])) : nil
     context = intent ? DashboardContext.for_intent(intent) : DashboardContext.new
+    # The same controls the plan chose; the browser reorders them anyway when
+    # only the task changes, since that does not reload the widget.
+    context.controls = ControlPlanner.plan(intent, entity_labels: EntityLabels.lookup(intent.entities).labels) if intent
     widget = Widgets.widget_class(params[:id]).new(context)
     render partial: "widgets/body", locals: { widget: widget, context_key: DashboardContext.key_for(intent) }
   rescue JSON::ParserError, IntentSpec::Invalid, ArgumentError
