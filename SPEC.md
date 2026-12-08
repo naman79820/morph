@@ -97,10 +97,11 @@ The browser collects signals and animates the result.
    Feature-detect the API and apply the plan instantly where it is missing.
    Widget content adapts to its size variant with container queries. Variants
    that need more data load it through Turbo Frames. Parked widgets collapse
-   into a dock the user can restore them from. One action returns to the full
+   into the widget library in the sidebar (a drawer on phones), grouped by
+   area, which the user can restore them from. One action returns to the
    dashboard.
 
-6. Feedback (Rails and PostgreSQL). Pin, dismiss, restore-from-dock and dwell
+6. Feedback (Rails and PostgreSQL). Pin, dismiss, restore-from-library and dwell
    time adjust per-intent widget weights stored against the visitor. Running
    the same goal again after feedback must give a visibly different layout.
    Include a reset.
@@ -151,12 +152,14 @@ dashboard. (Revised twice: on 4 December 2026 from "dense and calm", and on
   focus. Marigold is the highlight, never text on white. Green, red, amber
   and violet are reserved for status (success, failed, pending, held) and
   appear as pills with a text label. A matching dark theme.
-- **Cards and data.** Widgets are white cards with a title, a one-line
-  subtitle and a time-range chip. Monospace for payment references, UTRs and
-  amounts; rupees with Indian digit grouping. Charts in the palette, with
-  grid and labels quieter than the data.
-- **Type.** Space Grotesk for headings and big figures, Inter for text,
-  JetBrains Mono for data. All self-hosted and disclosed.
+- **Cards and data.** Widgets are white cards (raised from the canvas in
+  dark mode) that lead with one large figure, then a muted label and a
+  trend. Monospace only for payment references and UTRs; rupees with Indian
+  digit grouping. Charts in the palette, with grid and labels quieter than
+  the data, and a hover tooltip on the main charts.
+- **Type.** Geist for the whole interface, with tabular numerals;
+  JetBrains Mono for payment references and UTRs. Both self-hosted and
+  disclosed.
 - **The first-visit hero** is the top of the dashboard itself, not a landing
   page: one line saying what Morph does, the command bar, the suggested
   goals, and a miniature of the 20 widgets moving between layouts the
@@ -166,7 +169,7 @@ dashboard. (Revised twice: on 4 December 2026 from "dense and calm", and on
   visitor; About can replay it.
 - **The morph** is the signature moment and is choreographed: widgets lift
   off the grid and travel with depth and shadow, land in step order, the
-  steps appear, and parked widgets fly into the dock. The return, a
+  steps appear, and parked widgets fly into the widget library. The return, a
   goal-to-goal change and the alert morph are choreographed the same way.
   The whole sequence stays under about 900ms and every movement shows where
   something went.

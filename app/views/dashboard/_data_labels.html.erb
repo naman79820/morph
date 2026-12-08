@@ -1,6 +1,6 @@
-<%# What kind of data this is, and which day. Shown on every page: in the
-    top bar on wide screens, in the strip above it on small ones. %>
-<div class="data-labels <%= css %>">
-  <span class="synthetic-label" title="Every bank, merchant and payment shown is invented">Synthetic demo data</span>
-  <span class="demo-day num">Demo day: <%= @demo_day.strftime("%-d %b %Y") %>, synthetic data<span class="demo-day-long"> · to <%= format("%02d:00", Demo::CUTOFF_HOUR) %> IST</span></span>
-</div>
+<%# What kind of data this is: one small badge, on every page. In the top
+    bar on wide screens, in the strip above it on small ones. Its full
+    meaning is in its title and, for screen readers, in its text. %>
+<span class="badge synthetic-label <%= css %>" title="Every bank, merchant and payment shown is invented">
+  <span class="badge-dot" aria-hidden="true"></span>Demo data<span class="sr-only">: synthetic, every bank, merchant and payment is invented</span>
+</span>

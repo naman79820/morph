@@ -13,7 +13,7 @@ RSpec.describe "Widgets stretched by row fill", type: :system do
       const body = document.querySelector(`#widget-${id} .widget-body`).getBoundingClientRect();
       const parts = [...document.querySelectorAll(`#widget-${id} .widget-body > *`)].filter((el) => el.offsetParent !== null);
       const bottom = Math.max(...parts.map((el) => el.getBoundingClientRect().bottom));
-      const chart = document.querySelector(`#widget-${id} svg`);
+      const chart = document.querySelector(`#widget-${id} .widget-body svg`); // not the card's own icons
       return { height: body.height, blank: (body.bottom - bottom) / body.height, chart: chart ? chart.getBoundingClientRect().height : 0 };
     })
     JS

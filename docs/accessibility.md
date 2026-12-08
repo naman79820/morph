@@ -84,7 +84,7 @@ until the user says so.
 
 **Recent activity** (`SuggestionDetector`, pure Ruby). The rule: in the last
 10 minutes the visitor showed interest in at least 3 different widgets
-(pinning, restoring from the dock, or reading for 10 seconds or more) whose
+(pinning, restoring from the widget library, or reading for 10 seconds or more) whose
 strongest task type is the same one, and that is not the task of the
 workspace they are in. The page then offers a switch ("It looks like you are
 investigating a problem. Switch to a layout for that?"). It never switches by
@@ -96,7 +96,7 @@ itself, and a declined suggestion is not offered again on that page.
   steps, 10 widgets. Step 1: Failed transactions."
 - After a goal runs, focus lands on the first step's heading. After pinning,
   dismissing or restoring, focus follows the widget (to its pin button, its
-  dock chip, or the widget itself). After returning to the dashboard it lands
+  widget library entry, or the widget itself). After returning to the dashboard it lands
   in the command bar.
 - A skip link is the first tab stop. Every control is a real link, button,
   select or input. Scrollable tables and feeds are tab stops so they can be

@@ -46,21 +46,26 @@ class LayoutPlanner
   #   motion      :move (widgets travel) or :none (a cross-fade at most)
   #   answer_first  show only the task's own flow, without the context
   #                 stage, and with the cause before the symptom
+  #   overview    how many widgets the dashboard shows when no goal is stated
   DEFAULT_RULES = {
-    budget: { desktop: 10, tablet: 8, phone: 6 }, smallest: :compact, density: :comfortable,
+    budget: { desktop: 10, tablet: 8, phone: 6 }, overview: 8, smallest: :compact, density: :comfortable,
     stepped_on: %i[phone], motion: :move, answer_first: false
   }.freeze
   PROFILE_RULES = {
     default: DEFAULT_RULES,
     keyboard_only: DEFAULT_RULES,
     reduced_motion: DEFAULT_RULES.merge(motion: :none),
-    low_vision: DEFAULT_RULES.merge(budget: { desktop: 6, tablet: 5, phone: 4 }, smallest: :standard,
+    low_vision: DEFAULT_RULES.merge(budget: { desktop: 6, tablet: 5, phone: 4 }, overview: 6, smallest: :standard,
                                     density: :spacious, stepped_on: %i[desktop tablet phone]),
-    simplified: DEFAULT_RULES.merge(budget: { desktop: 5, tablet: 4, phone: 3 }, smallest: :standard,
+    simplified: DEFAULT_RULES.merge(budget: { desktop: 5, tablet: 4, phone: 3 }, overview: 6, smallest: :standard,
                                     density: :spacious, stepped_on: %i[desktop tablet phone],
                                     motion: :none, answer_first: true)
   }.freeze
   PROFILES = PROFILE_RULES.keys.freeze
+
+  # With no goal stated, the dashboard is planned as a watch over the day:
+  # widgets are ranked by how well they serve this task type.
+  OVERVIEW_TASK = :monitor
 
   ENTITY_WEIGHT = 0.3        # how much naming a bank or merchant counts
   RELEVANCE_THRESHOLD = 0.5  # below this score a widget is parked
@@ -168,31 +173,62 @@ class LayoutPlanner
   def stepped? = rules[:stepped_on].include?(@viewport)
   def task = intent.task_type
 
-  # Picks this task type's entry out of a per-task-type input.
+  # Picks this task type's entry out of a per-task-type input. With no goal
+  # that is the dashboard's own entry.
   def for_task(input, default)
-    return default if intent.nil?
-    input.to_h.transform_keys(&:to_sym).fetch(intent.task_type, default)
+    input.to_h.transform_keys(&:to_sym).fetch(intent ? intent.task_type : Widgets::DASHBOARD, default)
   end
 
-  # ---- No intent: the full dashboard ----------------------------------------
+  # ---- No intent: the dashboard -------------------------------------------------
 
-  # Every widget at its default size in registry order, packed the same way
-  # the browser's grid packs them (grid-auto-flow: dense). The dashboard gets
-  # the same room as a goal's workspace (comfortable), not a denser grid.
+  # A calm overview, not everything at once. The headline tiles lead, then
+  # the widgets that serve keeping watch best, until the overview budget is
+  # used; the rest are parked in the widget library. A widget the visitor
+  # brought back from the library is shown after those, and one they hid is
+  # parked; neither changes which widgets make up the overview.
+  #
+  # Widgets take their dashboard span and are packed the way the browser's
+  # grid packs them (grid-auto-flow: dense), with no heading row and no
+  # stretching, so the plan describes what the browser really draws.
   def default_plan
-    members = registry.declarations.each_with_index.map do |declaration, position|
-      Candidate.new(declaration: declaration, position: position, score: 0.0, size: declaration.default_size, step: :dashboard)
+    ranked = registry.declarations.each_with_index.map { |declaration, position| overview_candidate(declaration, position) }
+                     .sort_by { |c| [ c.declaration.headline? ? 0 : 1, *c.rank ] }
+    overview = ranked.first(rules[:overview])
+    shown = (overview + (ranked - overview).select(&:pinned)).reject { |c| @dismissed.include?(c.id) }
+    placements, _, _, rows = pack({ dashboard: shown }, headings: false, fill: false, restart: false) do |c, _|
+      overview_reason(c, overview.include?(c))
     end
-    # No heading row and no stretching: this has to match what the browser's
-    # own auto-placement does with the same spans.
-    placements, _, _, rows = pack({ dashboard: members }, headings: false, fill: false, restart: false) { "Part of the full dashboard" }
+    parked = (ranked - shown).map do |c|
+      LayoutPlan::Parked.new(widget_id: c.id, score: c.score, reason: overview_park_reason(c), parts: parts(c), feedback_note: nil)
+    end
     LayoutPlan.new(
       intent: nil, viewport: @viewport, profile: @profile, density: :comfortable, columns: columns, rows: rows,
       flow: :scroll, motion: rules[:motion],
-      steps: [ LayoutPlan::Step.new(key: :dashboard, title: "Dashboard", widget_ids: members.map(&:id), row: nil, rows: rows) ],
+      steps: [ LayoutPlan::Step.new(key: :dashboard, title: "Dashboard", widget_ids: shown.map(&:id), row: nil, rows: rows) ],
       placements: placements,
-      parked: []
+      parked: parked
     )
+  end
+
+  # A widget on the dashboard: scored by how well it serves keeping watch.
+  # No entities, no urgency and no learned weight apply without a goal.
+  def overview_candidate(declaration, position)
+    fit = declaration.serves.fetch(OVERVIEW_TASK, 0.0)
+    Candidate.new(declaration: declaration, position: position, fit: fit, match: 0.0, boost: 0.0, weight: 1.0,
+                  score: fit, pinned: @pinned.include?(declaration.id), size: declaration.default_size, step: :dashboard)
+  end
+
+  def overview_reason(candidate, in_overview)
+    earned = if !in_overview then "On the overview because you brought it back from the widget library"
+    elsif candidate.declaration.headline? then "A headline figure, always on the overview"
+    else "On the overview because it is among the most useful for keeping watch"
+    end
+    "#{candidate.declaration.purpose}. #{earned}"
+  end
+
+  def overview_park_reason(candidate)
+    why = @dismissed.include?(candidate.id) ? "You moved this to the widget library" : "Hidden to keep the overview calm"
+    "#{candidate.declaration.purpose}. #{why}"
   end
 
   # ---- 1. Score -----------------------------------------------------------------
@@ -230,7 +266,7 @@ class LayoutPlanner
   end
 
   def no_room_reason(candidate, shown)
-    "#{candidate.declaration.purpose}. Relevant, but lower priority than the #{shown} shown. Restore it from the dock"
+    "#{candidate.declaration.purpose}. Relevant, but lower priority than the #{shown} shown. Bring it back from the widget library"
   end
 
   # The stages for this task type, in order: its own flow if it has one,
@@ -318,7 +354,7 @@ class LayoutPlanner
   # declared span. Tablet: compact takes half the width, anything else the
   # full width. Phone: full width. Row spans are always as declared.
   def span(candidate)
-    declared_cols, rows = candidate.declaration.sizes.fetch(candidate.size)
+    declared_cols, rows = intent ? candidate.declaration.sizes.fetch(candidate.size) : candidate.declaration.dashboard_span
     cols = case @viewport
     when :desktop then declared_cols
     when :tablet then candidate.size == :compact ? columns / 2 : columns

@@ -1,5 +1,6 @@
 # Inline SVG icons: Phosphor, regular weight (MIT licence, vendored in
-# app/assets/icons). Inlined so an icon takes the colour of the text around
+# app/assets/icons), and library.svg, drawn for this project in the same
+# style (a stack of cards). Inlined so an icon takes the colour of the text around
 # it and needs no request of its own. Every icon is decorative: the control
 # it sits in always carries a text name.
 module IconHelper

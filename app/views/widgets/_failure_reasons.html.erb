@@ -1,6 +1,13 @@
 <% top = rows.first %>
-<p class="summary"><% if top %><strong><%= top[:label] %></strong>: <span class="num"><%= top[:count] %></span> of <span class="num"><%= total %></span><% else %>No failures <%= context.period %><% end %></p>
-<div class="w-detail chart-fill">
+<% if top %>
+  <p class="lead summary">
+    <span class="lead-figure num"><%= count_figure(top[:count]) %></span>
+    <span class="lead-label"><%= top[:label] %>, of <span class="num"><%= count(total) %></span> failed</span>
+  </p>
+<% else %>
+  <p class="lead summary"><span class="lead-label">No failures <%= context.period %></span></p>
+<% end %>
+<div class="w-detail chart-fill scroll-y" tabindex="0" role="group" aria-label="Failure reasons, scrollable">
   <%= render Charts::Bars.new(label: "Failed payments by reason",
         items: rows.first(8).map { |r| { label: r[:label], value: r[:count], tone: r[:category] == "bank" ? :danger : :muted,
                                          note: r[:category] } }) %>

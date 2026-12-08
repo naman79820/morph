@@ -44,14 +44,14 @@ RSpec.describe "Keyboard-only use", type: :system do
     wait_for_goal(goal)
     expect(focused("className")).to include("widget-pin")
 
-    # Dismiss a widget; focus follows it to its dock chip.
+    # Dismiss a widget; focus follows it to its entry in the widget library.
     tab_to("#widget-resolution_actions .widget-dismiss")
     press(:enter)
     expect(page).to have_css(".dock-chip[data-widget-id='resolution_actions']")
     wait_for_goal(goal)
     expect(focused("dataset.widgetId")).to eq("resolution_actions")
 
-    # Restore it from the dock; focus follows it back.
+    # Restore it from the library; focus follows it back.
     press(:enter)
     expect(page).to have_css("#widget-resolution_actions", visible: :visible)
     wait_for_goal(goal)
@@ -67,7 +67,7 @@ RSpec.describe "Keyboard-only use", type: :system do
     # Escape again leaves the goal for the dashboard.
     press(:escape)
     wait_for_goal("")
-    expect(page).to have_css("article.widget", count: 20, visible: :visible)
+    expect(page).to have_css("article.widget", count: 8, visible: :visible)
   end
 
   it "reaches every control in a workspace with Tab, and never traps focus" do

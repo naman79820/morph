@@ -26,6 +26,23 @@ RSpec.describe Widgets do
       end
     end
 
+    it "puts every widget in an area of the library, with a dashboard span inside the grid" do
+      described_class.classes.each do |klass|
+        declaration = klass.declaration
+        expect(described_class::AREAS).to have_key(declaration.area), klass.name
+        cols, rows = declaration.dashboard_span
+        expect(cols).to be_between(1, described_class::GRID_COLUMNS), klass.name
+        expect(rows).to be_between(1, 4), klass.name
+      end
+    end
+
+    it "rejects an unknown area" do
+      expect {
+        Widgets::Declaration.new(id: "x", title: "X", serves: { monitor: 1.0 }, stage: :overview, reads: [], area: :weather,
+                                 sizes: { compact: [ 3, 1 ], standard: [ 4, 2 ], expanded: [ 8, 3 ] })
+      }.to raise_error(ArgumentError, /unknown area/)
+    end
+
     it "rejects an invalid declaration" do
       expect {
         Widgets::Declaration.new(id: "x", title: "X", serves: { dance: 1.0 }, stage: :overview, reads: [],
@@ -52,6 +69,22 @@ RSpec.describe Widgets do
 
       reasons = Widgets::FailureReasons.new(context).locals
       expect(reasons[:rows].first[:code]).to eq("UPI_BANK_TIMEOUT")
+    end
+
+    it "gives every headline tile a trend line, retry recovery included" do
+      recovery = Widgets::RetryRecovery.new(context).locals
+      expect(recovery[:hourly].compact.size).to be >= 2
+      expect(recovery[:hourly].compact).to all(be_between(0, 100))
+      expect(recovery[:rate]).to be_between(0, 100)
+      expect(recovery[:previous]).to be_between(0, 100)
+    end
+
+    it "buckets payments over time into at most 48 points with a readable step" do
+      timeline = Widgets::VolumeTimeline.new(context).locals
+      expect(timeline[:buckets].size).to be <= Widgets::VolumeTimeline::MAX_POINTS
+      expect(Widgets::VolumeTimeline::BUCKETS).to include(timeline[:bucket].to_i)
+      expect(timeline[:bucket]).to eq(30.minutes) # a day in half hours
+      expect(timeline[:buckets].sum { |b| b[:attempts] }).to eq(timeline[:total])
     end
 
     it "narrows payment widgets with entity filters" do

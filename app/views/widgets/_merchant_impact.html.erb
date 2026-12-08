@@ -1,5 +1,8 @@
 <% top = rows.first %>
-<p class="summary"><strong class="num"><%= affected %></strong> merchants saw failures<% if top %>; most: <strong><%= top[:merchant].name %></strong> (<span class="num"><%= top[:failed] %></span>)<% end %></p>
+<p class="lead summary">
+  <span class="lead-figure num"><%= count_figure(affected) %></span>
+  <span class="lead-label">merchants saw failures<% if top %>; most at <%= top[:merchant].name %> (<span class="num"><%= top[:failed] %></span>)<% end %></span>
+</p>
 <table class="data w-detail">
   <thead><tr><th scope="col">Merchant</th><th scope="col" class="num">Failed</th><th scope="col" class="num col-opt">Value</th><th scope="col" class="num col-wide">Fail rate</th></tr></thead>
   <tbody>

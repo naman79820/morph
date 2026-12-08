@@ -11,7 +11,7 @@ RSpec.describe "Goal workspace rendered by the server", type: :request do
     LayoutPlanner.plan(intent: IntentEngine.new(llm: nil).resolve(flagship).intent, registry: Widgets.registry, viewport: :desktop)
   end
 
-  it "renders the goal's plan directly: explicit positions, step headings, stepper and dock" do
+  it "renders the goal's plan directly: explicit positions, step headings, stepper and widget library" do
     get root_path(goal: flagship)
     plan = flagship_plan
 
@@ -23,10 +23,13 @@ RSpec.describe "Goal workspace rendered by the server", type: :request do
     expect(heatmap["style"]).to include("--col: #{planned.col}; --row: #{planned.row}; --cs: 12; --rs: 3;")
     expect(grid.css(".step-heading .step-title").map(&:text)).to eq([ "Failed transactions", "Root cause", "Related events", "Resolution" ])
     expect(page.css(".stepper .step-title").map(&:text)).to eq(plan.steps.map(&:title))
-    expect(page.css(".dock-list .dock-chip").map { |chip| chip["data-widget-id"] }).to eq(plan.parked.map(&:widget_id))
+    # The library lists parked widgets by area, in the plan's order within each.
+    by_area = plan.parked.map(&:widget_id).group_by { |id| Widgets.registry.fetch(id).area }
+    expected = Widgets::AREAS.keys.flat_map { |area| by_area.fetch(area, []) }
+    expect(page.css(".dock-list .dock-chip").map { |chip| chip["data-widget-id"] }).to eq(expected)
   end
 
-  it "keeps parked widgets in the page, hidden, with their transition name on the dock chip" do
+  it "keeps parked widgets in the page, hidden, with their transition name on the library entry" do
     get root_path(goal: flagship)
     parked = page.at_css("#widget-settlement_batches")
     expect(parked["hidden"]).not_to be_nil
@@ -62,7 +65,7 @@ RSpec.describe "Goal workspace rendered by the server", type: :request do
     expect(page.at_css("form.command-bar input[name='goal']")).to be_present
     expect(page.css(".goal-chips a.chip").map(&:text)).to eq(SampleIntents::ALL.values.pluck(:goal_text))
     expect(page.at_css(".return-link")["aria-current"]).to eq("page")
-    expect(page.at_css(".dock")["hidden"]).not_to be_nil
+    expect(page.at_css("#widget-library")["hidden"]).to be_nil # the overview's parked widgets are in it
     expect(page.css("#dashboard-grid .step-heading")).to be_empty
   end
 
@@ -100,7 +103,7 @@ RSpec.describe "Goal workspace rendered by the server", type: :request do
     it "applies the intent's time range" do
       get widget_path("volume_timeline", intent: intent_json("Prepare yesterday's settlement report"))
       yesterday = Transaction.between((DemoDataSupport::DEMO_DAY - 1).in_time_zone, DemoDataSupport::DEMO_DAY.in_time_zone).count
-      expect(page.at_css(".summary").text).to include("#{ApplicationController.helpers.count(yesterday)} attempts yesterday")
+      expect(page.at_css(".summary").text.squish).to include("#{ApplicationController.helpers.count(yesterday)} attempts yesterday")
     end
 
     it "answers 404 for an unknown widget and 422 for an intent that is not valid" do

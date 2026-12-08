@@ -18,12 +18,14 @@ multiplies the widget's score.
 | What the visitor does | Weight | Hard effect |
 |---|---|---|
 | Pins a widget | +0.15 | Always placed for this task type |
-| Restores a widget from the dock | +0.15 | Counts as a pin |
+| Restores a widget from the widget library | +0.15 | Counts as a pin |
 | Dismisses a widget | -0.15 | Always parked for this task type |
 | Looks at a widget for 10 seconds or more | +0.05, once per widget each time a goal runs | None |
 
 - A pin or dismissal is a switch that can be undone (unpin, or restore from
-  the dock). The weight change is the lasting memory: unpin a widget and it
+  the widget library). With no goal, the dashboard keeps its own pins and
+  dismissals, separate from every task type's; they decide what is shown
+  beside the overview, never which widgets make up the overview itself. The weight change is the lasting memory: unpin a widget and it
   still ranks a little higher than before.
 - Dwell alone can add at most **+0.2** in total to a widget's weight for a
   task type. Beyond that only pins and restores raise it.
@@ -38,7 +40,7 @@ the stored rows and writes the log.
 Goal: "Investigate today's failed transactions". "Latency p50 / p95" has task
 fit 0.8, so it scores 0.80 and is parked for lack of room.
 
-1. Restored from the dock: pinned, weight 1.00 -> 1.15, score 0.8 x 1.15 = 0.92.
+1. Restored from the widget library: pinned, weight 1.00 -> 1.15, score 0.8 x 1.15 = 0.92.
 2. Read for over 10 seconds on each of the next two runs: 1.15 -> 1.20 -> 1.25,
    score 1.00.
 3. Unpinned: at 1.00 it outranks the widgets scoring 0.90, so it stays on

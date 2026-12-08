@@ -46,7 +46,7 @@ RSpec.describe LayoutPlanner do
 
     it "stays within the desktop budget and parks the overflow with a way back" do
       expect(plan.placements.size).to eq(10)
-      expect(plan.parked.map(&:reason)).to include(a_string_matching(/lower priority than the 10 shown\. Restore it from the dock/))
+      expect(plan.parked.map(&:reason)).to include(a_string_matching(/lower priority than the 10 shown\. Bring it back from the widget library/))
     end
   end
 
@@ -255,10 +255,10 @@ RSpec.describe LayoutPlanner do
       expect(gaps).to be_empty
     end
 
-    it "does not stretch the full dashboard, which must match the browser's own placement" do
+    it "does not stretch the dashboard, which must match the browser's own placement" do
       plan = plan_for(nil)
       expect(plan.placements.map { |p| [ p.col_span, p.row_span ] })
-        .to eq(registry.declarations.map { |d| d.sizes.fetch(d.default_size) })
+        .to eq(plan.placements.map { |p| registry.fetch(p.widget_id).dashboard_span })
     end
   end
 
@@ -285,17 +285,46 @@ RSpec.describe LayoutPlanner do
   describe "the default plan (no intent)" do
     subject(:plan) { plan_for(nil) }
 
-    it "is every widget at its default size in dashboard order, with nothing parked" do
-      expect(plan.placements.map(&:widget_id)).to eq(Widgets::ORDER)
-      expect(plan.placements.map(&:size)).to eq(registry.declarations.map(&:default_size))
-      expect(plan.parked).to be_empty
+    it "is a calm overview of eight widgets, with the other twelve in the widget library" do
+      expect(plan.placements.map(&:widget_id)).to eq(%w[kpi_gmv kpi_success_rate kpi_failed retry_recovery
+                                                         volume_timeline alerts bank_health method_failure_rates])
+      expect(plan.parked.size).to eq(12)
+      expect(plan.parked.map(&:reason)).to all(end_with("Hidden to keep the overview calm"))
       expect(plan.density).to eq(:comfortable)
       expect(plan.steps.map(&:key)).to eq([ :dashboard ])
+    end
+
+    it "keeps every widget at its declared dashboard span" do
+      plan.placements.each do |p|
+        expect([ p.col_span, p.row_span ]).to eq(registry.fetch(p.widget_id).dashboard_span), p.widget_id
+      end
     end
 
     it "fills complete 12-column rows at the top of the dashboard" do
       top = plan.placements.select { |p| p.row == 1 }
       expect(top.sum(&:col_span)).to eq(12)
+    end
+
+    it "uses a smaller overview in the low vision and simplified profiles" do
+      %i[low_vision simplified].each do |profile|
+        expect(plan_for(nil, profile: profile).placements.size).to eq(6), profile
+      end
+    end
+
+    it "shows a widget brought back from the library after the overview, and parks one moved there" do
+      restored = plan_for(nil, pinned: { dashboard: [ "latency_percentiles" ] })
+      expect(restored.placements.map(&:widget_id).last).to eq("latency_percentiles")
+      expect(restored.placement("latency_percentiles").reason).to end_with("because you brought it back from the widget library")
+
+      hidden = plan_for(nil, dismissed: { dashboard: [ "alerts" ] })
+      expect(hidden.placed?("alerts")).to be(false)
+      expect(hidden.parked_entry("alerts").reason).to end_with("You moved this to the widget library")
+      expect(hidden.placements.size).to eq(7) # nothing is promoted in its place
+    end
+
+    it "keeps dashboard feedback apart from every task type's" do
+      expect(plan_for(nil, pinned: { investigate: [ "latency_percentiles" ] }).placed?("latency_percentiles")).to be(false)
+      expect(plan_for("investigate_failures", dismissed: { dashboard: [ "failed_transactions" ] }).placed?("failed_transactions")).to be(true)
     end
 
     it "leaves no gap anywhere: every cell of every row is covered exactly once" do
@@ -306,14 +335,13 @@ RSpec.describe LayoutPlanner do
       expect(cells.size).to eq(plan.rows * 12)
     end
 
-    it "opens with the four headline figures and then payments over time as the one large card" do
+    it "opens with the four headline figures, then payments over time as the large card with alerts beside it" do
       first_row = plan.placements.select { |p| p.row == 1 }.map(&:widget_id)
       expect(first_row).to eq(%w[kpi_gmv kpi_success_rate kpi_failed retry_recovery])
       lead = plan.placement("volume_timeline")
-      expect([ lead.row, lead.col_span, lead.row_span ]).to eq([ 2, 12, 3 ])
-      # A 1440 by 900 window shows about six rows: seven widgets, not ten.
-      first_screen = plan.placements.select { |p| p.row <= 5 }
-      expect(first_screen.size).to be <= 8
+      expect([ lead.row, lead.col, lead.col_span, lead.row_span ]).to eq([ 2, 1, 8, 3 ])
+      alerts = plan.placement("alerts")
+      expect([ alerts.row, alerts.col, alerts.col_span ]).to eq([ 2, 9, 4 ])
     end
   end
 
@@ -479,8 +507,14 @@ RSpec.describe LayoutPlanner do
       end
     end
 
-    it "has no parts or notes on the full dashboard, which is not scored" do
-      expect(plan_for(nil).placements.map { |p| [ p.parts, p.feedback_note, p.pinned ] }.uniq).to eq([ [ nil, nil, false ] ])
+    it "scores the dashboard by how well each widget serves keeping watch, and nothing else" do
+      plan = plan_for(nil)
+      (plan.placements + plan.parked).each do |entry|
+        fit = registry.fetch(entry.widget_id).serves.fetch(:monitor, 0.0)
+        expect(entry.parts).to eq(fit: fit, entity_match: 0.0, urgency_boost: 0.0, weight: 1.0)
+        expect(entry.feedback_note).to be_nil
+      end
+      expect(plan.placements.map(&:pinned).uniq).to eq([ false ])
     end
 
     it "says so when a pin brings a widget in or moves it up" do

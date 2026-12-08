@@ -1,8 +1,19 @@
-<p class="summary"><strong class="num"><%= count(total) %></strong> attempts <%= context.period %><% if peak_failed && peak_failed[:failed] > 0 %>; most failures in one 10 min: <strong class="num"><%= peak_failed[:failed] %></strong> at <span class="num"><%= clock(peak_failed[:at]) %></span><% end %></p>
+<% span = ->(b) { "#{clock(b[:at])}–#{clock(b[:at] + bucket)}" } %>
+<% every = [ (buckets.size / 6.0).ceil, 1 ].max %>
+<p class="lead summary">
+  <span class="lead-figure num"><%= count_figure(total) %></span>
+  <span class="lead-label">attempts <%= context.period %></span>
+  <% if peak_failed && peak_failed[:failed] > 0 %>
+    <span class="pill" data-tone="danger">Most failures: <span class="num"><%= peak_failed[:failed] %>, <%= span.call(peak_failed) %></span></span>
+  <% end %>
+</p>
 <div class="w-detail chart-fill">
-  <%= render Charts::Bars.new(label: "Payment attempts per 10 minutes, by outcome",
-        columns: buckets.map { |b| { label: "#{clock(b[:at])}: #{b[:success]} ok, #{b[:failed]} failed, #{b[:pending]} pending",
-                                     segments: [ { value: b[:success], tone: :faint }, { value: b[:pending], tone: :warn }, { value: b[:failed], tone: :danger } ] } },
-        x_labels: buckets.each_index.select { |i| (i % 18).zero? }.to_h { |i| [ i, clock(buckets[i][:at]) ] },
-        legend: { "Succeeded" => :faint, "Pending" => :warn, "Failed" => :danger }) %>
+  <%= render Charts::Line.new(label: "Payment attempts and failures per #{bucket.in_minutes.round} minutes",
+        series: [
+          { name: "Attempts", values: buckets.pluck(:attempts), tone: :accent, area: true },
+          { name: "Failed", values: buckets.pluck(:failed), tone: :danger, area: true }
+        ],
+        x_labels: buckets.each_index.select { |i| (i % every).zero? }.to_h { |i| [ i, clock(buckets[i][:at]) ] },
+        point_labels: buckets.map { |b| span.call(b) },
+        y_format: ->(v) { count(v) }) %>
 </div>

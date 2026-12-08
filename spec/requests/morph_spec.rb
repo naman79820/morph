@@ -84,11 +84,18 @@ RSpec.describe "POST /morph", type: :request do
     expect(morph(intent: intent, viewport: "tablet")["placements"].size).to eq(8)
   end
 
-  it "returns the full-dashboard plan for a null intent" do
+  it "returns the dashboard's calm overview for a null intent" do
     plan = morph(intent: nil, viewport: "desktop")
     expect(plan["intent"]).to be_nil
-    expect(plan["placements"].pluck("widget_id")).to eq(Widgets::ORDER)
-    expect(plan["parked"]).to be_empty
+    expect(plan["placements"].pluck("widget_id")).to eq(%w[kpi_gmv kpi_success_rate kpi_failed retry_recovery
+                                                         volume_timeline alerts bank_health method_failure_rates])
+    expect(plan["parked"].size).to eq(12)
+  end
+
+  it "applies the dashboard's own pins and dismissals for a null intent" do
+    plan = morph(intent: nil, viewport: "desktop", pinned: [ "top_merchants" ], dismissed: [ "alerts" ])
+    expect(plan["placements"].pluck("widget_id")).to include("top_merchants")
+    expect(plan["placements"].pluck("widget_id")).not_to include("alerts")
   end
 
   it "pins and dismisses widgets for the intent's task type" do

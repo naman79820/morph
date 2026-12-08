@@ -24,12 +24,15 @@ class ApplicationController < ActionController::Base
 
   # This visitor's pins, dismissals and learned weights for a task type, in
   # the shape the layout planner takes. Empty for a visitor with no feedback.
+  # With no task type it is what they have done on the dashboard itself:
+  # widgets brought back from the widget library, and widgets hidden.
   def planner_feedback(task_type)
-    return { weights: {}, pinned: {}, dismissed: {} } unless task_type && current_visitor
+    return { weights: {}, pinned: {}, dismissed: {} } unless current_visitor
 
-    stored = current_visitor.feedback_for(task_type)
-    { weights: { task_type => stored[:weights] }, pinned: { task_type => stored[:pinned] },
-      dismissed: { task_type => stored[:dismissed] } }
+    scope = task_type || Widgets::DASHBOARD
+    stored = current_visitor.feedback_for(scope)
+    { weights: { scope => stored[:weights] }, pinned: { scope => stored[:pinned] },
+      dismissed: { scope => stored[:dismissed] } }
   end
 
   # The accessibility profile this visitor chose, or the default.

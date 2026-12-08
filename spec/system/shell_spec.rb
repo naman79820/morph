@@ -27,7 +27,8 @@ RSpec.describe "The app shell", type: :system do
         expect(page).to have_button("About")
         expect(page).to have_select("Accessibility")
         expect(page).to have_button("Theme")
-        expect(page).to have_no_css(".stepper", visible: :visible) # no goal, no steps
+        expect(page).to have_no_css(".stepper li", visible: :visible) # no goal, no steps
+        expect(page).to have_css("#widget-library .library-total", text: "12", visible: :visible)
       end
 
       choose_goal("investigate_failures")
@@ -37,6 +38,24 @@ RSpec.describe "The app shell", type: :system do
       end
       expect(focused).to eq("step-cause")
       expect(page).to have_css(".sidebar .step-button[data-step='cause'][aria-current='step']")
+      expect(page).to have_no_css(".sidebar .recent-goals", visible: :visible) # the steps take its place
+
+      click_link "Dashboard"
+      wait_for_goal("")
+      within(".sidebar .recent-list") { expect(page).to have_button(flagship) } # a recent goal, one click away
+      expect(page).to have_no_css(".steps-hint", visible: :visible)
+    end
+
+    it "brings a widget back from the library and moves one into it" do
+      within("#widget-library") { click_button "Top merchants" }
+      wait_for_goal("")
+      expect(page).to have_css("#widget-top_merchants", visible: :visible)
+      expect(page).to have_css("#widget-library .library-total", text: "11")
+
+      click_button "Dismiss Alerts"
+      wait_for_goal("")
+      expect(page).to have_css("#widget-library .dock-chip[data-widget-id='alerts']")
+      expect(the_visitor.feedback_for(:dashboard)).to include(dismissed: [ "alerts" ], pinned: [ "top_merchants" ])
     end
 
     it "opens the command bar from the sidebar trigger" do
@@ -84,7 +103,8 @@ RSpec.describe "The app shell", type: :system do
     def rail_controls
       page.evaluate_script(<<~JS)
         (async () => {
-          const controls = [...document.querySelectorAll(".sidebar :is(a, button, select)")].filter((el) => el.getClientRects().length > 0)
+          // The library's entries sit inert under its icon in the rail: out of reach until it opens.
+          const controls = [...document.querySelectorAll(".sidebar :is(a, button, select)")].filter((el) => el.getClientRects().length > 0 && !el.closest("[inert]"))
           const facts = []
           for (const control of controls) {
             control.focus()
@@ -141,7 +161,7 @@ RSpec.describe "The app shell", type: :system do
       controls = rail_controls
       names = controls.pluck("name")
       [ "State a goal Ctrl K", "Dashboard", "Failed transactions", "Root cause", "Related events", "Resolution",
-        "Time a task", "About", "Accessibility", "Theme: system" ].each { |label| expect(names).to include(a_string_including(label)) }
+        "Widget library", "Time a task", "About", "Accessibility", "Theme: Light" ].each { |label| expect(names).to include(a_string_including(label)) }
       controls.each do |control|
         expect(control["name"]).not_to be_empty
         expect(control["name"]).to include(control["tip"].split(" Ctrl").first), control["name"] # the tooltip is the control's own name
@@ -200,7 +220,7 @@ RSpec.describe "The app shell", type: :system do
 
     it "keeps the synthetic-data label and the demo day in view" do
       within(".workspace-bar") do
-        expect(page).to have_css(".synthetic-label", text: /synthetic demo data/i, visible: :visible)
+        expect(page).to have_css(".synthetic-label", text: "Demo data", visible: :visible)
         expect(page).to have_css(".demo-day", text: "3 Dec 2026", visible: :visible)
       end
     end

@@ -30,11 +30,12 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
         expect(URI.decode_www_form(URI(current_url).query)).to eq([ [ "goal", goal_text(flagship) ] ])
       end
 
-      it "puts parked widgets in the dock, each with its reason on hover and on focus" do
+      it "puts parked widgets in the widget library, grouped by area, each with its reason on hover and on focus" do
         choose_goal(flagship)
         plan = plan_for_goal(flagship)
 
-        expect(page.all(".dock-chip").map { |chip| chip["data-widget-id"] }).to eq(plan.parked.map(&:widget_id))
+        expect(page.all(".dock-chip").map { |chip| chip["data-widget-id"] }).to eq(library_order(plan))
+        expect(find("#widget-library .library-total").text).to eq(plan.parked.size.to_s)
         expect(page).to have_no_css("#widget-settlement_batches", visible: :visible)
         expect(page).to have_css("#widget-settlement_batches", visible: :hidden)
 
@@ -46,7 +47,7 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
         expect(page.evaluate_script("document.activeElement.getAttribute('aria-describedby')")).to start_with("dock-reason-")
       end
 
-      it "restores a parked widget from the dock by re-planning with it pinned" do
+      it "restores a parked widget from the widget library by re-planning with it pinned" do
         choose_goal(flagship)
         before_restore = measured_layout
 
@@ -61,7 +62,7 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
         expect(page.evaluate_script("document.activeElement.id")).to eq("widget-latency_percentiles")
       end
 
-      it "dismisses a placed widget into the dock by re-planning without it" do
+      it "dismisses a placed widget into the widget library by re-planning without it" do
         choose_goal(flagship)
 
         click_button "Dismiss Failed transactions"
@@ -75,20 +76,22 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
         expect(page.first(".step-heading .step-title").text).not_to eq("Failed transactions")
       end
 
-      it "returns to the full dashboard from the control and from the Escape key" do
+      it "returns to the dashboard from the control and from the Escape key" do
         choose_goal(flagship)
         click_link "Dashboard"
         wait_for_goal("")
-        expect(page).to have_css("article.widget", count: 20, visible: :visible)
+        overview = overview_plan
+        expect(page).to have_css("article.widget", count: 8, visible: :visible)
         expect(page).to have_no_css(".step-heading")
-        expect(page).to have_no_css(".dock", visible: :visible)
         expect(page).to have_current_path("/")
-        expect(page.all("article.widget").map { |w| w["data-widget-id"] }).to eq(Widgets::ORDER)
+        expect(page.all("article.widget").map { |w| w["data-widget-id"] }).to eq(overview.placements.map(&:widget_id))
+        expect(page.all(".dock-chip").map { |chip| chip["data-widget-id"] }).to eq(library_order(overview))
+        expect(measured_layout).to eq(planned_layout(overview))
 
         choose_goal("settlement_report")
         find("body").send_keys(:escape)
         wait_for_goal("")
-        expect(page).to have_css("article.widget", count: 20, visible: :visible)
+        expect(page).to have_css("article.widget", count: 8, visible: :visible)
       end
     end
   end
@@ -142,7 +145,8 @@ RSpec.describe "Morphing the dashboard into a goal workspace", type: :system do
 
     click_link "Dashboard"
     wait_for_goal("")
-    expect(page).to have_css("#widget-failed_transactions turbo-frame[data-context='dashboard']")
+    # The overview's widgets reload for the dashboard; the table, now in the library, waits until it is shown.
+    expect(page).to have_css("#widget-kpi_failed turbo-frame[data-context='dashboard']")
     expect(find("#widget-kpi_failed .metric").text).to eq(Transaction.failed.between(DemoDataSupport::DEMO_DAY.in_time_zone, Demo.now).count.to_s)
   end
 

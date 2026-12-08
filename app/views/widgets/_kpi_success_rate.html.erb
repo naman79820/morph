@@ -1,11 +1,6 @@
-<% delta = point_change(rate, previous) %>
-<div class="kpi">
-  <div class="kpi-main">
-    <p class="metric num"><%= pct(rate) %></p>
-    <p class="kpi-line"><span class="delta is-<%= delta[:direction] == :down ? 'bad' : 'good' %> num"><%= delta[:text] %></span> <span class="note"><%= context.comparison %></span></p>
-  </div>
-  <div class="kpi-spark"><%= render Charts::Sparkline.new(values: hourly, label: "Success rate per hour") %></div>
-</div>
+<%= render "widgets/kpi_tile", figure: pct_figure(rate), title: title, range: range, context: context,
+      delta: point_change(rate, previous), up_is_good: true,
+      spark: Charts::Sparkline.new(values: hourly, label: "Success rate per hour") %>
 <% if worst_at %>
-  <p class="note w-detail">Lowest 30 min: <strong class="num"><%= pct(worst_rate) %></strong> at <span class="num"><%= clock(worst_at) %></span></p>
+  <p class="note w-detail">Lowest half hour: <strong class="num"><%= pct(worst_rate) %></strong> at <span class="num"><%= clock(worst_at) %></span></p>
 <% end %>

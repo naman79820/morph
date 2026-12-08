@@ -9,6 +9,6 @@
   <% elsif widget.state == :empty %>
     <%= render "widgets/empty", context: widget.context %>
   <% else %>
-    <%= render partial: widget.partial, locals: widget.locals.merge(context: widget.context) %>
+    <%= render partial: widget.partial, locals: widget.locals.merge(context: widget.context, title: widget.title, range: widget.range_label || range_label(widget.context)) %>
   <% end %>
 </turbo-frame>

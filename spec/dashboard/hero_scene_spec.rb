@@ -13,8 +13,9 @@ RSpec.describe HeroScene do
   it "has one card for every widget, in dashboard order, sized as on the dashboard" do
     expect(scene.cells.map(&:id)).to eq(Widgets::ORDER)
     scene.cells.each do |cell|
+      expect([ cell.width, cell.height ]).to eq(Widgets.registry.fetch(cell.id).dashboard_span), cell.id
       home = plans.first.placement(cell.id)
-      expect([ cell.width, cell.height ]).to eq([ home.col_span, home.row_span ]), cell.id
+      expect([ home.col_span, home.row_span ]).to eq([ cell.width, cell.height ]), cell.id if home
     end
   end
 
@@ -50,7 +51,7 @@ RSpec.describe HeroScene do
   end
 
   it "names each layout by its goal, in the suggested goals' own words" do
-    expect(scene.captions).to eq([ "The full dashboard", "Investigate today's failed transactions",
+    expect(scene.captions).to eq([ "The dashboard", "Investigate today's failed transactions",
                                    "Prepare yesterday's settlement report", "Sort out refunds for Urban Threads" ])
   end
 

@@ -10,12 +10,14 @@
 # says which tier understood it. If the goal was not understood at all the
 # answer has only "engine" (tier "none" and a message) and no plan.
 # An explicit intent is what the browser sends after the user edits a
-# token. Neither goal nor intent returns the full-dashboard plan.
+# token. Neither goal nor intent returns the dashboard's plan: the overview,
+# with the other widgets parked in the widget library.
 # Invalid input gets a 422 with every problem listed under "errors".
 #
 # The plan always uses this visitor's stored pins, dismissals and learned
-# weights for the intent's task type (see FeedbackController). "pinned" and
-# "dismissed" in the body are optional extras on top of those.
+# weights for the intent's task type, or what they brought back and hid on
+# the dashboard itself (see FeedbackController). "pinned" and "dismissed" in
+# the body are optional extras on top of those.
 class MorphController < ApplicationController
   # Planning only reads: it changes nothing on the server, so the endpoint
   # does not need a CSRF token and can be called with curl.
@@ -40,13 +42,14 @@ class MorphController < ApplicationController
     return render_errors(errors) if errors.any?
     return render(json: { engine: engine }) if engine && engine[:tier] == :none
 
-    task = intent&.task_type
-    stored = planner_feedback(task)
+    # Feedback is kept per task type; the dashboard (no goal) has its own.
+    scope = intent ? intent.task_type : Widgets::DASHBOARD
+    stored = planner_feedback(intent&.task_type)
     plan = LayoutPlanner.plan(
       intent: intent, registry: Widgets.registry, viewport: viewport, profile: profile,
       weights: stored[:weights],
-      pinned: task ? { task => stored[:pinned].fetch(task, []) | pinned } : {},
-      dismissed: task ? { task => stored[:dismissed].fetch(task, []) | dismissed } : {},
+      pinned: { scope => stored[:pinned].fetch(scope, []) | pinned },
+      dismissed: { scope => stored[:dismissed].fetch(scope, []) | dismissed },
       entity_labels: labels
     )
     render json: plan.as_json.merge("engine" => engine, "context_key" => DashboardContext.key_for(intent))

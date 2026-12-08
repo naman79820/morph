@@ -54,7 +54,7 @@ RSpec.describe "States, the about panel and the task timer", type: :system do
       type_goal(flagship)
       expect(page).to have_css(".engine-message[data-kind='error']", text: "Could not work out a layout just now")
       expect(page).to have_css("#dashboard-grid[data-mode='dashboard'][data-state='idle']")
-      expect(page).to have_css("article.widget", count: 20, visible: :visible)
+      expect(page).to have_css("article.widget", count: 8, visible: :visible)
 
       page.execute_script("window.fetch = window.realFetch")
       find("#goal-input").send_keys(:enter)

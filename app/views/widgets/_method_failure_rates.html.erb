@@ -1,4 +1,7 @@
-<p class="summary">Highest: <strong><%= peak_method == "upi" ? "UPI" : peak_method.to_s.humanize %></strong> at <strong class="num"><%= pct(peak_rate) %></strong><% if peak_at %>, <span class="num"><%= clock(peak_at) %></span><% end %></p>
+<p class="lead summary">
+  <span class="lead-figure num"><%= pct_figure(peak_rate) %></span>
+  <span class="lead-label"><%= peak_method == "upi" ? "UPI" : peak_method.to_s.humanize %><% if peak_at %> at <span class="num"><%= clock(peak_at) %></span><% end %>, the highest</span>
+</p>
 <div class="w-detail chart-fill">
   <%= render Charts::Line.new(label: "Failure rate per 30 minutes by payment method",
         series: [
@@ -6,6 +9,7 @@
           { name: "Cards", values: series["card"], tone: :series_b },
           { name: "Netbanking", values: series["netbanking"], tone: :series_c, dashed: true }
         ],
-        x_labels: series["upi"].each_index.select { |i| i.positive? && (i % 6).zero? }.to_h { |i| [ i, clock(context.bucket_start(i, bucket)) ] },
-        y_format: ->(v) { "#{v.round}%" }) %>
+        x_labels: series["upi"].each_index.select { |i| (i % 6).zero? }.to_h { |i| [ i, clock(context.bucket_start(i, bucket)) ] },
+        point_labels: series["upi"].each_index.map { |i| "#{clock(context.bucket_start(i, bucket))}–#{clock(context.bucket_start(i + 1, bucket))}" },
+        y_format: ->(v) { "#{v}%" }, value_format: ->(v) { pct(v) }) %>
 </div>

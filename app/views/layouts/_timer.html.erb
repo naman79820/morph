@@ -38,7 +38,7 @@
   <div class="panel-body">
     <p><strong>The task:</strong> find the root cause of today's failed payments: which bank and which payment method.
        Press <em>Root cause found</em> the moment you know, then say what it was.</p>
-    <p class="timer-how">Each run starts from the full dashboard. On the static dashboard the command bar is hidden, so nothing morphs.
+    <p class="timer-how">Each run starts from the dashboard's overview, with the other widgets in the widget library. On the static dashboard the command bar is hidden, so nothing morphs.
        In the morphed workspace the timer states the goal "<%= SampleIntents::ALL.fetch("investigate_failures")[:goal_text] %>" for you as the first action, counted as one click.</p>
     <p class="timer-status" data-timer-target="status" role="status"></p>
     <div class="timer-start">

@@ -70,9 +70,14 @@ and "Why this layout" shows all of them.
   is shown as editable tokens.
 - **Computed layout.** Score, select, size, pack, fill; steps derived from
   widget stages (`docs/planner.md`).
+- **A calm dashboard.** With no goal, the planner shows eight widgets: the
+  four headline figures, payments over time, alerts, issuer bank health and
+  failure rate by method. The other twelve wait in the widget library in the
+  sidebar, grouped by area, each with the reason it is there
+  (`docs/planner.md`).
 - **The morph.** Widgets fly to their new places, parked widgets shrink
-  into a dock they can be restored from, and one action returns to the
-  dashboard (`docs/motion.md`).
+  into the widget library they can be restored from, and one action returns
+  to the dashboard (`docs/motion.md`).
 - **Feedback and adaptation.** Pin, dismiss, restore and reading time
   change per-task widget weights for this visitor; the same goal then gives
   a different layout, and the inspector says why. There is a reset.
@@ -330,10 +335,9 @@ rules tier. Deployment (Docker on Render) is described in `docs/deploy.md`.
 | PostgreSQL | Database | PostgreSQL |
 | Tailwind CSS 4 | Styling | MIT |
 | esbuild | JavaScript bundling | MIT |
-| Inter (via `@fontsource-variable/inter`) | Text typeface, self-hosted in `app/assets/fonts` | SIL OFL 1.1 |
-| Space Grotesk (via `@fontsource-variable/space-grotesk` 5.3.0) | Display typeface for headings and large figures, self-hosted in `app/assets/fonts` with its licence file | SIL OFL 1.1 |
-| JetBrains Mono (via `@fontsource-variable/jetbrains-mono` 5.3.0) | Monospace for payment references, UTRs and amounts, self-hosted in `app/assets/fonts` with its licence file | SIL OFL 1.1 |
-| Phosphor Icons (`@phosphor-icons/core` 2.1.1, regular weight) | The icons in the sidebar and top bar: 17 SVG files vendored in `app/assets/icons` with the licence file, inlined by a helper. Not installed as a package | MIT |
+| Geist (via `@fontsource-variable/geist` 5.3.1, by Vercel) | The typeface for the whole interface, with tabular numerals for figures; the variable Latin file, self-hosted in `app/assets/fonts` with its licence file. No font is loaded from another site | SIL OFL 1.1 |
+| JetBrains Mono (via `@fontsource-variable/jetbrains-mono` 5.3.0) | Monospace for payment references and UTRs only, self-hosted in `app/assets/fonts` with its licence file | SIL OFL 1.1 |
+| Phosphor Icons (`@phosphor-icons/core` 2.1.1, regular weight) | The icons in the sidebar and top bar: 17 SVG files vendored in `app/assets/icons` with the licence file, inlined by a helper. Not installed as a package. The widget library icon (`library.svg`) is drawn for this project in the same style | MIT |
 | RSpec, Capybara, Selenium WebDriver, WebMock | Tests | MIT / Apache 2.0 (Selenium) |
 | RuboCop (Rails Omakase, rubocop-rspec), Brakeman | Linting and security scan | MIT |
 | axe-core (via `axe-core-rspec`, `axe-core-capybara`) | Automated accessibility checks in the test suite | MPL 2.0 |

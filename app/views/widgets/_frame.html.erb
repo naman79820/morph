@@ -1,10 +1,11 @@
 <%# Shared frame for every widget. A plan changes only data-size, the
     hidden attribute and the --col/--row/--cs/--rs custom properties;
     container queries in the stylesheet adapt the content to the space.
-    On the full dashboard --col and --row are left unset and the grid
-    places widgets itself. Parked widgets stay in the page, hidden. %>
+    On the dashboard --col and --row are left unset and the grid places
+    the overview itself, in plan order, with the planner's dashboard spans.
+    Parked widgets stay in the page, hidden. %>
 <% explicit = placement && intent_mode %>
-<% cols, rows = explicit ? [ placement.col_span, placement.row_span ] : widget.span %>
+<% cols, rows = placement ? [ placement.col_span, placement.row_span ] : (intent_mode ? widget.span : widget.declaration.dashboard_span) %>
 <article id="widget-<%= widget.id %>"
          class="widget"
          tabindex="-1"
@@ -29,9 +30,9 @@
     <span class="widget-range" <%= "data-follows-goal" unless widget.range_label %>><%= widget.range_label || range_label(widget.context) %></span>
     <button type="button" class="widget-pin" data-action="morph#togglePin" data-morph-widget-param="<%= widget.id %>"
             aria-pressed="<%= placement&.pinned ? "true" : "false" %>" aria-label="Pin <%= widget.title %>"
-            title="Keep this widget for this kind of task">Pin</button>
+            title="<%= intent_mode ? "Keep this widget for this kind of task" : "Keep this widget on the overview" %>">Pin</button>
     <button type="button" class="widget-dismiss" data-action="morph#dismiss" data-morph-widget-param="<%= widget.id %>"
-            aria-label="Dismiss <%= widget.title %>" title="Dismiss for this kind of task">&times;</button>
+            aria-label="Dismiss <%= widget.title %>" title="Move to the widget library"><%= icon("x", size: 14) %></button>
   </header>
   <%= render partial: "widgets/body", locals: { widget: widget, context_key: context_key } %>
 </article>

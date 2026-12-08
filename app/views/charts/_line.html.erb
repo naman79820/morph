@@ -1,5 +1,9 @@
-<figure class="chart-line" aria-label="<%= chart.label %>">
-  <div class="chart-plot">
+<%# Gridlines are quieter than the data; labels are HTML beside the plot so
+    they never stretch. Hovering the plot shows the values at that point
+    (chart_controller.js); the summary line above the chart states the
+    figure that matters, so nothing depends on hovering. %>
+<figure class="chart-line" aria-label="<%= chart.label %>" data-controller="chart" data-chart-data-value="<%= chart.tooltip.to_json %>">
+  <div class="chart-plot" data-chart-target="plot" data-action="pointermove->chart#move pointerleave->chart#leave">
     <div class="chart-yaxis" aria-hidden="true">
       <% chart.y_ticks.each do |top, text| %>
         <span style="top: <%= top.round(2) %>%"><%= text %></span>
@@ -7,12 +11,28 @@
     </div>
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="<%= chart.label %>">
       <% chart.y_ticks.each do |top, _| %>
-        <line class="chart-grid" x1="0" x2="100" y1="<%= top.round(2) %>" y2="<%= top.round(2) %>" vector-effect="non-scaling-stroke" />
+        <line class="chart-grid<%= ' is-base' if top.round == 100 %>" x1="0" x2="100" y1="<%= top.round(2) %>" y2="<%= top.round(2) %>" vector-effect="non-scaling-stroke" />
+      <% end %>
+      <% chart.series.select(&:area).each do |series| %>
+        <g class="tone-<%= series.tone %>">
+          <linearGradient id="<%= chart.gradient_id(series) %>" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="currentColor" class="area-stop-top" />
+            <stop offset="1" stop-color="currentColor" class="area-stop-bottom" />
+          </linearGradient>
+          <path class="chart-area" d="<%= chart.area_path(series) %>" fill="url(#<%= chart.gradient_id(series) %>)" />
+        </g>
       <% end %>
       <% chart.series.each do |series| %>
-        <path class="tone-<%= series.tone %><%= ' is-dashed' if series.dashed %>" d="<%= chart.path(series) %>" fill="none" vector-effect="non-scaling-stroke" />
+        <path class="chart-path tone-<%= series.tone %><%= ' is-dashed' if series.dashed %>" d="<%= chart.path(series) %>" fill="none" vector-effect="non-scaling-stroke" />
       <% end %>
     </svg>
+    <div class="chart-hover" data-chart-target="hover" aria-hidden="true" hidden>
+      <span class="chart-guide" data-chart-target="guide"></span>
+      <% chart.series.each do |series| %>
+        <span class="chart-marker tone-<%= series.tone %>" data-chart-target="marker"></span>
+      <% end %>
+      <div class="chart-tip" data-chart-target="tip"></div>
+    </div>
   </div>
   <div class="chart-xaxis" aria-hidden="true">
     <% chart.x_labels.each do |index, text| %>
@@ -22,7 +42,7 @@
   <% if chart.series.size > 1 %>
     <figcaption class="chart-legend">
       <% chart.series.each do |series| %>
-        <span><i class="swatch tone-<%= series.tone %><%= ' is-dashed' if series.dashed %>"></i><%= series.name %></span>
+        <span><i class="swatch tone-<%= series.tone %><%= ' is-dashed' if series.dashed %><%= ' is-area' if series.area %>"></i><%= series.name %></span>
       <% end %>
     </figcaption>
   <% end %>

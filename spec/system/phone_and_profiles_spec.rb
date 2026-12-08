@@ -170,7 +170,7 @@ RSpec.describe "The phone flow and accessibility profiles", type: :system do
 
     click_link "Dashboard"
     wait_for_goal("")
-    expect(page).to have_css("[role='status'].sr-only", text: "Layout changed. The full dashboard, 20 widgets.", visible: :all)
+    expect(page).to have_css("[role='status'].sr-only", text: "Layout changed. The dashboard: 8 widgets, 12 in the widget library.", visible: :all)
     expect(focused).to eq("goal-input")
   end
 end

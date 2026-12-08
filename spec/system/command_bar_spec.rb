@@ -82,7 +82,7 @@ RSpec.describe "The command bar", type: :system do
 
     expect(page).to have_css(".engine-message", text: "I could not tell what you want to do")
     expect(page).to have_css("#dashboard-grid[data-mode='dashboard'][data-state='idle']")
-    expect(page).to have_css("article.widget", count: 20, visible: :visible)
+    expect(page).to have_css("article.widget", count: 8, visible: :visible)
     expect(page).to have_current_path("/")
   end
 

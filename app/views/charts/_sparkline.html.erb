@@ -1,3 +1,9 @@
-<svg class="chart-spark tone-<%= chart.tone %>" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="<%= chart.label %>">
-  <path d="<%= chart.path %>" fill="none" vector-effect="non-scaling-stroke" />
+<%# The end dot is a zero-length line with round caps: with a non-scaling
+    stroke it stays a circle however the box is stretched. %>
+<svg class="chart-spark tone-<%= chart.tone %>" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="<%= chart.label %>">
+  <% if chart.end_point %>
+    <path class="spark-line" d="<%= chart.path %>" fill="none" vector-effect="non-scaling-stroke" />
+    <path class="spark-end" d="M<%= chart.end_point.join(' ') %> l0.001 0" vector-effect="non-scaling-stroke" />
+    <path class="spark-end-core" d="M<%= chart.end_point.join(' ') %> l0.001 0" vector-effect="non-scaling-stroke" />
+  <% end %>
 </svg>

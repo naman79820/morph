@@ -17,7 +17,7 @@ RSpec.describe "Default plan matches the rendered dashboard", type: :system do
       const box = grid.getBoundingClientRect();
       const colWidth = (box.width - gap * (cols - 1)) / cols;
       const rowHeight = parseFloat(style.gridAutoRows);
-      return [...grid.querySelectorAll("article.widget")].map((w) => {
+      return [...grid.querySelectorAll("article.widget:not([hidden])")].map((w) => {
         const r = w.getBoundingClientRect();
         return {
           id: w.dataset.widgetId,
@@ -32,7 +32,7 @@ RSpec.describe "Default plan matches the rendered dashboard", type: :system do
   end
 
   { desktop: 1440, tablet: 900, phone: 390 }.each do |viewport, width|
-    it "places every widget where the plan says at #{viewport} width" do
+    it "places every widget of the overview where the plan says at #{viewport} width" do
       page.driver.browser.manage.window.resize_to(width, 1000)
       visit root_path
       measured = page.evaluate_script(measure_script).map { |w| w.transform_keys(&:to_sym) }
@@ -40,6 +40,7 @@ RSpec.describe "Default plan matches the rendered dashboard", type: :system do
       plan = LayoutPlanner.plan(intent: nil, registry: Widgets.registry, viewport: viewport)
       planned = plan.placements.map { |p| { id: p.widget_id, col: p.col, row: p.row, col_span: p.col_span, row_span: p.row_span } }
       expect(measured).to eq(planned)
+      expect(measured.size).to eq(8)
     end
   end
 end

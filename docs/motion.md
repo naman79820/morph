@@ -27,8 +27,10 @@ alert morph and the return to the dashboard.
    lifts 70px towards the viewer with a small tilt and a deeper shadow. Steps leave
    40 ms apart and widgets within a step 15 ms apart, capped at 160 ms, so
    they land in step order.
-4. **Parked widgets fly into the dock**, shrinking into their own chip
-   (340 ms). On the way back they grow out of it.
+4. **Parked widgets fly into the widget library**, shrinking into their own
+   entry in the sidebar (340 ms); in the collapsed rail into the library's
+   icon, and on phones into the drawer at the foot of the page. On the way
+   back they grow out of it.
 5. **Draw-in.** Only a widget that was not on screen before has its charts
    uncovered and bars grown (300 ms), and only once it has landed: until
    then its charts are complete.
@@ -54,7 +56,7 @@ The top of the dashboard on a first visit (`docs/screenshots/hero-handoff-full-s
   the same one the morph always uses:
   - a placed widget takes off from its real box if that box is on screen,
     otherwise from its miniature in the scene, which flies and grows into it;
-  - miniatures of parked widgets fly into their dock chips;
+  - miniatures of parked widgets fly into their widget library entries;
   - a miniature whose widget lands off screen fades with the hero;
   - the command bar (one element, moved from the hero to the top bar) glides
     up and shrinks into place.

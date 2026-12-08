@@ -73,9 +73,10 @@ export default class extends Controller {
                     "pager", "pagerText", "pagerCount", "pagerBar", "previous", "errorTemplate", "next", "barToggle", "barToggleText",
                     "alertBanner", "alertText", "alertNow", "alertLater", "alertUndo", "alertClose",
                     "suggestion", "suggestionText",
-                    "headingTemplate", "stepTemplate", "chipTemplate",
-                    "sidebar", "menuButton", "railToggle", "command", "barSlot", "heroSlot", "hero", "scene", "sceneToggle"]
-  static values = { goal: String, plan: Object, engine: Object, contextKey: String, options: Object,
+                    "headingTemplate", "stepTemplate", "chipTemplate", "recentTemplate",
+                    "sidebar", "menuButton", "railToggle", "command", "barSlot", "heroSlot", "hero", "scene", "sceneToggle",
+                    "pageTitle", "recentList", "recentHint", "libraryBadge", "librarySlot", "phoneLibrarySlot"]
+  static values = { goal: String, plan: Object, engine: Object, contextKey: String, options: Object, areas: Object,
                     url: String, widgetUrl: String, feedbackUrl: String, dwellUrl: String, alertUrl: String }
 
   connect() {
@@ -130,6 +131,11 @@ export default class extends Controller {
     this.narrow = window.matchMedia("(max-width: 1399px)")
     this.narrow.addEventListener("change", () => this.setRail(this.narrow.matches || this.railChoice() === "collapsed"))
     this.setRail(document.documentElement.dataset.rail === "collapsed")
+    // Where the sidebar is a drawer, the widget library is one along the bottom.
+    this.drawer = window.matchMedia("(max-width: 899px)")
+    this.drawer.addEventListener("change", () => this.placeLibrary())
+    this.placeLibrary()
+    this.renderRecent()
     document.documentElement.dataset.motion = this.plan.motion
 
     this.rememberViewport()
@@ -183,8 +189,8 @@ export default class extends Controller {
     this.morph(null, { focus: () => this.inputTarget.focus({ preventScroll: true }) })
   }
 
-  // A dock chip: bring the widget back. The server stores it as a pin for
-  // this task type, then the layout is planned again.
+  // A widget library entry: bring the widget back. The server stores it as
+  // a pin for this task type (or for the dashboard), then plans again.
   restore(event) {
     const id = event.params.widget
     this.giveFeedback("restore", id, () => this.widget(id)?.focus({ preventScroll: true }))
@@ -204,13 +210,18 @@ export default class extends Controller {
   }
 
   // Stores one piece of feedback, then re-plans with it.
+  // On the dashboard it is stored for the dashboard itself.
   async giveFeedback(action, widgetId, focus) {
-    const task = this.taskType()
-    if (!task) return
+    const task = this.taskType() || "dashboard"
     const stored = await this.sendJson(this.feedbackUrlValue, "POST", { feedback_action: action, task_type: task, widget_id: widgetId, goal: this.goal })
     if (!stored.ok) return
-    await this.morph({ intent: this.plan.intent }, { push: false, focus })
+    await this.replan({ focus })
     if (stored.data?.suggestion) this.offerSuggestion(stored.data.suggestion.task_type)
+  }
+
+  // Plans the same layout again: the goal on screen, or the dashboard.
+  replan(options = {}) {
+    return this.morph(this.plan.intent ? { intent: this.plan.intent } : null, { push: false, ...options })
   }
 
   // "Reset what Morph has learned": asks first, then forgets everything
@@ -221,7 +232,7 @@ export default class extends Controller {
     const cleared = await this.send(this.feedbackUrlValue, "DELETE")
     if (!cleared) return
     this.announceText("Morph has forgotten your pins, dismissals and learned weights.")
-    if (this.plan.intent) this.morph({ intent: this.plan.intent }, { push: false })
+    this.replan()
   }
 
   // ---- The inspector: "Why this layout" ---------------------------------------------
@@ -427,6 +438,9 @@ export default class extends Controller {
     else delete document.documentElement.dataset.rail
     this.railToggleTarget.setAttribute("aria-pressed", String(collapsed))
     this.railToggleTarget.querySelector(".side-text").textContent = collapsed ? "Expand sidebar" : "Collapse sidebar"
+    // In the rail the library's entries sit invisibly on its icon: out of
+    // reach of the keyboard and of assistive technology until it opens.
+    this.librarySlotTarget.inert = collapsed
   }
 
   // Small screens: the sidebar is a drawer.
@@ -447,6 +461,27 @@ export default class extends Controller {
     delete document.documentElement.dataset.menu
     this.menuButtonTarget.setAttribute("aria-expanded", "false")
     this.menuButtonTarget.focus({ preventScroll: true })
+  }
+
+  // The widget library is in the sidebar wherever the sidebar is on
+  // screen, and a drawer along the bottom where the sidebar is a drawer.
+  // Moving it keeps its chips (and their transition names) as they are.
+  placeLibrary() {
+    const slot = this.drawer.matches ? this.phoneLibrarySlotTarget : this.librarySlotTarget
+    if (this.dockTarget.parentElement !== slot) slot.append(this.dockTarget)
+    this.dockTarget.open = !this.drawer.matches // the drawer starts folded
+  }
+
+  // The library's icon in the collapsed rail: open the sidebar and the list.
+  openLibrary() {
+    if (this.drawer.matches) {
+      this.dockTarget.open = true
+      this.dockTarget.querySelector("summary").focus()
+      return
+    }
+    this.setRail(false)
+    this.dockTarget.open = true
+    this.dockTarget.querySelector("summary").focus({ preventScroll: true })
   }
 
   // "State a goal" in the sidebar, and Ctrl+K from anywhere.
@@ -596,10 +631,11 @@ export default class extends Controller {
     if (this.plan.intent) this.morph({ intent: this.plan.intent }, { push: false, animate: false })
   }
 
-  // The accessibility profile changed: it changes the plan, so plan again.
+  // The accessibility profile changed: it changes the plan (on the
+  // dashboard too: some profiles keep a smaller overview), so plan again.
   profileChanged() {
     this.currentStep = null // a profile can reorder the steps: start again at the first
-    if (this.plan.intent) this.morph({ intent: this.plan.intent }, { push: false })
+    this.replan()
   }
 
   // ---- The morph ---------------------------------------------------------------
@@ -793,6 +829,7 @@ export default class extends Controller {
     this.renderDock(plan.parked, widgets)
     this.renderUnderstanding()
     this.barToggleTextTarget.textContent = goal || ""
+    this.pageTitleTarget.firstChild.textContent = workspace ? "Workspace" : "Dashboard"
     if (workspace) this.collapseHero() // the first-visit hero has done its job
     // Cards that follow the goal's time range say which range that is.
     const range = TIME_LABELS[plan.intent?.time_range?.preset] || TIME_LABELS.today
@@ -896,25 +933,63 @@ export default class extends Controller {
     }))
   }
 
+  // The widget library: parked widgets grouped by area (in the areas'
+  // fixed order), each group with its count, in plan order within a group.
   renderDock(parked, widgets) {
-    this.dockListTarget.replaceChildren(...parked.map((entry) => {
-      const id = entry.widget_id
-      const item = this.chipTemplateTarget.content.firstElementChild.cloneNode(true)
-      const chip = item.querySelector(".dock-chip")
-      const reason = item.querySelector(".dock-reason")
-      chip.dataset.morphWidgetParam = id
-      chip.dataset.widgetId = id
-      chip.setAttribute("aria-describedby", `dock-reason-${id}`)
-      chip.style.viewTransitionName = `widget-${id}`
-      chip.querySelector(".dock-chip-label").textContent = widgets.get(id).querySelector(".widget-title").textContent
-      reason.id = `dock-reason-${id}`
-      reason.textContent = entry.reason
+    const { order = [], of = {} } = this.areasValue
+    const groups = new Map(order.map((area) => [area, []]))
+    parked.forEach((entry) => groups.get(of[entry.widget_id])?.push(entry))
+    const sections = [...groups].filter(([, entries]) => entries.length > 0).map(([area, entries]) => {
+      const section = document.createElement("section")
+      section.className = "library-group"
+      section.setAttribute("aria-label", `${area}, ${entries.length} ${entries.length === 1 ? "widget" : "widgets"}`)
+      const title = document.createElement("p")
+      title.className = "library-group-title"
+      title.setAttribute("aria-hidden", "true")
+      const count = document.createElement("span")
+      count.className = "num"
+      count.textContent = entries.length
+      title.append(`${area} `, count)
+      const list = document.createElement("ul")
+      list.className = "library-items"
+      list.append(...entries.map((entry) => this.buildChip(entry, widgets)))
+      section.append(title, list)
+      return section
+    })
+    this.dockListTarget.replaceChildren(...sections)
+    this.dockCountTarget.textContent = parked.length
+    this.libraryBadgeTarget.textContent = parked.length
+    this.dockTarget.hidden = parked.length === 0
+  }
+
+  buildChip(entry, widgets) {
+    const id = entry.widget_id
+    const item = this.chipTemplateTarget.content.firstElementChild.cloneNode(true)
+    const chip = item.querySelector(".dock-chip")
+    const reason = item.querySelector(".dock-reason")
+    chip.dataset.morphWidgetParam = id
+    chip.dataset.widgetId = id
+    chip.setAttribute("aria-describedby", `dock-reason-${id}`)
+    chip.style.viewTransitionName = `widget-${id}`
+    chip.querySelector(".dock-chip-label").textContent = widgets.get(id).querySelector(".widget-title").textContent
+    reason.id = `dock-reason-${id}`
+    reason.textContent = entry.reason
+    return item
+  }
+
+  // "Your goal" with no goal on screen: this browser's recent goals, or a hint.
+  renderRecent() {
+    const recent = this.recentGoals().slice(0, 4)
+    this.recentListTarget.replaceChildren(...recent.map((goal) => {
+      const item = this.recentTemplateTarget.content.firstElementChild.cloneNode(true)
+      const button = item.querySelector("button")
+      button.dataset.morphGoalParam = goal
+      button.querySelector(".side-text").textContent = goal
+      button.title = goal
       return item
     }))
-    this.dockCountTarget.textContent = parked.length
-    this.dockTarget.hidden = parked.length === 0
-    // On a phone the dock starts folded, so it does not cover the content.
-    this.dockTarget.open = this.plan.viewport !== "phone"
+    this.recentListTarget.hidden = recent.length === 0
+    this.recentHintTarget.hidden = recent.length > 0
   }
 
   // ---- What was understood ---------------------------------------------------------
@@ -1003,6 +1078,7 @@ export default class extends Controller {
     } catch (error) {
       // Private browsing: recent goals simply are not kept.
     }
+    this.renderRecent()
   }
 
   // ---- Widget data -----------------------------------------------------------------
@@ -1398,13 +1474,18 @@ export default class extends Controller {
   rememberFigures() {
     this.figures = new Map()
     this.gridTarget.querySelectorAll("article.widget").forEach((widget) => {
-      const figure = widget.querySelector(".metric")
+      const figure = this.figureIn(widget)
       if (figure) this.figures.set(widget.dataset.widgetId, figure.textContent.trim())
     })
   }
 
+  // A card's big figure: just the number, not its currency or unit.
+  figureIn(widget) {
+    return widget?.querySelector(".metric .metric-num") || widget?.querySelector(".metric")
+  }
+
   figureLoaded(id) {
-    const figure = this.widget(id)?.querySelector(".metric")
+    const figure = this.figureIn(this.widget(id))
     if (!figure) return
     const now = figure.textContent.trim()
     const was = this.figures.get(id)
@@ -1575,8 +1656,11 @@ export default class extends Controller {
     const body = this.inspectorBodyTarget
     if (!plan.intent) {
       body.replaceChildren(
-        this.section("Goal", [this.line("No goal: this is the full dashboard, every widget at its default size.")]),
-        this.section("How a layout is decided", [this.line("Type a goal in the command bar. Each widget is then scored for that goal, and this panel shows the score, the step and the reason for every one.")])
+        this.section("Goal", [this.line(`No goal: this is the overview, the ${plan.placements.length} widgets most useful for keeping watch. The other ${plan.parked.length} are in the widget library.`)]),
+        this.section("How a layout is decided", [this.line("Type a goal in the command bar. Each widget is then scored for that goal, and this panel shows the score, the step and the reason for every one.")]),
+        // Nothing is scored without a goal, so these rows carry reasons only.
+        this.section(`On the dashboard (${plan.placements.length})`, [this.list(plan.placements.map((entry) => this.reasonRow(entry)), "inspector-widgets")]),
+        this.section(`In the widget library (${plan.parked.length})`, [this.list(plan.parked.map((entry) => this.reasonRow(entry)), "inspector-widgets")])
       )
       return
     }
@@ -1604,7 +1688,7 @@ export default class extends Controller {
       const rows = plan.placements.filter((placement) => placement.step === step.key).map((placement) => this.widgetRow(placement, placement.size))
       sections.push(this.section(`Step ${index + 1}: ${step.title}`, [this.list(rows, "inspector-widgets")]))
     })
-    sections.push(this.section(`In the dock (${plan.parked.length})`, [this.list(plan.parked.map((entry) => this.widgetRow(entry, null)), "inspector-widgets")]))
+    sections.push(this.section(`In the widget library (${plan.parked.length})`, [this.list(plan.parked.map((entry) => this.widgetRow(entry, null)), "inspector-widgets")]))
     body.replaceChildren(...sections)
   }
 
@@ -1657,6 +1741,23 @@ export default class extends Controller {
     return item
   }
 
+  // One widget on the dashboard with no goal: its title and why it is there.
+  reasonRow(entry) {
+    const item = document.createElement("li")
+    item.className = "inspector-widget"
+    item.dataset.widgetId = entry.widget_id
+    const head = document.createElement("p")
+    head.className = "inspector-widget-head"
+    const name = document.createElement("strong")
+    name.textContent = this.titleOf(entry.widget_id)
+    head.append(name)
+    const reason = document.createElement("p")
+    reason.className = "inspector-reason"
+    reason.textContent = entry.reason
+    item.append(head, reason)
+    return item
+  }
+
   // What is different from the plan that was on screen before this one.
   changes() {
     const before = this.previousPlan
@@ -1673,7 +1774,7 @@ export default class extends Controller {
 
     const lines = []
     if (shown.length > 0) lines.push(this.fact("Now shown", names(shown)))
-    if (parked.length > 0) lines.push(this.fact("Now in the dock", names(parked)))
+    if (parked.length > 0) lines.push(this.fact("Now in the widget library", names(parked)))
     if (moved.length > 0) lines.push(this.fact("Changed order", names(moved)))
     if (resized.length > 0) lines.push(this.fact("Changed size", resized.map((id) => `${this.titleOf(id)} (${was.get(id).size} → ${now.get(id).size})`).join(", ")))
     return lines.length > 0 ? [this.list(lines, "inspector-facts inspector-changes")] : [this.line("Nothing changed: the same widgets in the same places.")]
@@ -1717,7 +1818,7 @@ export default class extends Controller {
   // Tells screen-reader users what just changed.
   announce(plan, goal) {
     if (!plan.intent) {
-      this.statusTarget.textContent = "Layout changed. The full dashboard, 20 widgets."
+      this.statusTarget.textContent = `Layout changed. The dashboard: ${plan.placements.length} widgets, ${plan.parked.length} in the widget library.`
       return
     }
     const steps = `${plan.steps.length} ${plan.steps.length === 1 ? "step" : "steps"}`

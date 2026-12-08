@@ -1,5 +1,5 @@
 # The miniature in the first-visit hero: every widget as a small card, at the
-# place the layout planner really gives it on the full dashboard and for
+# place the layout planner really gives it on the dashboard and for
 # three of the sample goals. Nothing here is drawn by hand: the positions
 # are LayoutPlanner output, scaled down. The view writes them out as CSS
 # custom properties and one stylesheet animation moves the cards from layout
@@ -42,12 +42,15 @@ class HeroScene
   def build
     intents = [ nil ] + GOALS.map { |name| SampleIntents.fetch(name) }
     plans = intents.map { |intent| LayoutPlanner.plan(intent: intent, registry: @registry, viewport: :desktop) }
-    captions = [ "The full dashboard" ] + GOALS.map { |name| SampleIntents::ALL.fetch(name)[:goal_text] }
+    captions = [ "The dashboard" ] + GOALS.map { |name| SampleIntents::ALL.fetch(name)[:goal_text] }
     tops = plans.map { |plan| row_tops(plan) }
 
-    cells = plans.first.placements.map do |home|
-      frames = plans.each_with_index.map { |plan, index| widget_frame(plan, tops[index], home) }
-      Cell.new(id: home.widget_id, kind: KINDS.fetch(home.widget_id, :list), width: home.col_span, height: home.row_span, frames: frames)
+    # One card per widget, sized as on the dashboard, whether the overview
+    # shows it or keeps it in the widget library.
+    cells = @registry.declarations.map do |declaration|
+      width, height = declaration.dashboard_span
+      frames = plans.each_with_index.map { |plan, index| widget_frame(plan, tops[index], declaration.id, width, height) }
+      Cell.new(id: declaration.id, kind: KINDS.fetch(declaration.id, :list), width: width, height: height, frames: frames)
     end
     Scene.new(captions: captions, cells: cells, headings: headings(plans, tops))
   end
@@ -65,19 +68,21 @@ class HeroScene
     end
   end
 
-  def widget_frame(plan, tops, home)
-    placement = plan.placement(home.widget_id)
+  # width, height: the card's own size (its dashboard span); each frame
+  # scales the card from that.
+  def widget_frame(plan, tops, id, width, height)
+    placement = plan.placement(id)
     if placement
-      # Like the real dock, the scene's dock covers the bottom of the page:
-      # a card that reaches it is cut short, and one below it is not drawn.
+      # The scene's dock covers the bottom of the page: a card that reaches
+      # it is cut short, and one below it is not drawn.
       top = tops.fetch(placement.row)
-      height = [ placement.row_span, VIEW - top ].min
-      [ placement.col - 1, top, placement.col_span.fdiv(home.col_span), [ height, 0.05 ].max.fdiv(home.row_span), height > 0.3 ? 1 : 0 ]
+      shown = [ placement.row_span, VIEW - top ].min
+      [ placement.col - 1, top, placement.col_span.fdiv(width), [ shown, 0.05 ].max.fdiv(height), shown > 0.3 ? 1 : 0 ]
     else
       # Parked: a small chip in the dock row.
-      index = plan.parked.index { |entry| entry.widget_id == home.widget_id }
+      index = plan.parked.index { |entry| entry.widget_id == id }
       [ 0.14 + [ index, DOCK_PER_ROW - 1 ].min * (DOCK_CHIP[0] + 0.07), DOCK_TOP,
-        DOCK_CHIP[0].fdiv(home.col_span), DOCK_CHIP[1].fdiv(home.row_span), index < DOCK_PER_ROW ? 0.85 : 0 ]
+        DOCK_CHIP[0].fdiv(width), DOCK_CHIP[1].fdiv(height), index < DOCK_PER_ROW ? 0.85 : 0 ]
     end.map { |number| number.round(3) }
   end
 

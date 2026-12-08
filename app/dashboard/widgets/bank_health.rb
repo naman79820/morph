@@ -10,6 +10,7 @@ module Widgets
             purpose: "Shows each bank's success rate and its worst half hour",
             serves: { investigate: 0.9, monitor: 0.8, compare: 0.9, resolve: 0.6, report: 0.3 },
             entities: %i[banks payment_methods], reads: %i[transactions banks],
+            area: :banks, dashboard: [ 6, 3 ],
             sizes: { compact: [ 3, 1 ], standard: [ 4, 2 ], expanded: [ 8, 3 ] }, urgency_boost: 0.4
 
     private

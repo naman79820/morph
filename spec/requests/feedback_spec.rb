@@ -169,7 +169,8 @@ RSpec.describe "Feedback", type: :request do
   describe "protecting the write endpoints" do
     it "rejects invalid input with clear errors" do
       feedback({ feedback_action: "pin", task_type: "dance", widget_id: "alerts" })
-      expect(response.parsed_body["errors"]).to eq([ "task_type must be one of: investigate, report, resolve, compare, monitor" ])
+      # "dashboard" is the scope of feedback given with no goal.
+      expect(response.parsed_body["errors"]).to eq([ "task_type must be one of: investigate, report, resolve, compare, monitor, dashboard" ])
       feedback({ feedback_action: "pin", task_type: "investigate", widget_id: "nonsense" })
       expect(response.parsed_body["errors"]).to eq([ "widget_id must be a widget id" ])
       feedback({ feedback_action: "explode", task_type: "investigate", widget_id: "alerts" })

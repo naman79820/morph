@@ -100,7 +100,9 @@ RSpec.describe "The first-visit hero", type: :system do
 
   describe "the hand-off into the first goal" do
     it "flies miniatures into the real widgets and the command bar into the top bar, in one view transition" do
-      stage = page.evaluate_script("(() => { const r = document.querySelector('.scene-stage').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] })()")
+      rect = ->(selector) { page.evaluate_script("(() => { const r = document.querySelector('#{selector}').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] })()") }
+      stage = rect.call(".scene-stage")
+      sidebar = rect.call(".sidebar")
       slow_motion(0.1)
       # Put the scene on its "investigate" layout, where the table's miniature is in view.
       page.execute_script("document.getAnimations().filter((a) => (a.animationName || '').startsWith('scene-')).forEach((a) => { a.currentTime = 4500 })")
@@ -110,11 +112,14 @@ RSpec.describe "The first-visit hero", type: :system do
       Timeout.timeout(10) { sleep 0.05 while snapshot_groups.empty? }
       groups = snapshot_groups.to_h
 
-      # The table was below the fold, so it takes off from its miniature in the scene...
-      start = groups.fetch("::view-transition-group(widget-failed_transactions)")
-      x, y = start.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/).captures.map(&:to_f)
-      expect(x).to be_between(stage[0] - 1, stage[2])
-      expect(y).to be_between(stage[1] - 1, stage[3])
+      take_off = ->(id) { groups.fetch("::view-transition-group(widget-#{id})").match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/).captures.map(&:to_f) }
+      # Every widget the goal shows first is already on screen or in the widget
+      # library, so none needs its miniature: the table, in the library, flies
+      # out of its entry in the sidebar...
+      expect(stage[2]).to be > stage[0]
+      x, y = take_off.call("failed_transactions")
+      expect(x).to be_between(sidebar[0] - 1, sidebar[2])
+      expect(y).to be_between(sidebar[1] - 1, sidebar[3])
       # ...and the command bar travels from the hero to the top bar in the same transition.
       expect(groups).to include("::view-transition-group(command)")
 

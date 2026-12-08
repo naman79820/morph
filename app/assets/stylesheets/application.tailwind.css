@@ -2,26 +2,25 @@
 
 /* ==========================================================================
    Morph design system
-   A payments console in the idiom of a merchant dashboard: a deep navy
-   sidebar, a slim top bar, white cards on a light neutral canvas.
-   Peacock (a blue-green) is the one colour for actions, focus and the
-   primary data series; Marigold is a highlight, never text on white.
+   A payments console: a deep navy sidebar, a quiet top bar, white cards
+   with soft layered shadows on a light neutral canvas (light is the
+   default; dark and system are choices).
+   Peacock (a blue-green) is the one colour for actions, focus, the active
+   item and the main chart line; Marigold is a highlight, never text.
    Green, red, amber and violet are reserved for status: success, failed,
-   pending and held. Space Grotesk for headings and big figures, Inter for
-   text, JetBrains Mono for references, UTRs and amounts.
+   pending and held, always with a word beside them.
+   Geist for everything, with tabular figures; JetBrains Mono only for
+   payment references and UTRs. Both are self-hosted (SIL OFL 1.1).
+
+   Tokens come in three layers: primitive values (the hex codes, each
+   written once below in its light and dark column), semantic names
+   (--surface, --danger...) that components use, and component tokens
+   (--card-pad, --card-radius...) for the few values a component owns.
    ========================================================================== */
 
 @font-face {
-  font-family: "Space Grotesk";
-  src: url("space-grotesk-latin-wght-normal.woff2") format("woff2");
-  font-weight: 300 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Inter";
-  src: url("inter-latin-wght-normal.woff2") format("woff2");
+  font-family: "Geist";
+  src: url("geist-latin-wght-normal.woff2") format("woff2");
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -36,8 +35,8 @@
 }
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace;
 
   /* Type scale (rem): 11 / 12 / 13 / 15 / 18 / 24 / 32 px */
@@ -69,57 +68,82 @@
 }
 
 /* Light and dark values side by side. color-scheme picks the column:
-   the system preference by default, or data-theme when the user chooses. */
+   data-theme (light unless the visitor chose otherwise), or the system
+   preference when the visitor chose "system". */
 :root {
   color-scheme: light dark;
-  --canvas: light-dark(#f3f5f9, #0a1222);
-  --surface: light-dark(#ffffff, #121c30);
-  --surface-2: light-dark(#eef1f6, #19253d);
-  --line: light-dark(#e2e7ef, #22304a);
-  --ink: light-dark(#0f1b2d, #e6ebf3);
-  --ink-2: light-dark(#33415a, #c3cbd9);
-  --muted: light-dark(#5b6678, #9aa7bc);
-  --faint: light-dark(#c8d0dc, #34435f);
+  --canvas: light-dark(#f4f6fa, #0a111e);
+  --surface: light-dark(#ffffff, #172236);
+  --surface-2: light-dark(#eef1f6, #1f2c45);  /* wells: tracks, inputs, quiet fills */
+  --line: light-dark(#e6eaf1, #2a3853);
+  --grid: light-dark(#edf0f5, #243150);       /* chart gridlines, quieter than any line */
+  --ink: light-dark(#0e1a2b, #e8edf5);
+  --ink-2: light-dark(#36455c, #c5cddb);
+  --muted: light-dark(#5a6679, #9aa7bc);
+  --faint: light-dark(#c5cedb, #42516f);
   /* Peacock, the primary: soft (fills), base (controls and text), bright
-     (edges, progress and the first data series; never text on light). */
+     (the main chart line and marks; never text on light). */
   --accent: light-dark(#0b6e69, #3fcfc4);
-  --accent-soft: light-dark(#ddf1ef, #10302f);
-  --accent-bright: light-dark(#0a938b, #3fcfc4);
+  --accent-soft: light-dark(#e0f3f1, #11302f);
+  --accent-bright: light-dark(#0a938b, #2fb5aa);
   /* Marigold, the highlight. The same in both themes. */
   --marigold: #f5b93a;
-  /* The sidebar is navy in both themes; its own text colours go with it. */
-  --navy: light-dark(#0c1a33, #070e1c);
+  /* The sidebar is navy in both themes; its own colours go with it. */
+  --navy: light-dark(#0c1a33, #060c18);
   --navy-ink: #c9d3e3;
   --navy-muted: #8fa0ba;
-  /* Status, each as text on its own soft fill: success, failed, pending, held. */
+  --navy-active: rgb(63 207 196 / 0.14);
+  --navy-mark: #3fcfc4;
+  /* Status: text colours, the marks beside them (dots, bars) and soft
+     fills. Success, failed, pending, held. */
   --ok: light-dark(#12683f, #7fe0a8);
+  --ok-mark: light-dark(#1f9d5c, #4cc98a);
   --ok-soft: light-dark(#e1f3e8, #12352a);
-  --danger: light-dark(#a32012, #ffa59a);
+  --danger: light-dark(#b3261e, #ffa59a);
+  --danger-mark: light-dark(#d6453a, #f0766a);
   --danger-soft: light-dark(#fce8e5, #40191a);
   --warn: light-dark(#8a5200, #f7cc6b);
+  --warn-mark: light-dark(#c77700, #e6b24a);
   --warn-soft: light-dark(#fff1cf, #3a2c0e);
   --held: light-dark(#51379f, #c3b3f7);
+  --held-mark: light-dark(#6d54d1, #a48df0);
   --held-soft: light-dark(#ece7fa, #2a2250);
-  /* Chart series: UPI, cards, netbanking. Each set passes the colour-vision
-     and contrast checks against its own card surface. */
-  --series-a: light-dark(#0a938b, #29a69c);
-  --series-b: light-dark(#3d5ac8, #6c86e8);
-  --series-c: light-dark(#b86a00, #d08f1f);
-  /* Shadows are tinted with the navy, one light source from above. */
-  --shadow-rest: light-dark(0 1px 2px rgb(12 26 51 / 0.06), 0 1px 2px rgb(0 0 0 / 0.5));
-  --shadow-raised: light-dark(0 8px 24px rgb(12 26 51 / 0.1), 0 8px 20px rgb(0 0 0 / 0.55));
-  --shadow-flight: light-dark(0 24px 56px rgb(12 26 51 / 0.22), 0 26px 56px rgb(0 0 0 / 0.7));
+  /* Chart series: UPI, cards, netbanking, in that fixed order. Each set
+     passes the colour-vision and contrast checks against its own card
+     surface (scripts/validate_palette.js, light and dark). */
+  --series-a: light-dark(#0a938b, #2aa99f);
+  --series-b: light-dark(#3d5ac8, #7d95f0);
+  --series-c: light-dark(#b86a00, #cc8d22);
+  /* The heatmap: one hue, six steps from none to worst, and the ink for a
+     value printed on the two darkest. */
+  --heat-0: light-dark(#f1f4f9, #1b2740);
+  --heat-1: light-dark(#fde3dc, #3a1f24);
+  --heat-2: light-dark(#f9b9aa, #6b2c2b);
+  --heat-3: light-dark(#ee8672, #a8433b);
+  --heat-4: light-dark(#cc3b30, #e8776a);
+  --heat-5: light-dark(#8f1d16, #ffb3a8);
+  --heat-ink: light-dark(#ffffff, #1c0b0a);
+  /* Shadows: a hairline ring, a contact shadow and a soft spread, tinted
+     with the navy (light-dark() takes colours only, so the dark set is
+     below). In dark mode the ring is light, so cards stand out. */
+  --shadow-rest: 0 0 0 1px rgb(14 26 43 / 0.05), 0 1px 2px rgb(14 26 43 / 0.04), 0 6px 16px -4px rgb(14 26 43 / 0.07);
+  --shadow-raised: 0 0 0 1px rgb(14 26 43 / 0.06), 0 4px 8px -2px rgb(14 26 43 / 0.06), 0 18px 36px -10px rgb(14 26 43 / 0.16);
+  --shadow-flight: 0 24px 56px rgb(12 26 51 / 0.22);
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-  --gap: 0.75rem;
-  --row-h: 8.75rem;  /* height of one grid row */
+  /* Spacing 4 / 8 / 12 / 16 / 24 / 32 / 48. */
+  --gap: 1.5rem;     /* between cards */
+  --row-h: 8.25rem;  /* height of one grid row (132px) */
   --header-h: 0px;   /* there is no header above the top bar; kept for the rules that add it */
-  --bar-h: 3rem;     /* measured by the morph controller */
-  --radius: 10px;    /* cards and panels */
-  --radius-sm: 7px;  /* buttons and fields */
+  --bar-h: 4.5rem;   /* measured by the morph controller */
+  --radius: 16px;    /* cards and panels */
+  --radius-sm: 10px; /* buttons and fields */
+  --radius-tag: 4px; /* tags */
+  --card-pad: 1.5rem;
+  --kpi-pad: 1.25rem 1.5rem;
   /* In pixels on purpose: a profile with larger text must not widen the
      sidebar, or the grid beside it would lose its desktop plan. */
   --side-w: 232px;
@@ -127,6 +151,18 @@
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="dark"] {
+  --shadow-rest: 0 0 0 1px rgb(255 255 255 / 0.09), 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 20px -6px rgb(0 0 0 / 0.5);
+  --shadow-raised: 0 0 0 1px rgb(255 255 255 / 0.12), 0 6px 12px -2px rgb(0 0 0 / 0.5), 0 22px 44px -12px rgb(0 0 0 / 0.7);
+  --shadow-flight: 0 26px 56px rgb(0 0 0 / 0.7);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --shadow-rest: 0 0 0 1px rgb(255 255 255 / 0.09), 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 20px -6px rgb(0 0 0 / 0.5);
+    --shadow-raised: 0 0 0 1px rgb(255 255 255 / 0.12), 0 6px 12px -2px rgb(0 0 0 / 0.5), 0 22px 44px -12px rgb(0 0 0 / 0.7);
+    --shadow-flight: 0 26px 56px rgb(0 0 0 / 0.7);
+  }
+}
 
 @layer base {
   html { background: var(--canvas); }
@@ -134,7 +170,6 @@
     @apply font-sans text-sm;
     color: var(--ink);
     background: var(--canvas);
-    font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
   }
   h1, h2, h3 { font-weight: 600; }
@@ -1485,7 +1520,8 @@ html { -webkit-tap-highlight-color: transparent; }
 table.data th, table.data td { @apply py-2 pr-3; border-bottom-color: color-mix(in srgb, var(--line) 70%, transparent); }
 table.data tbody tr { transition: background-color 100ms ease; }
 table.data tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
-.mono, table.data td.num { font-family: var(--font-mono); font-size: 0.71875rem; letter-spacing: -0.01em; }
+/* Monospace only for payment references and UTRs. */
+.mono { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: -0.01em; }
 
 /* Charts: the data in the palette, grid and labels quieter than the data. */
 .tone-accent { color: var(--series-a); }
@@ -1560,3 +1596,579 @@ table.data tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 55
 .suggest-tokens { @apply flex min-w-0 flex-wrap items-center gap-1.5; }
 .suggest-token { @apply inline-flex items-center gap-1 px-1.5; border: 1px solid var(--line); border-radius: 4px; font-size: 0.71875rem; line-height: 1.6; background: var(--surface); }
 .suggest-token-label { @apply font-semibold uppercase; font-size: 0.625rem; letter-spacing: 0.04em; color: var(--muted); }
+
+/* ==========================================================================
+   The Geist redesign: shell, header, sidebar, widget library, cards,
+   figures and charts. Later than everything above on purpose: these rules
+   are the current design; the ones above are the structure they refine.
+   Type scale 12 / 13 / 14 / 15 / 18 / 24 / 32 / 36 px.
+   ========================================================================== */
+
+body { font-size: 0.875rem; line-height: 1.45; }
+.brand-name, .step-heading, .hero-line, .inspector-head h2, .panel-head h2 { font-family: var(--font-sans); letter-spacing: -0.02em; }
+
+/* ---- Shell: 32px outer margin on wide screens -------------------------------- */
+.shell-main { --pad: 2rem; }
+@media (max-width: 1099px) { .shell-main { --pad: 1.5rem; } }
+@media (max-width: 640px) { .shell-main { --pad: 1rem; } }
+
+/* ---- The header ---------------------------------------------------------------
+   Title and day, a short search field, icon buttons with tooltips and one
+   small "Demo data" badge, in a 72px bar. */
+.workspace-bar {
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  padding: 1rem var(--pad);
+  min-height: 4.5rem;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: saturate(1.4) blur(8px);
+  box-shadow: none;
+  border-bottom: 1px solid var(--line);
+}
+.bar-row { gap: 0.75rem; min-height: 2.5rem; }
+.page-title { flex: none; display: flex; flex-direction: column; justify-content: center; min-width: 0; margin-right: 0.75rem; }
+.page-h1 { font-size: 1.25rem; font-weight: 650; line-height: 1.5rem; letter-spacing: -0.02em; color: var(--ink); }
+.page-date { font-size: 0.75rem; line-height: 1rem; color: var(--muted); white-space: nowrap; }
+.bar-spacer { flex: 1 1 0; min-width: 0; }
+.workspace-bar .command-wrap { flex: 0 1 21.25rem; min-width: 12rem; }
+.workspace-bar .command-bar { position: relative; }
+.command-icon { display: none; }
+.workspace-bar .command-icon { position: absolute; left: 0.75rem; top: 50%; display: flex; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.workspace-bar .command-input { height: 2.5rem; max-width: none; padding: 0 4rem 0 2.25rem; border-radius: var(--radius-sm); background: var(--surface-2); border-color: transparent; font-size: 0.875rem; }
+.workspace-bar .command-input:hover { border-color: var(--line); }
+.workspace-bar .command-input:focus-visible { background: var(--surface); border-color: var(--accent); }
+.workspace-bar .command-hint { position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%); background: var(--surface); font-size: 0.75rem; pointer-events: none; }
+.workspace-bar .command-go { display: none; }
+/* With a goal stated, the field widens so the goal reads in full beside the hint. */
+.dashboard[data-mode="intent"] .workspace-bar .command-wrap { flex-basis: 30rem; }
+.workspace-bar .engine-message { max-width: 34rem; }
+
+/* Icon buttons: the name is the accessible name and a tooltip below. */
+.icon-btn {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2.375rem;
+  height: 2.375rem;
+  min-width: var(--target);
+  min-height: var(--target);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  transition: background-color 140ms ease, color 140ms ease, transform 100ms var(--ease-out);
+}
+.icon-btn:hover { color: var(--accent); background: var(--accent-soft); }
+.icon-btn:active { transform: scale(0.96); }
+.icon-tip {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 40;
+  width: max-content;
+  max-width: 16rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  background: var(--ink);
+  color: var(--canvas);
+  box-shadow: var(--shadow-raised);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-2px);
+  transition: opacity 120ms ease, transform 160ms var(--ease-out), visibility 0s linear 160ms;
+}
+.icon-tip kbd { margin-left: 0.375rem; font: inherit; opacity: 0.7; }
+.icon-btn:is(:hover, :focus-visible) .icon-tip { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+/* Without motion the tooltip only fades: no slide, no press scale. */
+:root[data-motion="none"] .icon-tip { transform: none; }
+:root[data-motion="none"] .icon-btn:active { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .icon-tip { transform: none; }
+  .icon-btn:active { transform: none; }
+}
+.inspector-open { margin-left: 0; }
+
+/* The "Demo data" badge: a dot and two words. */
+.badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.5rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 550;
+  line-height: 1;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink-2);
+  background: var(--surface);
+}
+.badge::before { content: none; }
+.badge-dot { width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: var(--warn-mark); }
+.bar-labels { flex: none; }
+
+/* ---- "Try a goal": a light row of chips under the header ---------------------- */
+.dashboard.has-run .hero { padding: 0 0 1.5rem; }
+.dashboard.has-run .hero .goal-chips { gap: 0.5rem 0.75rem; align-items: center; }
+.dashboard.has-run .hero .bar-label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.dashboard.has-run .hero .chip-list { gap: 0.375rem 0.5rem; text-wrap: balance; }
+.dashboard.has-run .hero .chip {
+  height: 1.625rem;
+  padding: 0 0.625rem;
+  border-color: var(--line);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: transparent;
+  color: var(--ink-2);
+}
+.dashboard.has-run .hero .chip:hover { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+
+/* ---- Sidebar ------------------------------------------------------------------- */
+.sidebar :focus-visible { outline-color: var(--navy-mark); }
+.side-item[aria-current="page"],
+.sidebar .step-button[aria-current="step"] { background: var(--navy-active); color: #fff; box-shadow: inset 3px 0 0 var(--navy-mark); }
+.sidebar .step-button[aria-current="step"] .step-number { background: var(--navy-mark); color: #0c1a33; }
+.side-label { font-size: 0.75rem; letter-spacing: 0.04em; }
+.side-section { display: flex; flex-direction: column; min-height: 0; }
+.goal-section { flex: none; padding-bottom: 0.5rem; }
+.dashboard[data-mode="intent"] .recent-goals { display: none; }
+.recent-list { display: flex; flex-direction: column; gap: 2px; }
+.recent-list[hidden], .steps-hint[hidden] { display: none; }
+.recent-goal { font-size: 0.8125rem; color: var(--navy-ink); }
+.recent-goal .icon { color: var(--navy-muted); }
+.steps-hint {
+  margin: 0.125rem 0.25rem 0;
+  padding: 0.625rem 0.75rem;
+  border: 1px dashed rgb(255 255 255 / 0.16);
+  border-radius: 10px;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--navy-muted);
+}
+
+/* ---- The widget library ---------------------------------------------------------
+   In the sidebar it fills the space left and scrolls on its own. Parked
+   widgets are grouped by area; each entry shows its reason beside it on
+   hover and on focus. */
+.library-section { flex: 1 1 auto; margin-top: 0.25rem; }
+.library-slot { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
+.library-rail { display: none; }
+.dock.library { position: static; z-index: auto; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+.library-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: max(2.25rem, var(--target));
+  padding: 0.5rem 0.625rem 0.25rem;
+  border-radius: 8px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--navy-muted);
+}
+.library-summary::-webkit-details-marker { display: none; }
+.library-summary:hover { color: #fff; }
+.library-summary .dock-label { font: inherit; letter-spacing: inherit; color: inherit; text-transform: inherit; }
+.library-total {
+  margin-left: auto;
+  min-width: 1.375rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  letter-spacing: 0;
+  color: #fff;
+  background: rgb(255 255 255 / 0.1);
+}
+.library-groups { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.125rem; }
+.library-group-title { display: flex; justify-content: space-between; padding: 0.375rem 0.625rem 0.125rem; font-size: 0.75rem; color: var(--navy-muted); }
+.library-items { display: flex; flex-direction: column; gap: 1px; }
+.sidebar .dock-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: max(2rem, var(--target));
+  height: auto;
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--navy-ink);
+  background: transparent;
+}
+.sidebar .dock-chip::before { content: ""; flex: none; width: 0.375rem; height: 0.375rem; border-radius: 2px; background: rgb(255 255 255 / 0.28); }
+.sidebar .dock-chip:is(:hover, :focus-visible) { background: rgb(255 255 255 / 0.07); color: #fff; }
+.dock-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The reason: beside the entry (or above it, in the drawer), never clipped
+   by the scrolling list. Anchored where the browser can; otherwise it sits
+   just above the entry. */
+.dock-reason {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  border-radius: 8px;
+  padding: 0.375rem 0.625rem;
+  background: var(--ink);
+  color: var(--canvas);
+  box-shadow: var(--shadow-raised);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+.dock-item { anchor-scope: --chip; }
+.dock-chip { anchor-name: --chip; }
+@supports (anchor-name: --a) {
+  .dock-reason {
+    position: fixed;
+    position-anchor: --chip;
+    inset: auto;
+    left: anchor(right);
+    top: anchor(top);
+    z-index: 60;
+    margin: 0 0 0 0.625rem;
+    position-try-fallbacks: --reason-above;
+  }
+  .library-phone-slot .dock-reason { left: anchor(left); top: auto; bottom: anchor(top); margin: 0 0 0.5rem; }
+}
+@position-try --reason-above { left: anchor(left); top: auto; bottom: anchor(top); margin: 0 0 0.5rem; }
+
+/* The icon rail: the library is one icon with a count. Its entries stay
+   in the page, stacked invisibly on the icon (and inert), so a parked
+   widget still flies to the icon and shrinks into it. */
+@media (min-width: 900px) {
+  :root[data-rail="collapsed"] .library-section { position: relative; flex: none; align-items: center; }
+  :root[data-rail="collapsed"] .library-rail { display: flex; }
+  :root[data-rail="collapsed"] .library-slot { position: absolute; left: 50%; top: 0; width: 2.5rem; height: 2.5rem; overflow: hidden; opacity: 0; pointer-events: none; transform: translateX(-50%); }
+  :root[data-rail="collapsed"] .library-slot .dock-item { position: absolute; inset: 0; }
+  :root[data-rail="collapsed"] .library-slot .dock-chip { width: 100%; height: 100%; min-height: 0; }
+  :root[data-rail="collapsed"] .recent-goals { display: none; }
+}
+.library-badge {
+  position: absolute;
+  top: -0.125rem;
+  right: -0.25rem;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 650;
+  line-height: 1.125rem;
+  text-align: center;
+  color: #0c1a33;
+  background: var(--navy-mark);
+}
+
+/* Small screens: the library is a drawer along the bottom of the page. */
+.library-phone-slot:empty { display: none; }
+.library-phone-slot .library {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  max-height: 60dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 1.5rem calc(var(--pad) * -1) calc(var(--pad) * -1);
+  padding: 0.25rem var(--pad) max(0.75rem, env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -8px 20px rgb(14 26 43 / 0.08);
+}
+.library-phone-slot .library-summary { color: var(--ink-2); padding-inline: 0; }
+.library-phone-slot .library-total { color: var(--ink); background: var(--surface-2); }
+.library-phone-slot .library-group-title { padding-inline: 0; color: var(--muted); }
+.library-phone-slot .library-items { flex-direction: row; flex-wrap: wrap; gap: 0.5rem; }
+.library-phone-slot .dock-chip {
+  min-height: max(2rem, var(--target));
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+/* ---- Cards -------------------------------------------------------------------- */
+.dashboard-grid { gap: var(--gap); }
+.dashboard-grid[data-density="comfortable"] { --gap: 1.5rem; }
+.dashboard-grid[data-density="spacious"] { --gap: 1.75rem; }
+.widget {
+  padding: var(--card-pad);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-rest);
+}
+.widget[data-lead] { box-shadow: inset 0 2px 0 var(--accent-bright), var(--shadow-rest); }
+.widget::after { box-shadow: var(--shadow-raised); }
+@media (hover: hover) { .widget:hover { transform: none; } .widget:hover::after { opacity: 0.55; } }
+.widget-head { margin-bottom: 1rem; align-items: center; gap: 0.5rem; }
+.widget-title { font-size: 0.875rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.005em; color: var(--ink); }
+/* The subtitle wraps rather than being cut off; one-row cards drop it. */
+.widget-sub { display: block; -webkit-line-clamp: unset; overflow: visible; font-size: 0.75rem; }
+.widget-range { border: 0; border-radius: var(--radius-tag); padding: 0.125rem 0.375rem; font-size: 0.75rem; background: var(--surface-2); color: var(--muted); }
+/* Pin and dismiss: always there, quiet until wanted. */
+.widget-pin, .widget-dismiss { display: inline-flex; align-items: center; justify-content: center; margin: 0; }
+.widget-pin { padding: 0 0.375rem; border-radius: 6px; font-size: 0.75rem; letter-spacing: 0; text-transform: none; font-weight: 550; }
+.widget-dismiss { width: 1.5rem; height: 1.5rem; border-radius: 6px; color: var(--muted); }
+.widget-pin:hover, .widget-dismiss:hover { background: var(--surface-2); color: var(--ink); border-color: transparent; }
+.widget-body { gap: 0.75rem; }
+
+/* The lead line: one large figure, then a muted label. */
+.lead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.125rem 0.625rem; flex-shrink: 0; }
+.lead-figure { font-size: 1.5rem; font-weight: 650; line-height: 1.15; letter-spacing: -0.03em; color: var(--ink); white-space: nowrap; }
+.lead-label { font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
+.lead .pill { align-self: center; }
+.fig-cur, .fig-unit { font-size: 0.62em; font-weight: 550; letter-spacing: 0; color: var(--muted); }
+.fig-cur { margin-right: 0.08em; }
+.fig-unit { margin-left: 0.1em; }
+@container widget (min-height: 14rem) { .lead-figure { font-size: 2rem; } }
+@container widget (max-height: 6rem) {
+  .lead { flex-wrap: nowrap; overflow: hidden; }
+  .lead .pill { display: none; }
+  .lead-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .summary.lead { display: flex; -webkit-line-clamp: none; }
+}
+
+/* A one-row card that failed to load, or has nothing to show, says so on
+   one line: what happened beside the way to retry. */
+@container widget (max-height: 6rem) {
+  .widget-state { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; padding-block: 0; }
+  .widget-state > span { display: none; }
+  .widget-state strong { font-size: 0.8125rem; line-height: 1.25; }
+  .widget-state .btn { flex: none; min-height: 2rem; padding-block: 0; }
+}
+
+/* ---- KPI cards ------------------------------------------------------------------
+   Identical in structure: the figure, the label at the same height in
+   every card, a sparkline beside both, the trend at the foot. The card's
+   heading is kept for assistive technology; the label repeats it on screen. */
+.widget:has(.kpi) { padding: var(--kpi-pad); }
+.widget:has(.kpi) .widget-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.widget:has(.kpi) .widget-head { position: absolute; top: 0.625rem; right: 0.625rem; z-index: 1; margin: 0; }
+.widget:has(.kpi) .widget-head > .widget-range,
+.widget:has(.kpi) .widget-note { display: none; }
+.kpi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.75rem;
+  grid-template-rows: 2.25rem 1.25rem 1fr;
+  gap: 0 0.75rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: start;
+}
+/* A flex row, so the smaller ₹ and unit sit on the figure's baseline
+   without making the line taller than its row. */
+.kpi .metric { grid-area: 1 / 1; display: flex; align-items: baseline; height: 2.25rem; font-size: 2rem; font-weight: 650; line-height: 2.25rem; letter-spacing: -0.03em; white-space: nowrap; color: var(--ink); }
+.kpi-label { grid-area: 2 / 1; display: flex; gap: 0.375rem; min-width: 0; font-size: 0.8125rem; line-height: 1.25rem; color: var(--muted); white-space: nowrap; }
+.kpi-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.kpi-label .kpi-range { flex: none; padding: 0; border: 0; background: none; font-size: inherit; font-weight: 400; color: var(--muted); }
+.kpi-label .kpi-range::before { content: "· "; }
+/* The sparkline sits beside the figure and label, below the card's pin
+   and dismiss controls, so the two never overlap. */
+.kpi-spark { grid-area: 1 / 2 / 3 / 3; width: 5.75rem; height: 2.25rem; max-width: none; align-self: end; }
+/* "· Today" only where the label has room for it; the page header gives the day. */
+.kpi-label .kpi-range { display: none; }
+@container card (min-width: 18rem) { .kpi-label .kpi-range { display: inline; } }
+.kpi-trend { grid-area: 3 / 1 / 4 / 3; align-self: end; display: flex; align-items: center; gap: 0.375rem; min-width: 0; font-size: 0.75rem; line-height: 1rem; white-space: nowrap; }
+.kpi-vs { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+/* Taller KPI cards (row fill can stretch one) keep the same head, then let
+   the sparkline take the room below it, so the card is used, not padded. */
+@container widget (min-height: 9rem) {
+  .kpi { flex: 1 1 auto; display: grid; grid-template-rows: 2.25rem 1.25rem auto minmax(2.5rem, 1fr); row-gap: 0; }
+  .kpi-trend { grid-area: 3 / 1 / 4 / 3; align-self: start; margin-top: 0.5rem; }
+  .kpi-spark { grid-area: 4 / 1 / 5 / 3; width: 100%; height: 100%; min-height: 0; max-width: none; margin-top: 0.75rem; align-self: stretch; }
+}
+/* Lists that can outgrow a short card scroll, and say so to screen readers. */
+.scroll-y { overflow-y: auto; overscroll-behavior: contain; }
+.scroll-y:focus-visible, .table-scroll:focus-visible { outline-offset: -2px; }
+/* A narrow card two rows tall keeps its room for the content. */
+@container card (max-width: 28rem) { .widget-sub { display: none; } }
+@container widget (max-width: 14rem) {
+  .kpi { grid-template-columns: minmax(0, 1fr) 4rem; column-gap: 0.5rem; }
+  .kpi .metric { font-size: 1.75rem; }
+}
+@container widget (max-width: 14rem) and (max-height: 8.99rem) { .kpi-spark { width: 4rem; } }
+@container widget (max-width: 13rem) { .kpi-spark { display: block; } }
+@container widget (min-width: 30rem) and (max-height: 8.99rem) {
+  .kpi { grid-template-columns: minmax(0, 1fr) 10rem; }
+  .kpi-spark { width: 10rem; }
+}
+
+/* The trend: an arrow, the change, and what it is compared with. Green or
+   red says whether the change is good; the arrow says which way it went. */
+.trend-delta { display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 600; }
+.trend-delta.is-good { color: var(--ok); }
+.trend-delta.is-bad { color: var(--danger); }
+.trend-delta.is-flat { color: var(--muted); font-weight: 500; }
+.trend-arrow { width: 0.5rem; height: 0.5rem; fill: currentColor; }
+
+/* Sparklines: a 2px line that ends in a ringed dot on the latest value. */
+.chart-spark .spark-line { stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart-spark .spark-end { stroke: currentColor; stroke-width: 8; stroke-linecap: round; }
+.chart-spark .spark-end-core { stroke: var(--surface); stroke-width: 4; stroke-linecap: round; }
+.chart-spark.tone-accent { color: var(--accent-bright); }
+.chart-spark.tone-danger { color: var(--danger-mark); }
+
+/* ---- Status: one quiet style ------------------------------------------------------ */
+.pill { font-size: 0.75rem; font-weight: 500; color: var(--ink-2); }
+.pill[data-tone="danger"]::before { background: var(--danger-mark); }
+.pill[data-tone="warn"]::before { background: var(--warn-mark); }
+.pill[data-tone="ok"]::before { background: var(--ok-mark); }
+.pill[data-tone="held"]::before { background: var(--held-mark); }
+.dot { width: 0.4375rem; height: 0.4375rem; background: var(--ok-mark); }
+.dot[data-status="degraded"] { background: var(--warn-mark); }
+.dot[data-status="down"] { background: var(--danger-mark); }
+.status-word { font-size: 0.75rem; font-weight: 500; color: var(--muted); }
+.kind { margin: 0; font-size: 0.75rem; font-weight: 550; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.kind[data-kind="alert"] { color: var(--danger); }
+.kind[data-kind="bank_status"] { color: var(--accent); }
+.feed-item { flex-direction: column; gap: 0.125rem; padding: 0.625rem 0; }
+.feed-meta { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-width: 0; }
+.feed-title { font-size: 0.8125rem; font-weight: 550; }
+.note { font-size: 0.75rem; }
+.reason[data-category="bank"] { color: var(--danger); font-weight: 550; }
+
+/* Tables: quiet rules and figures in the text face, aligned by tabular numerals. */
+table.data { font-size: 0.8125rem; }
+table.data thead th { font-size: 0.75rem; font-weight: 550; letter-spacing: 0; text-transform: none; color: var(--muted); }
+table.data td.num { font-family: var(--font-sans); font-size: 0.8125rem; }
+.kv dt { font-size: 0.75rem; letter-spacing: 0; text-transform: none; }
+.kv dd { font-size: 0.875rem; font-weight: 550; }
+
+/* ---- Charts ---------------------------------------------------------------------- */
+.tone-accent { color: var(--series-a); }
+.tone-danger { color: var(--danger-mark); }
+.tone-muted { color: var(--muted); }
+.chart-grid { stroke: var(--grid); stroke-width: 1; }
+.chart-grid.is-base { stroke: var(--line); }
+.chart-path { stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.area-stop-top { stop-opacity: 0.22; }
+.area-stop-bottom { stop-opacity: 0; }
+.tone-danger .area-stop-top { stop-opacity: 0.3; }
+.chart-plot { margin-left: 2.5rem; min-height: 4rem; }
+.chart-xaxis { margin-left: 2.5rem; height: 1.25rem; }
+.chart-yaxis span, .chart-ymax, .chart-xaxis { font-size: 0.75rem; color: var(--muted); }
+.chart-xaxis span { top: 0.25rem; }
+/* The first and last x labels stay inside the plot. */
+.chart-xaxis span[style^="left: 0"] { transform: none; }
+.chart-legend { gap: 0.25rem 1rem; margin-top: 0.5rem; font-size: 0.75rem; }
+.swatch { width: 0.75rem; height: 0.125rem; border-radius: 1px; vertical-align: 0.2rem; }
+.swatch.is-area { height: 0.5rem; border-radius: 2px; vertical-align: 0; opacity: 0.85; }
+
+/* The hover layer: a guide, a marker on each line and the values. */
+.chart-hover { position: absolute; inset: 0; pointer-events: none; }
+.chart-hover[hidden] { display: none; }
+.chart-guide { position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: var(--faint); }
+.chart-marker { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 2px var(--surface); }
+.chart-marker[hidden] { display: none; }
+.chart-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+.chart-tip strong { font-weight: 600; }
+.chart-tip span { color: var(--ink-2); }
+.chart-tip i { display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.375rem; border-radius: 2px; background: currentColor; }
+
+/* Ranked bars: the label and value on one line, the bar under them, so a
+   long label wraps instead of being cut off. A quiet track, 4px ends. */
+.chart-hbars { display: flex; flex-direction: column; gap: 0.5rem; }
+.chart-hbars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "label value note" "bar bar bar";
+  align-items: baseline;
+  gap: 0.25rem 0.625rem;
+  padding: 0;
+  max-height: none;
+}
+.hbar-label { grid-area: label; overflow: visible; white-space: normal; text-overflow: clip; font-size: 0.8125rem; line-height: 1.3; }
+.hbar { grid-area: bar; height: 0.5rem; min-height: 0; max-height: none; border-radius: 4px; background: var(--surface-2); }
+.hbar rect { rx: 4px; }
+.hbar-value { grid-area: value; font-size: 0.8125rem; font-weight: 550; }
+.hbar-note { grid-area: note; min-width: 2.75rem; font-size: 0.75rem; }
+@container widget (max-width: 24rem) { .chart-hbars li { grid-template-areas: "label value value" "bar bar bar"; } }
+@container widget (min-height: 9rem) { .chart-hbars { justify-content: flex-start; } .chart-hbars li { flex: none; } }
+
+/* The heatmap: a grid of cells, coloured by band, values on the worst. */
+.chart-heatmap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.heat-grid {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: max-content repeat(var(--heat-cols), minmax(0, 1fr));
+  column-gap: 2px;
+  grid-template-rows: repeat(var(--heat-rows), minmax(0, 1fr)) 1.25rem;
+  gap: 2px;
+}
+.heat-label { align-self: center; padding-right: 0.5rem; white-space: nowrap; font-size: 0.75rem; color: var(--ink-2); }
+.heat-cell { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0.5rem; overflow: hidden; border-radius: 3px; background: var(--heat-0); }
+.heat-cell[data-level="1"], .heat-swatch[data-level="1"] { background: var(--heat-1); }
+.heat-cell[data-level="2"], .heat-swatch[data-level="2"] { background: var(--heat-2); }
+.heat-cell[data-level="3"], .heat-swatch[data-level="3"] { background: var(--heat-3); }
+.heat-cell[data-level="4"], .heat-swatch[data-level="4"] { background: var(--heat-4); }
+.heat-cell[data-level="5"], .heat-swatch[data-level="5"] { background: var(--heat-5); }
+.heat-cell[data-level="none"] { background: transparent; box-shadow: inset 0 0 0 1px var(--grid); }
+.heat-value { font-size: 0.6875rem; font-weight: 650; line-height: 1; color: var(--heat-ink); }
+.heat-xaxis { position: relative; grid-column: 2 / -1; font-size: 0.75rem; color: var(--muted); }
+.heat-xaxis span { position: absolute; top: 0.125rem; transform: translateX(-50%); white-space: nowrap; }
+.heat-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; font-size: 0.75rem; color: var(--muted); }
+.heat-legend-title { font-weight: 550; color: var(--ink-2); }
+.heat-key { display: inline-flex; align-items: center; gap: 0.25rem; }
+.heat-swatch { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 3px; background: var(--heat-0); }
+@container widget (max-height: 12rem) { .heat-legend { display: none; } }
+.widget.is-landing .heat-grid { animation: fade-in 300ms ease-out forwards; animation-delay: calc(var(--land, 0) * 1ms); }
+:root[data-motion="none"] .widget.is-landing .heat-grid { animation: none; }
+
+/* ---- Small screens -------------------------------------------------------------- */
+@media (max-width: 899px) {
+  .page-title { margin-right: 0; }
+  .workspace-bar .command-wrap { flex: 1 1 100%; order: 6; }
+}
+@media (max-width: 640px) {
+  .workspace-bar { min-height: 0; padding-block: 0.5rem; }
+  .page-date { display: none; }
+  .icon-tip { display: none; }
+  .dashboard[data-mode="intent"] .page-title { display: none; }
+  /* The goal on the phone's bar toggle wraps rather than being cut off,
+     and takes the row: the phone header already carries the badge. */
+  .bar-toggle-text { overflow: visible; white-space: normal; text-overflow: clip; line-height: 1.25; padding-block: 0.125rem; }
+  .dashboard[data-mode="intent"] .bar-spacer { display: none; }
+}
+@media (max-width: 899px) { .workspace-bar .badge.bar-labels { display: none; } }
+
+/* ---- Every figure lines up in columns. Last on purpose: a "font"
+   shorthand anywhere above resets font-variant-numeric. ---------------------- */
+.num, table.data td, .metric, .lead-figure, .chart-yaxis, .chart-xaxis, .chart-tip, .kpi-trend,
+.heat-legend, .heat-xaxis, .library-total, .library-badge, .page-date, .hbar-value { font-variant-numeric: tabular-nums; }

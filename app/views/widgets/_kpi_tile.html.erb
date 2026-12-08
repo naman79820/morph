@@ -1,0 +1,10 @@
+<%# The headline tile, the same for every KPI: the figure, then the label at
+    the same height in every tile, the trend at the foot, and a sparkline
+    that ends on the latest value. The label repeats the card's heading for
+    sighted readers only; screen readers already have the heading. %>
+<div class="kpi">
+  <p class="metric num"><%= figure %></p>
+  <p class="kpi-label" aria-hidden="true"><span class="kpi-name"><%= title %></span><span class="widget-range kpi-range" data-follows-goal><%= range %></span></p>
+  <div class="kpi-spark"><%= render spark %></div>
+  <p class="kpi-trend num"><%= trend(delta, up_is_good: up_is_good) %> <span class="kpi-vs"><%= context.comparison %></span></p>
+</div>

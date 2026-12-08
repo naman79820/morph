@@ -5,6 +5,7 @@ module Widgets
             purpose: "Lists refunds that are still waiting",
             serves: { resolve: 1.0, investigate: 0.4, monitor: 0.5, report: 0.4, compare: 0.2 },
             entities: %i[merchants], reads: %i[refunds merchants transactions],
+            area: :merchants, dashboard: [ 6, 3 ],
             sizes: { compact: [ 3, 1 ], standard: [ 4, 2 ], expanded: [ 8, 3 ] }
 
     def range_label = "Open now"

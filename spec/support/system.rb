@@ -70,6 +70,18 @@ module MorphSystemHelpers
     placements.map { |p| { id: p.widget_id, col: p.col, row: p.row, col_span: p.col_span, row_span: p.row_span } }
   end
 
+  # The order the widget library lists a plan's parked widgets in: by area,
+  # and in the plan's own order within each area.
+  def library_order(plan)
+    by_area = plan.parked.map(&:widget_id).group_by { |id| Widgets.registry.fetch(id).area }
+    Widgets::AREAS.keys.flat_map { |area| by_area.fetch(area, []) }
+  end
+
+  # The plan for the dashboard with no goal.
+  def overview_plan(viewport: :desktop, profile: :default)
+    LayoutPlanner.plan(intent: nil, registry: Widgets.registry, viewport: viewport, profile: profile)
+  end
+
   # The text of a suggested goal, by its sample name.
   def goal_text(name) = SampleIntents::ALL.fetch(name.to_s)[:goal_text]
 

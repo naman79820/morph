@@ -1,19 +1,21 @@
 <% worst = rows.first %>
-<p class="summary">
-  <% if worst && worst[:status] != :ok %>
-    <span class="dot" data-status="<%= worst[:status] %>"></span><strong><%= worst[:bank].name %></strong> fell to <strong class="num"><%= pct(worst[:worst_rate]) %></strong> at <span class="num"><%= clock(worst[:worst_at]) %></span>
-  <% else %>
-    All banks healthy <%= context.period %>
-  <% end %>
-</p>
-<table class="data w-detail">
+<% if worst && worst[:status] != :ok %>
+  <p class="lead summary">
+    <span class="lead-figure num"><%= pct_figure(worst[:worst_rate]) %></span>
+    <span class="lead-label"><%= worst[:bank].name %>'s worst half hour, from <span class="num"><%= clock(worst[:worst_at]) %></span></span>
+  </p>
+<% else %>
+  <p class="lead summary"><span class="lead-label">All banks healthy <%= context.period %></span></p>
+<% end %>
+<div class="table-scroll w-detail scroll-y" tabindex="0" role="group" aria-label="Issuer bank health table, scrollable">
+<table class="data">
   <thead>
     <tr><th scope="col">Bank</th><th scope="col" class="num">Success</th><th scope="col" class="num">Worst 30 min</th><th scope="col" class="num col-opt">p95</th><th scope="col" class="num col-wide">Attempts</th></tr>
   </thead>
   <tbody>
     <% rows.each do |row| %>
       <tr>
-        <th scope="row"><span class="dot" data-status="<%= row[:status] %>" title="<%= row[:status] %>"></span><%= row[:bank].short_name %></th>
+        <th scope="row"><span class="dot" data-status="<%= row[:status] %>"></span><%= row[:bank].short_name %><% unless row[:status] == :ok %><span class="status-word"> <%= row[:status] %></span><% end %></th>
         <td class="num"><%= pct(row[:rate]) %></td>
         <td class="num"><%= pct(row[:worst_rate]) %><span class="col-wide note"> at <%= row[:worst_at] && clock(row[:worst_at]) %></span></td>
         <td class="num col-opt"><%= latency(row[:p95_ms]) %></td>
@@ -22,3 +24,4 @@
     <% end %>
   </tbody>
 </table>
+</div>

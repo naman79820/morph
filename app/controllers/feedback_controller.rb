@@ -1,6 +1,7 @@
 # Feedback from the browser: pins, dismissals, dwell time and token edits.
 #
 #   POST   /feedback        { feedback_action: pin|unpin|restore|dismiss, task_type:, widget_id:, goal: }
+#                           (task_type may be "dashboard" here: no goal on screen)
 #                           { feedback_action: token_edit, task_type:, goal:, token:, from:, to: }
 #   POST   /feedback/dwell  { task_type:, run:, goal:, widgets: { widget_id: seconds } }
 #   DELETE /feedback        "Reset what Morph has learned"
@@ -22,8 +23,11 @@ class FeedbackController < ApplicationController
   def create
     body = request.request_parameters
     action = body["feedback_action"]
-    task = task_type(body)
-    return render_errors([ "task_type must be one of: #{Widgets::TASK_TYPES.join(', ')}" ]) unless task
+    # Widgets can also be brought back or hidden on the dashboard itself,
+    # where there is no task: that feedback is kept as "dashboard".
+    scopes = WIDGET_ACTIONS.include?(action) ? Widgets::FEEDBACK_SCOPES : Widgets::TASK_TYPES
+    task = task_type(body, scopes)
+    return render_errors([ "task_type must be one of: #{scopes.join(', ')}" ]) unless task
 
     if WIDGET_ACTIONS.include?(action)
       return render_errors([ "widget_id must be a widget id" ]) unless widget?(body["widget_id"])
@@ -71,8 +75,8 @@ class FeedbackController < ApplicationController
     task ? render(json: { suggestion: { task_type: task } }) : head(:no_content)
   end
 
-  def task_type(body)
-    body["task_type"].to_s.presence_in(Widgets::TASK_TYPES.map(&:to_s))
+  def task_type(body, scopes = Widgets::TASK_TYPES)
+    body["task_type"].to_s.presence_in(scopes.map(&:to_s))
   end
 
   def widget?(id) = id.is_a?(String) && Widgets.registry.include?(id)

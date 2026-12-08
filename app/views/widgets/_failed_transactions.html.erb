@@ -1,4 +1,7 @@
-<p class="summary"><strong class="num"><%= count(total) %></strong> failed <%= context.period %>, <strong class="num"><%= count(bank_side) %></strong> on the bank side</p>
+<p class="lead summary">
+  <span class="lead-figure num"><%= count_figure(total) %></span>
+  <span class="lead-label">failed <%= context.period %>, <span class="num"><%= count(bank_side) %></span> on the bank side</span>
+</p>
 <div class="table-scroll w-detail" tabindex="0" role="group" aria-label="Failed transactions table, scrollable">
   <table class="data">
     <thead>
