@@ -54,7 +54,7 @@ group :development, :test do
   gem "rubocop-rspec", require: false
 
   # Unit, request and system specs
-  gem "rspec-rails", "~> 8.0"
+  gem "rspec-rails", "~> 8.1"
 end
 
 group :test do
